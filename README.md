@@ -1,7 +1,7 @@
 # aiti-check
 AI 티 검사기: 한국어 글의 AI 티를 찾고 고쳐 쓰기 프롬프트를 만들어 주는 웹서비스 (초급프로젝트 Term Project)
 
-글을 붙여 넣으면 AI가 쓴 글에 흔한 표현을 규칙으로 찾아 문장별로 표시하고, 걸린 곳마다 이유와 처방을 보여 준다. 그 진단을 담은 고쳐 쓰기 프롬프트를 ChatGPT·Claude·Gemini에 붙여 넣고, 고쳐 온 글을 다시 넣으면 전후를 비교한다. 검사는 전부 브라우저에서 돈다(서버·LLM 호출 없음).
+글을 붙여 넣으면 AI가 쓴 글에 흔한 표현을 규칙으로 찾아 문장별로 표시하고, 걸린 곳마다 이유와 처방을 보여 준다. 그 진단을 담은 고쳐 쓰기 프롬프트를 ChatGPT·Claude·Gemini에 붙여 넣고, 고쳐 온 글을 다시 넣으면 전후를 비교한다. 검사 결과는 점수·걸린 항목 표를 담은 마크다운 보고서로 내려받을 수 있다. 검사는 전부 브라우저에서 돈다(서버·LLM 호출 없음).
 
 ## 실행 · 빌드 · 테스트
 
@@ -22,7 +22,7 @@ GitHub Actions(`.github/workflows/ci.yml`)가 push·PR마다 `npm ci`, `npm test
 ## 구조
 
 - `src/engine`: 텍스트 위생, 문서/문단/문장 구조, 어휘·패턴·지표 탐지기, 장르 키트, 점수, 검사 사슬
-- `src/prompt`: 고쳐 쓰기 프롬프트 빌더와 내보내기 템플릿
+- `src/prompt`: 고쳐 쓰기 프롬프트 빌더와 마크다운 보고서 내보내기 템플릿
 - `src/compare`: 전후 비교(변경률, 의미 변경 의심, 새로 생긴 AI 티)
 - `src/firebase`, `src/auth`: Firebase Facade와 로그인 상태 저장소
 - `src/history`: 검사 기록 저장소 인터페이스, 저장 형식 ↔ 화면 모델 변환
@@ -32,6 +32,10 @@ GitHub Actions(`.github/workflows/ci.yml`)가 push·PR마다 `npm ci`, `npm test
 ## 로그인
 
 이메일/비밀번호 로그인은 Firebase Authentication을 쓴다. `/`(검사)는 로그인 없이 쓰고, `/me`·`/me/:id`는 로그인이 필요하다. 에뮬레이터 설정은 `firebase.json`·`.firebaserc`에 있고, 값은 `.env.local`에 둔다(키 이름은 `.env.example`). `VITE_USE_EMULATOR=1`이면 Auth(19099)·Firestore(18080) 에뮬레이터에 붙는다.
+
+## 결과 보관과 다시 검사
+
+검사 결과 카드의 "보고서 내려받기"는 걸린 항목 표와 문서 경고를 `ai-ti-report-YYYY-MM-DD.md` 파일로 저장한다. 파일은 브라우저 안에서 Blob으로만 만들고 서버로 보내지 않는다. 기록 상세의 "다시 검사"는 저장된 원문과 장르로 곧바로 검사해 검사 화면에 결과를 보여 준다.
 
 ## 검사 기록
 
