@@ -144,7 +144,7 @@ export function ComparePanel({ state }: { state: AnalysisState }) {
           {c.after.spans.length > 0 && (
             <details className="compare-highlight">
               <summary>고친 글에서 남은 곳 보기</summary>
-              <Highlighter result={c.after} ignored={NO_IGNORED} />
+              <Highlighter result={c.after} ignored={NO_IGNORED} pickable={false} />
             </details>
           )}
           {status === 'signedIn' && (

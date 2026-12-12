@@ -226,6 +226,18 @@ test('걸린 항목을 누르면 그 형광펜으로 이동해 잠깐 강조한�
   await page.screenshot({ path: `${SHOTS}/11-check-10-hit-focus.png`, fullPage: true });
 });
 
+test('형광펜을 누르면 목록의 그 항목으로 이동해 강조한다', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('검사할 글').fill(TEXT);
+  await page.getByRole('button', { name: '검사', exact: true }).click();
+  await page.locator('.highlight.pickable mark').first().click();
+  const hit = page.locator('.hits li.flash');
+  await expect(hit).toHaveCount(1);
+  await expect(hit).toBeFocused();
+  await expect(hit.locator('.rx')).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/11-check-11-mark-to-hit.png`, fullPage: true });
+});
+
 test('모두 지우기는 확인을 거쳐 글·결과·고친 글을 비운다', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('검사할 글').fill(TEXT);

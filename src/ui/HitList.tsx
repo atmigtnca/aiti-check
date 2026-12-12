@@ -4,7 +4,7 @@ import type { Span } from '../engine/types';
 import { spanKey } from '../prompt/promptBuilder';
 import { ToggleIgnoreCommand } from '../state/commands';
 import { useStore } from '../state/useAnalysisStore';
-import { flashOnce, markId } from './markAnchor';
+import { flashOnce, hitId, markId } from './markAnchor';
 
 export function HitList({ result, ignored }: { result: AnalysisResult; ignored: ReadonlySet<string> }) {
   const store = useStore();
@@ -21,7 +21,7 @@ export function HitList({ result, ignored }: { result: AnalysisResult; ignored: 
           const key = spanKey(span);
           const off = ignored.has(key);
           return (
-            <li key={key} className={off ? 'ignored' : ''}>
+            <li key={key} id={hitId(span)} tabIndex={-1} className={off ? 'ignored' : ''}>
               <button type="button" className="link" aria-controls={markId(span)} onClick={() => jump(span, s.index)}>
                 문장 {s.index} · <b>{span.text}</b>
               </button>{' '}
