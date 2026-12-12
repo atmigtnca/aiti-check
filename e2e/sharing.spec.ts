@@ -1,0 +1,68 @@
+import { mkdirSync } from 'node:fs';
+import { expect, test } from '@playwright/test';
+
+const OWNER_EMAIL = `share-owner-${Date.now()}@example.com`;
+const MEMBER_EMAIL = `share-member-${Date.now()}@example.com`;
+const PASSWORD = 'secret123';
+const SHOTS = 'e2e-artifacts';
+const RULE_NAME = '공유 접속 부사';
+const TEXT = '또한, 이 결과는 중요하다. 설계에 있어서 핵심이다.';
+
+test.beforeAll(() => {
+  mkdirSync(SHOTS, { recursive: true });
+});
+
+async function signUp(page: import('@playwright/test').Page, email: string): Promise<void> {
+  await page.goto('/login');
+  await page.getByRole('button', { name: '처음이신가요? 가입하기' }).click();
+  await page.getByLabel('이메일').fill(email);
+  await page.getByLabel('비밀번호').fill(PASSWORD);
+  await page.getByRole('button', { name: '가입하기' }).click();
+  await expect(page).toHaveURL(/\/$/);
+}
+
+async function signIn(page: import('@playwright/test').Page, email: string): Promise<void> {
+  await page.goto('/login');
+  await page.getByLabel('이메일').fill(email);
+  await page.getByLabel('비밀번호').fill(PASSWORD);
+  await page.getByRole('button', { name: '로그인' }).click();
+  await expect(page).toHaveURL(/\/$/);
+}
+
+test('공유한 사용자 규칙을 멤버가 읽고 검사에 쓴다', async ({ page }) => {
+  await signUp(page, MEMBER_EMAIL);
+  await page.getByRole('button', { name: '로그아웃' }).click();
+  await expect(page.getByRole('link', { name: '로그인' })).toBeVisible();
+
+  await signUp(page, OWNER_EMAIL);
+  await page.getByRole('link', { name: '검사 규칙' }).click();
+  await expect(page.getByText('아직 만든 규칙이 없습니다.')).toBeVisible();
+  await page.getByLabel('규칙 이름').fill(RULE_NAME);
+  await page.getByLabel('정규식').fill('또한,');
+  await page.getByLabel('처방').fill('접속 부사를 지우고 문장을 나눕니다.');
+  await page.getByLabel('정답 예문').fill('또한, 이 결과는 중요하다.');
+  await page.getByLabel('오답 예문').fill('그러나 결과는 중요하다.');
+  await page.getByRole('button', { name: '규칙 저장' }).click();
+  await expect(page.getByText('규칙을 저장했습니다. 다음 검사부터 함께 적용됩니다.')).toBeVisible();
+
+  await page.getByRole('checkbox', { name: '공유' }).check();
+  await page.getByLabel('공유할 이메일').fill(MEMBER_EMAIL);
+  await page.getByRole('button', { name: '공유 설정 저장' }).click();
+  await expect(page.getByText('공유 설정을 저장했습니다.')).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/14-sharing-01-owner.png`, fullPage: true });
+
+  await page.getByRole('button', { name: '로그아웃' }).click();
+  await signIn(page, MEMBER_EMAIL);
+  await page.getByRole('link', { name: '검사 규칙' }).click();
+  await expect(page.getByText(RULE_NAME)).toBeVisible();
+  await expect(page.getByText('공유받음')).toBeVisible();
+  await expect(page.getByRole('button', { name: `${RULE_NAME} 삭제` })).toHaveCount(0);
+  await page.screenshot({ path: `${SHOTS}/14-sharing-02-member.png`, fullPage: true });
+
+  await page.goto('/');
+  await page.getByLabel('검사할 글').fill(TEXT);
+  await page.getByRole('button', { name: '검사', exact: true }).click();
+  await expect(page.getByTestId('score')).toBeVisible();
+  await expect(page.locator('.highlight mark').first()).toHaveAttribute('title', new RegExp(RULE_NAME));
+  await page.screenshot({ path: `${SHOTS}/14-sharing-03-member-check.png`, fullPage: true });
+});

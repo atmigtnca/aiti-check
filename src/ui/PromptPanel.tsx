@@ -1,0 +1,54 @@
+import { useMemo } from 'react';
+import { INTENSITIES, type Intensity, TARGETS, type Target } from '../prompt/promptBuilder';
+import { rewritePrompt } from '../prompt/rewritePrompt';
+import type { AnalysisState } from '../state/analysisStore';
+import { useStore } from '../state/useAnalysisStore';
+import { useClipboard } from './useClipboard';
+
+export function PromptPanel({ state }: { state: AnalysisState }) {
+  const store = useStore();
+  const { status: copyStatus, copy: copyText } = useClipboard();
+  const prompt = useMemo(
+    () => (state.result ? rewritePrompt(state.result, { target: state.target, intensity: state.intensity, ignored: state.ignored }) : ''),
+    [state.result, state.ignored, state.target, state.intensity],
+  );
+
+  const copy = () =>
+    copyText(prompt, {
+      done: '프롬프트를 복사했습니다.',
+      failed: '복사하지 못했습니다. 프롬프트를 직접 선택해 복사해 주세요.',
+    });
+
+  return (
+    <section className="card">
+      <h2>고쳐 쓰기 프롬프트</h2>
+      <div className="row">
+        <label>
+          대상{' '}
+          <select value={state.target} onChange={(e) => store.setTarget(e.target.value as Target)}>
+            {TARGETS.map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          강도{' '}
+          <select value={state.intensity} onChange={(e) => store.setIntensity(e.target.value as Intensity)}>
+            {INTENSITIES.map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </select>
+        </label>
+        <button type="button" onClick={() => void copy()}>
+          {copyStatus?.tone === 'good' ? '복사됨' : '복사'}
+        </button>
+      </div>
+      {copyStatus && (
+        <p role={copyStatus.tone === 'warn' ? 'alert' : 'status'} className={copyStatus.tone}>
+          {copyStatus.text}
+        </p>
+      )}
+      <textarea className="prompt" readOnly value={prompt} rows={14} aria-label="고쳐 쓰기 프롬프트" />
+    </section>
+  );
+}

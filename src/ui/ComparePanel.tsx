@@ -1,0 +1,130 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useAuthState } from '../auth/useAuth';
+import { compareDigest } from '../compare/compareDigest';
+import { remainingRules } from '../compare/remaining';
+import { draftOf } from '../history/draft';
+import { describeCheckError } from '../history/checkRepository';
+import { useCheckRepository } from '../history/useChecks';
+import { rewritePrompt } from '../prompt/rewritePrompt';
+import type { AnalysisState } from '../state/analysisStore';
+import { useStore } from '../state/useAnalysisStore';
+import { Highlighter } from './Highlighter';
+import { useClipboard } from './useClipboard';
+
+const NO_IGNORED: ReadonlySet<string> = new Set();
+
+export function ComparePanel({ state }: { state: AnalysisState }) {
+  const store = useStore();
+  const c = state.comparison;
+  const remaining = c ? remainingRules(c.after) : [];
+  const { status: copyStatus, copy } = useClipboard();
+  const { status, user } = useAuthState();
+  const repository = useCheckRepository();
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState<{ id: string; after: AnalysisState['result'] } | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const savedThis = saved !== null && saved.after === c?.after;
+  const saveRevised = async (): Promise<void> => {
+    if (!user || !c || saving) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const record = await repository.create(user.uid, draftOf(c.after, c.after.text));
+      setSaved({ id: record.id, after: c.after });
+    } catch (caught) {
+      setSaveError(describeCheckError(caught));
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <section className="card">
+      <h2>전후 비교</h2>
+      <textarea
+        value={state.revised}
+        onChange={(e) => store.setRevised(e.target.value)}
+        rows={6}
+        placeholder="AI가 고쳐 온 글을 붙여 넣으세요."
+        aria-label="고친 글"
+      />
+      <button type="button" onClick={() => store.compareRevised()} disabled={!state.revised.trim() || !state.text.trim()}>
+        비교
+      </button>
+      {c && (
+        <div className="compare" data-testid="compare-result">
+          <p>
+            점수 {c.before.score.per100} → {c.after.score.per100} ({c.scoreDelta > 0 ? '+' : ''}
+            {c.scoreDelta}) · 변경률 {c.changeRateEstimated ? '약 ' : ''}
+            {Math.round(c.changeRate * 100)}%{' '}
+            {c.changeLevel !== '정상' && <span className="warn">{c.changeLevel === '과윤문' ? '과윤문(50% 초과)' : '변경 많음(30% 초과)'}</span>}
+          </p>
+          <p>{c.improved ? <span className="good">개선</span> : <span className="warn">개선으로 보지 않음</span>}</p>
+          {c.meaningChanges.length > 0 && (
+            <p className="warn">의미 변경 의심: {c.meaningChanges.map((m) => `${m.kind} "${m.original}"`).join(', ')}</p>
+          )}
+          {c.newRestoreTells.length > 0 && (
+            <p className="warn">새로 생긴 AI 티: {c.newRestoreTells.map((t) => `${t.text}(${t.ruleId})`).join(', ')}</p>
+          )}
+          <p>줄어든 항목: {c.reduced.map((d) => `${d.ruleId} ${d.before}→${d.after}`).join(', ') || '없음'}</p>
+          <p>새로 생긴 항목: {c.added.map((d) => `${d.ruleId} ${d.before}→${d.after}`).join(', ') || '없음'}</p>
+          <div className="row">
+            <button
+              type="button"
+              onClick={() =>
+                void copy(compareDigest(c), {
+                  done: '비교 결과를 복사했습니다.',
+                  failed: '복사하지 못했습니다. 비교 결과를 직접 선택해 복사해 주세요.',
+                })
+              }
+            >
+              비교 결과 복사
+            </button>
+            {c.after.spans.length > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  void copy(rewritePrompt(c.after, { target: state.target, intensity: state.intensity }), {
+                    done: '남은 곳 프롬프트를 복사했습니다.',
+                    failed: '복사하지 못했습니다. 남은 곳 프롬프트를 직접 선택해 복사해 주세요.',
+                  })
+                }
+              >
+                남은 곳 프롬프트 복사
+              </button>
+            )}
+            {copyStatus && (
+              <p role={copyStatus.tone === 'warn' ? 'alert' : 'status'} className={copyStatus.tone}>
+                {copyStatus.text}
+              </p>
+            )}
+          </div>
+          <p data-testid="compare-remaining">
+            {c.after.spans.length === 0
+              ? '고친 글에 남은 AI 티가 없습니다.'
+              : `남은 걸린 곳 ${c.after.spans.length}개 · ${remaining.map((rule) => `${rule.ruleId} ${rule.name} ${rule.count}회`).join(' · ')}`}
+          </p>
+          {c.after.spans.length > 0 && (
+            <details className="compare-highlight">
+              <summary>고친 글에서 남은 곳 보기</summary>
+              <Highlighter result={c.after} ignored={NO_IGNORED} />
+            </details>
+          )}
+          {status === 'signedIn' && (
+            <div className="row">
+              <button type="button" onClick={() => void saveRevised()} disabled={saving || savedThis}>
+                {saving ? '저장 중…' : '고친 글 저장'}
+              </button>
+              {savedThis && saved && <Link to={`/me/${saved.id}`}>고친 글 기록에서 보기</Link>}
+              {saveError && (
+                <p role="alert" className="warn">
+                  {saveError}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

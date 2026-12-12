@@ -1,0 +1,134 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function validTitle(value) {
+      return value is string && value.size() >= 1 && value.size() <= 80;
+    }
+
+    function validMemo(value) {
+      return value is string && value.size() <= 500;
+    }
+
+    function validText(value) {
+      return value is string && value.size() >= 1 && value.size() <= 20000;
+    }
+
+    function validTopHits(value) {
+      return value is list && value.size() <= 10;
+    }
+
+    function validCreate(d) {
+      return d.keys().hasAll(['title', 'memo', 'genre', 'text', 'score', 'grade', 'hitCount', 'topHits', 'archived', 'createdAt', 'updatedAt'])
+        && d.keys().size() == 11
+        && validTitle(d.title)
+        && validMemo(d.memo)
+        && d.genre in ['보고서', '논문', '일반', '메일']
+        && validText(d.text)
+        && d.score is number && d.score >= 0
+        && d.grade in ['낮음', '보통', '높음']
+        && d.hitCount is int && d.hitCount >= 0
+        && validTopHits(d.topHits)
+        && d.archived == false
+        && d.createdAt == request.time
+        && d.updatedAt == request.time;
+    }
+
+    function validEdit(d) {
+      return d.diff(resource.data).affectedKeys().hasOnly(['title', 'memo', 'updatedAt'])
+        && validTitle(d.title)
+        && validMemo(d.memo)
+        && d.updatedAt == request.time;
+    }
+
+    function validArchive(d) {
+      return d.diff(resource.data).affectedKeys().hasOnly(['archived', 'updatedAt'])
+        && d.archived == true
+        && d.updatedAt == request.time;
+    }
+
+    function validRuleText(value, max) {
+      return value is string && value.size() >= 1 && value.size() <= max;
+    }
+
+    function validRuleSet(d) {
+      return d.keys().hasAll(['ownerId', 'name', 'pattern', 'prescription', 'genre', 'goodExample', 'badExample', 'shared', 'memberIds', 'createdAt', 'updatedAt'])
+        && d.keys().size() == 11
+        && d.ownerId is string
+        && validRuleText(d.name, 40)
+        && validRuleText(d.pattern, 120)
+        && validRuleText(d.prescription, 200)
+        && d.genre in ['전체', '보고서', '논문', '일반', '메일']
+        && validRuleText(d.goodExample, 200)
+        && validRuleText(d.badExample, 200)
+        && d.shared is bool
+        && d.memberIds is list && d.memberIds.size() <= 10;
+    }
+
+    function validRuleSetEdit(d) {
+      return d.diff(resource.data).affectedKeys().hasOnly(['name', 'pattern', 'prescription', 'genre', 'goodExample', 'badExample', 'shared', 'memberIds', 'updatedAt'])
+        && validRuleText(d.name, 40)
+        && validRuleText(d.pattern, 120)
+        && validRuleText(d.prescription, 200)
+        && d.genre in ['전체', '보고서', '논문', '일반', '메일']
+        && validRuleText(d.goodExample, 200)
+        && validRuleText(d.badExample, 200)
+        && d.shared is bool
+        && d.memberIds is list && d.memberIds.size() <= 10
+        && d.updatedAt == request.time;
+    }
+
+    function canReadRuleSet(d) {
+      return request.auth != null
+        && (d.ownerId == request.auth.uid
+          || (d.shared == true && request.auth.token.email in d.memberIds));
+    }
+
+    match /ruleSets/{ruleSetId} {
+      allow read: if canReadRuleSet(resource.data);
+      allow create: if request.auth != null
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.shared == false
+        && request.resource.data.memberIds.size() == 0
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && validRuleSet(request.resource.data);
+      allow update: if request.auth != null
+        && resource.data.ownerId == request.auth.uid
+        && validRuleSetEdit(request.resource.data);
+      allow delete: if request.auth != null && resource.data.ownerId == request.auth.uid;
+    }
+
+    function validRound(d) {
+      return d.keys().hasAll(['text', 'beforeScore', 'afterScore', 'scoreDelta', 'changeRate', 'changeRateEstimated', 'changeLevel', 'improved', 'createdAt'])
+        && d.keys().size() == 9
+        && validText(d.text)
+        && d.beforeScore is number && d.beforeScore >= 0
+        && d.afterScore is number && d.afterScore >= 0
+        && d.scoreDelta is number
+        && d.changeRate is number && d.changeRate >= 0 && d.changeRate <= 1
+        && d.changeRateEstimated is bool
+        && d.changeLevel in ['정상', '경고', '과윤문']
+        && d.improved is bool
+        && d.createdAt == request.time;
+    }
+
+    match /users/{uid}/checks/{checkId}/rounds/{roundId} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) && validRound(request.resource.data);
+      allow delete: if isOwner(uid);
+    }
+
+    match /users/{uid}/checks/{checkId} {
+      allow read, delete: if isOwner(uid);
+      allow create: if isOwner(uid) && validCreate(request.resource.data);
+      allow update: if isOwner(uid)
+        && resource.data.archived == false
+        && (validEdit(request.resource.data) || validArchive(request.resource.data));
+    }
+  }
+}

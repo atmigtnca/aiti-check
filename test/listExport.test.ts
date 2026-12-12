@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import type { CheckSummary } from '../src/history/checkModel';
+import { markdownList } from '../src/history/listExport';
+
+const DAY = new Date(2026, 11, 13).getTime();
+
+function record(patch: Partial<CheckSummary> = {}): CheckSummary {
+  return {
+    id: 'a',
+    title: '첫 기록',
+    memo: '',
+    genre: '일반',
+    score: 12,
+    grade: '보통',
+    hitCount: 3,
+    archived: false,
+    createdAt: DAY,
+    ...patch,
+  };
+}
+
+describe('내 기록 Markdown 목록', () => {
+  it('머리에 개수와 기준 날짜를 적고 준 순서대로 표를 채운다', () => {
+    const md = markdownList([record(), record({ id: 'b', title: '둘째', score: 4, grade: '낮음', hitCount: 0 })], DAY);
+    expect(md).toContain('- 기록 2개 · 2026. 12. 13. 기준');
+    expect(md).toContain('| 제목 | 장르 | 점수 | 등급 | 걸린 곳 | 저장일 | 메모 |');
+    expect(md.indexOf('첫 기록')).toBeLessThan(md.indexOf('둘째'));
+    expect(md).toContain('| 둘째 | 일반 | 4 | 낮음 | 0 | 2026. 12. 13. |');
+  });
+
+  it('셀 안의 세로줄과 줄바꿈이 표를 깨지 않고 메모를 그대로 담는다', () => {
+    const md = markdownList([record({ title: '표|제목', memo: '첫 줄\n둘째 줄' })], DAY);
+    expect(md).toContain('| 표\\|제목 |');
+    expect(md).toContain('| 첫 줄 둘째 줄 |');
+    expect(md.split('\n').filter((line) => line.startsWith('| 표'))).toHaveLength(1);
+  });
+
+  it('빈 목록은 표 없이 없다고 알린다', () => {
+    const md = markdownList([], DAY);
+    expect(md).toContain('- 기록 0개');
+    expect(md).toContain('저장한 기록이 없습니다.');
+    expect(md).not.toContain('| --- |');
+  });
+});

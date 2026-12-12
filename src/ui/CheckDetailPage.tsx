@@ -1,0 +1,444 @@
+import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useAuthState } from '../auth/useAuth';
+import { type CheckRecord, duplicateDraft, formatDay } from '../history/checkModel';
+import { describeCheckError } from '../history/checkRepository';
+import { useCheckRepository } from '../history/useChecks';
+import type { Rule } from '../engine/types';
+import { recordAnalysis } from '../history/recordAnalysis';
+import { formatDelta, formatRate, roundDraftOf } from '../history/rounds';
+import { useUserRules } from '../rules/useUserRules';
+import { hitDigest } from '../prompt/hitDigest';
+import { rewritePrompt } from '../prompt/rewritePrompt';
+import { useLoadable } from '../history/useLoadable';
+import { useStore } from '../state/useAnalysisStore';
+import { compare } from '../compare/compare';
+import { Highlighter } from './Highlighter';
+import { ReportDownload } from './ReportDownload';
+import { useDocumentTitle } from './documentTitle';
+import { useClipboard } from './useClipboard';
+
+const NO_IGNORED: ReadonlySet<string> = new Set();
+
+export function CheckDetailPage() {
+  const { id = '' } = useParams();
+  const { user } = useAuthState();
+  const repository = useCheckRepository();
+  const { state, retry } = useLoadable(
+    user ? () => repository.get(user.uid, id) : null,
+    [repository, user, id],
+    describeCheckError,
+  );
+  const record = state.status === 'ready' ? state.value : null;
+  const [edited, setEdited] = useState<{ id: string; record: CheckRecord } | null>(null);
+  const shown = record && edited?.id === record.id ? edited.record : record;
+  useDocumentTitle(shown ? shown.title : '기록 상세');
+
+  if (!user) return null;
+
+  return (
+    <section className="card">
+      <div className="row spread">
+        <h2>기록 상세</h2>
+        <Link to="/me">목록으로</Link>
+      </div>
+      {state.status === 'loading' && <p className="muted">기록을 불러오는 중…</p>}
+      {state.status === 'error' && (
+        <>
+          <p role="alert" className="warn">
+            {state.message}
+          </p>
+          <button type="button" onClick={retry}>
+            다시 시도
+          </button>
+        </>
+      )}
+      {state.status === 'ready' && record === null && (
+        <>
+          <p className="muted">기록을 찾을 수 없습니다. 이미 삭제되었을 수 있습니다.</p>
+          <Link to="/me">목록으로</Link>
+        </>
+      )}
+      {shown && (
+        <RecordView key={shown.id} record={shown} uid={user.uid} onSaved={(next) => setEdited({ id: next.id, record: next })} />
+      )}
+    </section>
+  );
+}
+
+function RecordView({ record, uid, onSaved }: { record: CheckRecord; uid: string; onSaved: (next: CheckRecord) => void }) {
+  const navigate = useNavigate();
+  const store = useStore();
+  const userRules = useUserRules();
+  const { status: copyStatus, copy } = useClipboard();
+  const reanalysis = useMemo(() => recordAnalysis(record, userRules), [record, userRules]);
+  const prompt = useMemo(() => rewritePrompt(reanalysis.result), [reanalysis]);
+
+  return (
+    <>
+      <h3>
+        {record.title}
+        {record.archived && <span className="badge record-archived"> 보관됨</span>}
+      </h3>
+      <p className="muted">
+        {record.genre} · {formatDay(record.createdAt)} 저장 · {formatDay(record.updatedAt)} 수정
+      </p>
+      <p className="score">
+        점수 <strong>{record.score}</strong> / 100자 · 등급 <strong className={`grade-${record.grade}`}>{record.grade}</strong> · 걸린 곳{' '}
+        {record.hitCount}개
+      </p>
+      <h3>원문</h3>
+      <p className="original">{record.text}</p>
+      <details className="stored-highlight">
+        <summary>원문에서 걸린 곳 보기</summary>
+        {!reanalysis.matchesStored && (
+          <p className="muted">
+            저장할 때는 {record.hitCount}곳이었고 지금 규칙으로는 {reanalysis.currentHitCount}곳입니다. 규칙이 바뀌었을 수 있습니다.
+          </p>
+        )}
+        <Highlighter result={reanalysis.result} ignored={NO_IGNORED} />
+      </details>
+      <div className="row">
+        <button type="button" onClick={() =>
+            void copy(record.text, {
+              done: '원문을 복사했습니다.',
+              failed: '복사하지 못했습니다. 원문을 직접 선택해 복사해 주세요.',
+            })
+          }>
+          원문 복사
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            void copy(prompt, {
+              done: '프롬프트를 복사했습니다.',
+              failed: '복사하지 못했습니다. 프롬프트를 직접 선택해 복사해 주세요.',
+            })
+          }
+        >
+          고쳐 쓰기 프롬프트 복사
+        </button>
+        {copyStatus && (
+          <p role={copyStatus.tone === 'warn' ? 'alert' : 'status'} className={copyStatus.tone}>
+            {copyStatus.text}
+          </p>
+        )}
+      </div>
+      <div className="row">
+        <button
+          type="button"
+          onClick={() =>
+            void copy(hitDigest(reanalysis.result), {
+              done: '지금 규칙으로 걸린 항목을 복사했습니다.',
+              failed: '복사하지 못했습니다. 걸린 항목을 직접 선택해 복사해 주세요.',
+            })
+          }
+          disabled={reanalysis.result.spans.length === 0}
+        >
+          걸린 항목 복사
+        </button>
+      </div>
+      <h3>걸린 항목</h3>
+      {record.topHits.length === 0 ? (
+        <p className="muted">걸린 항목이 없습니다.</p>
+      ) : (
+        <ol className="hits">
+          {record.topHits.map((hit, index) => (
+            <li key={`${hit.ruleId}-${index}`}>
+              문장 {hit.sentence} · {hit.ruleId} {hit.label}
+            </li>
+          ))}
+        </ol>
+      )}
+      <h3>보고서</h3>
+      <ReportDownload result={reanalysis.result} meta={{ title: record.title, memo: record.memo }} />
+      <RoundPanel record={record} uid={uid} rules={userRules} />
+      {record.archived ? (
+        <p className="muted">보관한 기록은 제목·메모를 바꿀 수 없습니다. 삭제하거나 복제할 수 있습니다.</p>
+      ) : (
+        <TitleEditor record={record} uid={uid} onSaved={onSaved} />
+      )}
+      <div className="row">
+        <button
+          type="button"
+          onClick={() => {
+            store.recheck(record.text, record.genre);
+            navigate('/');
+          }}
+        >
+          다시 검사
+        </button>
+        <DuplicateAction record={record} uid={uid} />
+        {!record.archived && <ArchiveAction record={record} uid={uid} onSaved={onSaved} />}
+        <DeleteAction record={record} uid={uid} />
+      </div>
+    </>
+  );
+}
+
+function TitleEditor({ record, uid, onSaved }: { record: CheckRecord; uid: string; onSaved: (next: CheckRecord) => void }) {
+  const repository = useCheckRepository();
+  const [title, setTitle] = useState(record.title);
+  const [memo, setMemo] = useState(record.memo);
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState<{ tone: 'good' | 'warn'; text: string } | null>(null);
+
+  async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    if (pending) return;
+    setPending(true);
+    setMessage(null);
+    try {
+      const next = await repository.update(uid, record.id, { title, memo });
+      onSaved(next);
+      setMessage({ tone: 'good', text: '저장되었습니다.' });
+    } catch (caught) {
+      setMessage({ tone: 'warn', text: describeCheckError(caught) });
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <form className="editor" onSubmit={(event) => void submit(event)}>
+      <h3>제목·메모 수정</h3>
+      <label htmlFor="record-title">제목</label>
+      <input id="record-title" value={title} onChange={(event) => setTitle(event.target.value)} />
+      <label htmlFor="record-memo">메모</label>
+      <textarea id="record-memo" rows={3} value={memo} onChange={(event) => setMemo(event.target.value)} />
+      {message && (
+        <p role={message.tone === 'warn' ? 'alert' : 'status'} className={message.tone}>
+          {message.text}
+        </p>
+      )}
+      <button type="submit" className="primary" disabled={pending}>
+        {pending ? '저장 중…' : '제목·메모 저장'}
+      </button>
+    </form>
+  );
+}
+
+function RoundPanel({ record, uid, rules }: { record: CheckRecord; uid: string; rules: readonly Rule[] }) {
+  const repository = useCheckRepository();
+  const { state, retry, change } = useLoadable(
+    () => repository.listRounds(uid, record.id),
+    [repository, uid, record.id],
+    describeCheckError,
+  );
+  const [text, setText] = useState('');
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState<{ tone: 'good' | 'warn'; text: string } | null>(null);
+  const preview = useMemo(
+    () => (text.trim() === '' ? null : compare(record.text, text, record.genre, rules)),
+    [record.text, record.genre, text, rules],
+  );
+  const rounds = state.status === 'ready' ? state.value : [];
+
+  async function save(): Promise<void> {
+    if (!preview || pending) return;
+    setPending(true);
+    setMessage(null);
+    try {
+      const saved = await repository.saveRound(uid, record.id, roundDraftOf(preview, text));
+      change((list) => [...list.filter((round) => round.id !== saved.id), saved]);
+      setText('');
+      setMessage({ tone: 'good', text: '2차 비교를 회차로 저장했습니다.' });
+    } catch (caught) {
+      setMessage({ tone: 'warn', text: describeCheckError(caught) });
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <section className="rounds-panel">
+      <h3>2차 비교 회차</h3>
+      <p className="muted">고친 글을 이 기록의 원문과 비교해 점수 변화·변경률·판정을 회차로 남깁니다. 회차는 이 기록 아래에 쌓입니다.</p>
+      {state.status === 'loading' && <p className="muted">회차를 불러오는 중…</p>}
+      {state.status === 'error' && (
+        <>
+          <p role="alert" className="warn">
+            {state.message}
+          </p>
+          <button type="button" onClick={retry}>
+            다시 시도
+          </button>
+        </>
+      )}
+      {state.status === 'ready' && rounds.length === 0 && <p className="muted">아직 저장한 회차가 없습니다.</p>}
+      {rounds.length > 0 && (
+        <ol className="rounds">
+          {rounds.map((round, index) => (
+            <li key={round.id}>
+              <p>
+                {index + 1}회차 · {round.beforeScore}→{round.afterScore}점({formatDelta(round.scoreDelta)}) · 변경률{' '}
+                {formatRate(round.changeRate, round.changeRateEstimated)} · {round.changeLevel}
+                {round.improved ? ' · 개선' : ''}
+              </p>
+              <details>
+                <summary>고친 글 보기</summary>
+                <p className="original">{round.text}</p>
+              </details>
+            </li>
+          ))}
+        </ol>
+      )}
+      <label htmlFor="round-text">2차 비교할 고친 글</label>
+      <textarea id="round-text" rows={5} value={text} onChange={(event) => setText(event.target.value)} />
+      {preview && (
+        <p className="muted" data-testid="round-preview">
+          점수 {preview.before.score.per100}→{preview.after.score.per100}점({formatDelta(preview.scoreDelta)}) · 변경률{' '}
+          {formatRate(preview.changeRate, preview.changeRateEstimated)} · {preview.changeLevel}
+          {preview.improved ? ' · 개선' : ''}
+        </p>
+      )}
+      {message && (
+        <p role={message.tone === 'warn' ? 'alert' : 'status'} className={message.tone}>
+          {message.text}
+        </p>
+      )}
+      <button type="button" className="primary" onClick={() => void save()} disabled={!preview || pending}>
+        {pending ? '저장 중…' : '회차로 저장'}
+      </button>
+    </section>
+  );
+}
+
+function ArchiveAction({ record, uid, onSaved }: { record: CheckRecord; uid: string; onSaved: (next: CheckRecord) => void }) {
+  const repository = useCheckRepository();
+  const [confirming, setConfirming] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function archive(): Promise<void> {
+    if (pending) return;
+    setPending(true);
+    setError(null);
+    try {
+      onSaved(await repository.archive(uid, record.id));
+    } catch (caught) {
+      setError(describeCheckError(caught));
+      setPending(false);
+    }
+  }
+
+  if (!confirming) {
+    return (
+      <button type="button" onClick={() => setConfirming(true)}>
+        보관
+      </button>
+    );
+  }
+
+  return (
+    <div className="confirm" role="group" aria-label="보관 확인">
+      <p>보관하면 제목·메모를 바꿀 수 없습니다. 삭제와 복제만 됩니다.</p>
+      <button type="button" className="primary" onClick={() => void archive()} disabled={pending}>
+        {pending ? '보관 중…' : '보관'}
+      </button>
+      <button type="button" onClick={() => setConfirming(false)} disabled={pending}>
+        취소
+      </button>
+      {error && (
+        <p role="alert" className="warn">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function DuplicateAction({ record, uid }: { record: CheckRecord; uid: string }) {
+  const repository = useCheckRepository();
+  const navigate = useNavigate();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function duplicate(): Promise<void> {
+    if (pending) return;
+    setPending(true);
+    setError(null);
+    try {
+      const copy = await repository.create(uid, duplicateDraft(record));
+      navigate(`/me/${copy.id}`);
+    } catch (caught) {
+      setError(describeCheckError(caught));
+      setPending(false);
+    }
+  }
+
+  return (
+    <>
+      <button type="button" onClick={() => void duplicate()} disabled={pending}>
+        {pending ? '복제 중…' : '복제'}
+      </button>
+      {error && (
+        <p role="alert" className="warn">
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
+
+function DeleteAction({ record, uid }: { record: CheckRecord; uid: string }) {
+  const repository = useCheckRepository();
+  const navigate = useNavigate();
+  const [confirming, setConfirming] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  const wasConfirming = useRef(false);
+
+  useEffect(() => {
+    if (confirming) confirmRef.current?.focus();
+    else if (wasConfirming.current) triggerRef.current?.focus();
+    wasConfirming.current = confirming;
+  }, [confirming]);
+
+  async function remove(): Promise<void> {
+    if (pending) return;
+    setPending(true);
+    setError(null);
+    try {
+      await repository.remove(uid, record.id);
+      navigate('/me', { replace: true });
+    } catch (caught) {
+      setError(describeCheckError(caught));
+      setPending(false);
+    }
+  }
+
+  if (!confirming) {
+    return (
+      <button ref={triggerRef} type="button" onClick={() => setConfirming(true)}>
+        삭제
+      </button>
+    );
+  }
+
+  return (
+    <div
+      className="confirm"
+      role="group"
+      aria-label="삭제 확인"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && !pending) setConfirming(false);
+      }}
+    >
+      <p>정말 삭제할까요? 되돌릴 수 없습니다.</p>
+      <button ref={confirmRef} type="button" className="danger" onClick={() => void remove()} disabled={pending}>
+        {pending ? '삭제 중…' : '삭제'}
+      </button>
+      <button type="button" onClick={() => setConfirming(false)} disabled={pending}>
+        취소
+      </button>
+      {error && (
+        <p role="alert" className="warn">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}

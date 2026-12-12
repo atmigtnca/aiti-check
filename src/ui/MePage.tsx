@@ -1,0 +1,190 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useAuthState } from '../auth/useAuth';
+import { type CheckSummary, formatDay } from '../history/checkModel';
+import { describeCheckError } from '../history/checkRepository';
+import { filterChecks } from '../history/filterChecks';
+import { markdownList } from '../history/listExport';
+import { paginate } from '../history/paginate';
+import { recordStats } from '../history/recordStats';
+import { useLoadable } from '../history/useLoadable';
+import { SearchText } from './SearchText';
+import { CHECK_SORTS, type CheckSort, sortChecks } from '../history/sortChecks';
+import { useCheckRepository } from '../history/useChecks';
+import { useDocumentTitle } from './documentTitle';
+import { dayStamp, downloadText } from './download';
+
+export function MePage() {
+  useDocumentTitle('내 기록');
+  const { user } = useAuthState();
+  const repository = useCheckRepository();
+  const [query, setQuery] = useState('');
+  const [sort, setSort] = useState<CheckSort>('newest');
+  const [page, setPage] = useState(1);
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [removeError, setRemoveError] = useState<string | null>(null);
+  const [listStatus, setListStatus] = useState<{ tone: 'good' | 'warn'; text: string } | null>(null);
+
+  const { state, retry, change } = useLoadable(
+    user ? () => repository.list(user.uid) : null,
+    [repository, user],
+    describeCheckError,
+  );
+  const records: CheckSummary[] = state.status === 'ready' ? state.value : [];
+  const visible = state.status === 'ready' ? sortChecks(filterChecks(records, query), sort) : [];
+  const shown = paginate(visible, page);
+  const stats = recordStats(records);
+
+  const downloadList = (): void => {
+    try {
+      downloadText(`ai-ti-records-${dayStamp()}.md`, markdownList(visible), 'text/markdown;charset=utf-8');
+      setListStatus({ tone: 'good', text: '기록 목록을 내려받았습니다.' });
+    } catch {
+      setListStatus({ tone: 'warn', text: '기록 목록을 만들지 못했습니다. 잠시 후 다시 시도해 주세요.' });
+    }
+  };
+
+  const remove = async (record: CheckSummary) => {
+    if (!user || removing !== null) return;
+    setRemoving(record.id);
+    setRemoveError(null);
+    try {
+      await repository.remove(user.uid, record.id);
+      change((list) => list.filter((item) => item.id !== record.id));
+      setConfirmId(null);
+    } catch (caught) {
+      setRemoveError(describeCheckError(caught));
+    } finally {
+      setRemoving(null);
+    }
+  };
+
+  return (
+    <section className="card">
+      <h2>내 기록</h2>
+      {state.status === 'loading' && <p className="muted">기록을 불러오는 중…</p>}
+      {state.status === 'error' && (
+        <>
+          <p role="alert" className="warn">
+            {state.message}
+          </p>
+          <button type="button" onClick={retry}>
+            다시 시도
+          </button>
+        </>
+      )}
+      {state.status === 'ready' && records.length === 0 && (
+        <p className="muted">
+          아직 저장한 기록이 없습니다. <Link to="/">검사 화면</Link>에서 글을 검사하고 저장해 보세요.
+        </p>
+      )}
+      {state.status === 'ready' && records.length > 0 && (
+        <>
+          <p className="muted" aria-live="polite">
+            기록 {records.length}개{query.trim() !== '' && ` · 찾은 기록 ${visible.length}개`}
+          </p>
+          {stats && (
+            <p className="muted" data-testid="record-stats">
+              평균 {stats.averageScore}점 · 가장 높은 {stats.bestScore}점 · 가장 낮은 {stats.worstScore}점 · 걸린 곳 합계 {stats.totalHits}개
+            </p>
+          )}
+          <div className="row">
+            <label htmlFor="record-search">기록 찾기</label>
+            <input
+              id="record-search"
+              type="search"
+              value={query}
+              placeholder="제목이나 메모로 찾기"
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setPage(1);
+              }}
+            />
+            <label htmlFor="record-sort">정렬</label>
+            <select
+              id="record-sort"
+              value={sort}
+              onChange={(event) => {
+                setSort(event.target.value as CheckSort);
+                setPage(1);
+              }}
+            >
+              {CHECK_SORTS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            <button type="button" onClick={downloadList} disabled={visible.length === 0}>
+              목록 내려받기
+            </button>
+          </div>
+          {listStatus && (
+            <p role={listStatus.tone === 'warn' ? 'alert' : 'status'} className={listStatus.tone}>
+              {listStatus.text}
+            </p>
+          )}
+          {visible.length === 0 ? (
+            <p className="muted">“{query.trim()}”와 맞는 기록이 없습니다.</p>
+          ) : (
+            <ul className="records">
+              {shown.items.map((record) => (
+                <li key={record.id}>
+                  <div className="record-row">
+                    <Link to={`/me/${record.id}`} className="record">
+                      <span className="record-title">
+                        <SearchText text={record.title} query={query} />
+                      </span>
+                      {record.memo !== '' && (
+                        <span className="record-memo">
+                          <SearchText text={record.memo} query={query} />
+                        </span>
+                      )}
+                      <span className="muted">
+                        {record.genre} · {record.score}점 · {record.grade} · 걸린 곳 {record.hitCount}개 · {formatDay(record.createdAt)}
+                        {record.archived && <span className="badge record-archived"> 보관됨</span>}
+                      </span>
+                    </Link>
+                    {confirmId === record.id ? (
+                      <div className="row record-actions" role="group" aria-label="기록 삭제 확인">
+                        <button type="button" className="danger" onClick={() => void remove(record)} disabled={removing === record.id}>
+                          {removing === record.id ? '삭제 중…' : '삭제'}
+                        </button>
+                        <button type="button" onClick={() => setConfirmId(null)} disabled={removing === record.id}>
+                          취소
+                        </button>
+                      </div>
+                    ) : (
+                      <button type="button" className="record-actions" onClick={() => setConfirmId(record.id)} aria-label={`${record.title} 삭제`}>
+                        삭제
+                      </button>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          {removeError && (
+            <p role="alert" className="warn">
+              {removeError}
+            </p>
+          )}
+          {shown.pageCount > 1 && (
+            <nav className="row pager" aria-label="기록 쪽">
+              <button type="button" onClick={() => setPage(shown.page - 1)} disabled={shown.page === 1}>
+                이전 쪽
+              </button>
+              <span className="muted" aria-live="polite">
+                {shown.page} / {shown.pageCount}쪽 · {shown.total}건
+              </span>
+              <button type="button" onClick={() => setPage(shown.page + 1)} disabled={shown.page === shown.pageCount}>
+                다음 쪽
+              </button>
+            </nav>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

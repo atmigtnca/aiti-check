@@ -1,0 +1,116 @@
+import type { Genre, Rule } from './types';
+
+export interface PrescriptionSelector {
+  pick(map: Partial<Record<Genre, string>> | undefined): string;
+}
+
+export interface ExclusionPolicy {
+  skips(rule: Rule): boolean;
+}
+
+export interface Thresholds {
+  patternMinCount: Record<string, number>;
+  commaSentenceRatio: number;
+  connectiveCommaRatio: number;
+  sameEndingRun: number;
+  lengthUniformityCv: number;
+}
+
+export interface GenreKit {
+  readonly genre: Genre;
+  createPrescriptionSelector(): PrescriptionSelector;
+  createExclusionPolicy(): ExclusionPolicy;
+  createThresholds(): Thresholds;
+}
+
+const BASE_THRESHOLDS: Thresholds = {
+  patternMinCount: {},
+  commaSentenceRatio: 0.5,
+  connectiveCommaRatio: 0.2,
+  sameEndingRun: 4,
+  lengthUniformityCv: 0.2,
+};
+
+class KeyedSelector implements PrescriptionSelector {
+  constructor(private readonly key: Genre) {}
+  pick(map: Partial<Record<Genre, string>> | undefined): string {
+    return map?.[this.key] ?? map?.['일반'] ?? '';
+  }
+}
+
+class SkipListPolicy implements ExclusionPolicy {
+  constructor(
+    private readonly genre: Genre,
+    private readonly extraSkips: string[],
+  ) {}
+  skips(rule: Rule): boolean {
+    return rule.skipGenres.includes(this.genre) || this.extraSkips.includes(rule.id);
+  }
+}
+
+export class ReportKit implements GenreKit {
+  readonly genre = '보고서' as const;
+  createPrescriptionSelector() {
+    return new KeyedSelector('보고서');
+  }
+  createExclusionPolicy() {
+    return new SkipListPolicy('보고서', []);
+  }
+  createThresholds(): Thresholds {
+    return { ...BASE_THRESHOLDS, sameEndingRun: 5 };
+  }
+}
+
+const PAPER_CONVENTIONAL_SKIPS = ['A-9'];
+
+export class PaperKit implements GenreKit {
+  readonly genre = '논문' as const;
+  createPrescriptionSelector() {
+    return new KeyedSelector('논문');
+  }
+  createExclusionPolicy() {
+    return new SkipListPolicy('논문', PAPER_CONVENTIONAL_SKIPS);
+  }
+  createThresholds(): Thresholds {
+    return { ...BASE_THRESHOLDS, patternMinCount: { 'A-3': 4, 'I-3': 4 }, sameEndingRun: 6 };
+  }
+}
+
+export class GeneralKit implements GenreKit {
+  readonly genre = '일반' as const;
+  createPrescriptionSelector() {
+    return new KeyedSelector('일반');
+  }
+  createExclusionPolicy() {
+    return new SkipListPolicy('일반', []);
+  }
+  createThresholds(): Thresholds {
+    return { ...BASE_THRESHOLDS };
+  }
+}
+
+const MAIL_CONVENTIONAL_SKIPS = ['J-1'];
+
+export class MailKit implements GenreKit {
+  readonly genre = '메일' as const;
+  createPrescriptionSelector() {
+    return new KeyedSelector('메일');
+  }
+  createExclusionPolicy() {
+    return new SkipListPolicy('메일', MAIL_CONVENTIONAL_SKIPS);
+  }
+  createThresholds(): Thresholds {
+    return { ...BASE_THRESHOLDS, commaSentenceRatio: 0.6 };
+  }
+}
+
+const KITS: Record<Genre, GenreKit> = {
+  보고서: new ReportKit(),
+  논문: new PaperKit(),
+  일반: new GeneralKit(),
+  메일: new MailKit(),
+};
+
+export function genreKit(genre: Genre): GenreKit {
+  return KITS[genre];
+}

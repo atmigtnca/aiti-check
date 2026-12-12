@@ -1,0 +1,58 @@
+import type { Firestore } from 'firebase/firestore';
+import { settingsFromEnvironment, type FirebaseSettings } from './config';
+import { AuthError } from './errors';
+import { MIN_PASSWORD_LENGTH } from './passwordPolicy';
+import type { AuthUser, FirebaseServices } from './services';
+
+export type { AuthUser } from './services';
+
+export class FirebaseFacade {
+  private instance: Promise<FirebaseServices> | null = null;
+  private readonly settings: FirebaseSettings;
+
+  constructor(settings: FirebaseSettings = settingsFromEnvironment()) {
+    this.settings = settings;
+  }
+
+  async signUp(email: string, password: string): Promise<AuthUser> {
+    if (password.length < MIN_PASSWORD_LENGTH) throw new AuthError('auth/weak-password');
+    return (await this.services()).signUp(email, password);
+  }
+
+  async signIn(email: string, password: string): Promise<AuthUser> {
+    return (await this.services()).signIn(email, password);
+  }
+
+  async signOut(): Promise<void> {
+    await (await this.services()).signOut();
+  }
+
+  async database(): Promise<Firestore> {
+    return (await this.services()).firestore;
+  }
+
+  onAuthChanged(callback: (user: AuthUser | null) => void): () => void {
+    let active = true;
+    let stop: (() => void) | null = null;
+    void this.services()
+      .then((services) => {
+        if (active) stop = services.onAuthChanged(callback);
+      })
+      .catch(() => {
+        if (active) callback(null);
+      });
+    return () => {
+      active = false;
+      stop?.();
+    };
+  }
+
+  async currentUser(): Promise<AuthUser | null> {
+    return (await this.services()).currentUser();
+  }
+
+  private async services(): Promise<FirebaseServices> {
+    this.instance ??= import('./services').then((module) => new module.FirebaseServices(this.settings));
+    return this.instance;
+  }
+}
