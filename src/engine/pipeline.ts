@@ -21,7 +21,6 @@ export interface CheckContext {
   warnings: DocumentWarning[];
 }
 
-/** Chain of Responsibility: 각 단계가 자기 일을 하고 다음 핸들러로 넘긴다. */
 export abstract class CheckHandler {
   private next?: CheckHandler;
   setNext(handler: CheckHandler): CheckHandler {

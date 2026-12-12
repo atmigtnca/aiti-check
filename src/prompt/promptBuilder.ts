@@ -36,7 +36,6 @@ export class MissingStepError extends Error {
   }
 }
 
-/** Builder: 대상·강도·장르·보존 규칙·항목·원문을 단계별로 받고 build()에서 빠진 단계를 검사한다. */
 export class PromptBuilder {
   private target?: Target;
   private intensity?: Intensity;

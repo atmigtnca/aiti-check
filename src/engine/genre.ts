@@ -20,7 +20,6 @@ export interface Thresholds {
   lengthUniformityCv: number;
 }
 
-/** Abstract Factory: 장르 키트가 처방 선택기·제외 규칙·임계값을 한 묶음으로 만든다. */
 export interface GenreKit {
   readonly genre: Genre;
   createPrescriptionSelector(): PrescriptionSelector;

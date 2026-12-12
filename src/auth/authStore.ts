@@ -9,7 +9,6 @@ export interface AuthState {
 
 type Listener = (state: AuthState) => void;
 
-/** Observer: 로그인 상태를 화면 여러 곳(상단 바, 보호 화면)이 구독한다. */
 export class AuthStore {
   private state: AuthState = { status: 'restoring', user: null };
   private listeners = new Set<Listener>();

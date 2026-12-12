@@ -25,7 +25,6 @@ function toAuthUser(user: User | null): AuthUser | null {
   return user ? { uid: user.uid, email: user.email } : null;
 }
 
-/** Auth·Firestore 호출을 한곳에 모은다. 화면과 상태 코드는 이 클래스만 쓴다. */
 export class FirebaseFacade {
   private readonly auth: Auth;
   private readonly firestore: Firestore;

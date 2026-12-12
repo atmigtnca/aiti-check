@@ -21,7 +21,6 @@ export interface AnalysisState {
 
 type Listener = (state: AnalysisState) => void;
 
-/** Observer: 상태가 바뀌면 구독자(형광펜·점수·프롬프트 미리보기)에게 알린다. React는 구독만 한다. */
 export class AnalysisStore {
   private state: AnalysisState;
   private listeners = new Set<Listener>();

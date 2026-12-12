@@ -5,7 +5,6 @@ export interface Command {
   undo(): void;
 }
 
-/** Command: 항목 무시/되살리기를 객체로 만들어 되돌릴 수 있게 한다. */
 export class ToggleIgnoreCommand implements Command {
   constructor(
     private readonly store: AnalysisStore,

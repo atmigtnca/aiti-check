@@ -25,7 +25,6 @@ export const EXCLUDE_WINDOW = 12;
 export const FIND_CHUNK = 1024;
 export const FIND_OVERLAP = 320;
 
-/** Adapter: 원본 lexicon 항목을 내부 Rule로 바꾼다. */
 export class LexiconRuleAdapter {
   constructor(private readonly entry: LexiconEntry) {}
 
