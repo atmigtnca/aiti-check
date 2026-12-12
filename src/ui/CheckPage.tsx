@@ -152,7 +152,7 @@ export function CheckPage() {
               </p>
               <ReportDownload result={live} ignored={state.ignored} />
             </div>
-            <ScoreExplainer result={counted} ignoredCount={ignoredCount} />
+            <ScoreExplainer result={counted} all={live} />
             <PriorityList sentences={priorities} spansBySentence={spansBySentence} />
             {live.warnings.length > 0 && (
               <ul className="warnings">
