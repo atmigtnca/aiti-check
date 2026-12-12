@@ -6,6 +6,7 @@ import { clearDraft } from '../state/draftStorage';
 import { useAnalysisState, useStore } from '../state/useAnalysisStore';
 import { ComparePanel } from './ComparePanel';
 import { Highlighter } from './Highlighter';
+import { HighlightLegend } from './HighlightLegend';
 import { HitDigestCopy } from './HitDigestCopy';
 import { HitList } from './HitList';
 import { PriorityList } from './PriorityList';
@@ -119,6 +120,7 @@ export function CheckPage() {
           <div className="grid">
             <section className="card">
               <h2>결과</h2>
+              <HighlightLegend />
               <Highlighter result={live} ignored={state.ignored} />
             </section>
             <section className="card">

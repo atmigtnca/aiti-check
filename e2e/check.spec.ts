@@ -28,6 +28,8 @@ test('검사, 원문 수정 시 결과 잠금, 다시 검사, 프롬프트 복�
   await expect(page.locator('.score-detail')).toContainText('등급 경계');
   await expect(page.locator('.score-detail')).toContainText('가중치');
   await expect(page.locator('mark .sr-only').first()).toHaveText(/\([A-Z]+-\d+ .+\)/);
+  await expect(page.getByLabel('형광펜 뜻')).toContainText('무거운 패턴 위반');
+  await expect(page.getByLabel('형광펜 뜻')).toContainText('조건부 어휘·가벼운 패턴');
   await page.getByRole('button', { name: '걸린 항목 복사' }).click();
   await expect(page.getByText('걸린 항목을 복사했습니다.')).toBeVisible();
   const digest = await page.evaluate(() => navigator.clipboard.readText());
