@@ -151,11 +151,11 @@ test('계정을 지우면 기록과 로그인 자격이 함께 사라진다', as
   await expect(page.locator('.record-title')).toHaveText('지울 기록');
   await page.getByRole('button', { name: '계정 삭제' }).click();
   await page.screenshot({ path: `${SHOTS}/13-delete-account.png`, fullPage: true });
-  await page.getByLabel('비밀번호 확인').fill('wrong-password');
+  await page.getByLabel('계정 비밀번호').fill('wrong-password');
   await page.getByRole('button', { name: '계정 영구 삭제' }).click();
   await expect(page.getByRole('alert')).toHaveText('이메일 또는 비밀번호가 올바르지 않습니다.');
 
-  await page.getByLabel('비밀번호 확인').fill(PASSWORD);
+  await page.getByLabel('계정 비밀번호').fill(PASSWORD);
   await page.getByRole('button', { name: '계정 영구 삭제' }).click();
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole('status')).toHaveText('계정과 저장한 기록, 내 규칙을 모두 지웠습니다.');
@@ -166,4 +166,39 @@ test('계정을 지우면 기록과 로그인 자격이 함께 사라진다', as
   await page.getByLabel('비밀번호').fill(PASSWORD);
   await page.getByRole('button', { name: '로그인' }).click();
   await expect(page.getByRole('alert')).toHaveText('이메일 또는 비밀번호가 올바르지 않습니다.');
+});
+
+test('비밀번호를 바꾸고 새 비밀번호로 로그인한다', async ({ page }) => {
+  const email = `change-${Date.now()}@example.com`;
+  const next = 'newsecret456';
+  await page.goto('/login');
+  await page.getByRole('button', { name: '처음이신가요? 가입하기' }).click();
+  await page.getByLabel('이메일').fill(email);
+  await page.getByLabel('비밀번호').fill(PASSWORD);
+  await page.getByRole('button', { name: '가입하기' }).click();
+  await expect(page).toHaveURL(/\/$/);
+
+  await page.goto('/me');
+  await page.getByLabel('지금 비밀번호').fill('wrong-password');
+  await page.getByLabel('새 비밀번호', { exact: true }).fill(next);
+  await page.getByLabel('새 비밀번호 확인').fill(next);
+  await page.getByRole('button', { name: '비밀번호 변경' }).click();
+  await expect(page.getByRole('alert')).toHaveText('이메일 또는 비밀번호가 올바르지 않습니다.');
+
+  await page.getByLabel('지금 비밀번호').fill(PASSWORD);
+  await page.getByRole('button', { name: '비밀번호 변경' }).click();
+  await expect(page.getByRole('status')).toHaveText('비밀번호를 바꿨습니다. 다음 로그인부터 새 비밀번호를 쓰세요.');
+  await page.screenshot({ path: `${SHOTS}/17-password-changed.png`, fullPage: true });
+
+  await page.getByRole('button', { name: '로그아웃' }).click();
+  await expect(page.getByRole('heading', { name: '로그인' })).toBeVisible();
+  await page.getByLabel('이메일').fill(email);
+  await page.getByLabel('비밀번호').fill(PASSWORD);
+  await page.getByRole('button', { name: '로그인' }).click();
+  await expect(page.getByRole('alert')).toHaveText('이메일 또는 비밀번호가 올바르지 않습니다.');
+
+  await page.getByLabel('비밀번호').fill(next);
+  await page.getByRole('button', { name: '로그인' }).click();
+  await expect(page).toHaveURL(/\/me$/);
+  await expect(page.getByRole('link', { name: email })).toBeVisible();
 });

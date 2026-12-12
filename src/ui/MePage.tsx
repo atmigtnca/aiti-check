@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { purgeAndDeleteAccount } from '../auth/accountDeletion';
+import { changePassword, PasswordChangeError } from '../auth/passwordChange';
 import { useAuthState, useAuthStore } from '../auth/useAuth';
 import { AuthError, authErrorMessage } from '../firebase/errors';
 import { type CheckSummary, formatDay } from '../history/checkModel';
@@ -31,6 +32,11 @@ export function MePage() {
   const [removing, setRemoving] = useState<string | null>(null);
   const [removeError, setRemoveError] = useState<string | null>(null);
   const [listStatus, setListStatus] = useState<{ tone: 'good' | 'warn'; text: string } | null>(null);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [nextPassword, setNextPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordPending, setPasswordPending] = useState(false);
+  const [passwordNotice, setPasswordNotice] = useState<{ tone: 'good' | 'warn'; text: string } | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deletePassword, setDeletePassword] = useState('');
   const [deleting, setDeleting] = useState(false);
@@ -52,6 +58,32 @@ export function MePage() {
       setListStatus({ tone: 'good', text: '기록 목록을 내려받았습니다.' });
     } catch {
       setListStatus({ tone: 'warn', text: '기록 목록을 만들지 못했습니다. 잠시 후 다시 시도해 주세요.' });
+    }
+  };
+
+  const changeOwnPassword = async (): Promise<void> => {
+    if (!user || passwordPending) return;
+    setPasswordPending(true);
+    setPasswordNotice(null);
+    try {
+      await changePassword({
+        current: currentPassword,
+        next: nextPassword,
+        confirm: confirmPassword,
+        reauthenticate: (password) => store.reauthenticate(password),
+        update: (password) => store.updatePassword(password),
+      });
+      setPasswordNotice({ tone: 'good', text: '비밀번호를 바꿨습니다. 다음 로그인부터 새 비밀번호를 쓰세요.' });
+      setCurrentPassword('');
+      setNextPassword('');
+      setConfirmPassword('');
+    } catch (caught) {
+      setPasswordNotice({
+        tone: 'warn',
+        text: caught instanceof PasswordChangeError ? caught.message : authErrorMessage(caught),
+      });
+    } finally {
+      setPasswordPending(false);
     }
   };
 
@@ -218,6 +250,49 @@ export function MePage() {
         </>
       )}
       {user && (
+        <section className="account-settings" aria-labelledby="password-heading">
+          <h3 id="password-heading">비밀번호 변경</h3>
+          <p className="muted">지금 비밀번호를 확인한 뒤 새 비밀번호로 바꿉니다.</p>
+          <label htmlFor="current-password">지금 비밀번호</label>
+          <input
+            id="current-password"
+            type="password"
+            autoComplete="current-password"
+            value={currentPassword}
+            onChange={(event) => setCurrentPassword(event.target.value)}
+          />
+          <label htmlFor="next-password">새 비밀번호</label>
+          <input
+            id="next-password"
+            type="password"
+            autoComplete="new-password"
+            value={nextPassword}
+            onChange={(event) => setNextPassword(event.target.value)}
+          />
+          <label htmlFor="confirm-password">새 비밀번호 확인</label>
+          <input
+            id="confirm-password"
+            type="password"
+            autoComplete="new-password"
+            value={confirmPassword}
+            onChange={(event) => setConfirmPassword(event.target.value)}
+          />
+          {passwordNotice && (
+            <p role={passwordNotice.tone === 'warn' ? 'alert' : 'status'} className={passwordNotice.tone}>
+              {passwordNotice.text}
+            </p>
+          )}
+          <button
+            type="button"
+            className="primary"
+            onClick={() => void changeOwnPassword()}
+            disabled={passwordPending || currentPassword === '' || nextPassword === '' || confirmPassword === ''}
+          >
+            {passwordPending ? '바꾸는 중…' : '비밀번호 변경'}
+          </button>
+        </section>
+      )}
+      {user && (
         <section className="account-danger" aria-labelledby="account-danger-heading">
           <h3 id="account-danger-heading">계정 삭제</h3>
           {deleteOpen ? (
@@ -225,7 +300,7 @@ export function MePage() {
               <p>
                 기록 {records.length}개와 내가 만든 규칙이 함께 지워지고, 같은 이메일로 다시 로그인할 수 없습니다. 되돌릴 수 없습니다.
               </p>
-              <label htmlFor="delete-password">비밀번호 확인</label>
+              <label htmlFor="delete-password">계정 비밀번호</label>
               <input
                 id="delete-password"
                 type="password"

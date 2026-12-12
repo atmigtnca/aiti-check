@@ -51,6 +51,10 @@ export class AuthStore {
     await this.facade.reauthenticate(user.email, password);
   }
 
+  async updatePassword(password: string): Promise<void> {
+    await this.facade.updatePassword(password);
+  }
+
   async deleteAccount(): Promise<void> {
     await this.facade.deleteCurrentUser();
     this.set({ status: 'signedOut', user: null });
