@@ -101,12 +101,16 @@ test('검사, 원문 수정 시 결과 잠금, 다시 검사, 프롬프트 복�
   await page.screenshot({ path: `${SHOTS}/11-check-05-compare-cleared.png`, fullPage: true });
 });
 
-test('검사 규칙을 종류와 장르로 찾아본다', async ({ page }) => {
+test('검사 규칙을 종류와 장르로 찾아본다', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://127.0.0.1:4179' });
   await page.goto('/');
   await page.getByRole('link', { name: '검사 규칙' }).click();
   await expect(page).toHaveURL(/\/rules$/);
   await expect(page).toHaveTitle('검사 규칙 · AI 티 검사기');
   await expect(page.getByText('보이는 규칙 209개')).toBeVisible();
+  await page.getByRole('button', { name: '처방 복사' }).first().click();
+  await expect(page.getByText('규칙 처방을 복사했습니다.')).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('한 문단에 3회 이상');
 
   await page.getByLabel('규칙 찾기').fill('잠재력');
   await expect(page.locator('.rule-list li')).toHaveCount(1);
