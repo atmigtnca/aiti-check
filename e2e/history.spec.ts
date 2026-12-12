@@ -72,8 +72,14 @@ test('글 검사, 저장, 목록·새로고침 유지, 제목 수정, 삭제', a
   await page.locator('.record').click();
   await page.getByRole('button', { name: '삭제' }).click();
   await expect(page.getByText('정말 삭제할까요?')).toBeVisible();
+  await expect(page.getByRole('group', { name: '삭제 확인' }).getByRole('button', { name: '삭제' })).toBeFocused();
   await page.screenshot({ path: `${SHOTS}/10-history-08-delete-confirm.png`, fullPage: true });
 
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('정말 삭제할까요?')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '삭제' })).toBeFocused();
+
+  await page.getByRole('button', { name: '삭제' }).click();
   await page.getByRole('group', { name: '삭제 확인' }).getByRole('button', { name: '삭제' }).click();
   await expect(page).toHaveURL(/\/me$/);
   await expect(page.locator('.record')).toHaveCount(0);
