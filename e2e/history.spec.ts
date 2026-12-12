@@ -43,6 +43,7 @@ test('글 검사, 저장, 목록·새로고침 유지, 제목 수정, 삭제', a
   await expect(page.locator('.record-title')).toHaveText(DEFAULT_TITLE);
   await expect(page.locator('.record').first()).toContainText('걸린 곳 6개');
   await expect(page.getByText('기록 1개')).toBeVisible();
+  await expect(page.getByTestId('record-stats')).toContainText('걸린 곳 합계 6개');
   const listDownload = page.waitForEvent('download');
   await page.getByRole('button', { name: '목록 내려받기' }).click();
   const listDownloaded = await listDownload;

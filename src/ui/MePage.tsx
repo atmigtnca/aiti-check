@@ -6,6 +6,7 @@ import { describeCheckError } from '../history/checkRepository';
 import { filterChecks } from '../history/filterChecks';
 import { markdownList } from '../history/listExport';
 import { paginate } from '../history/paginate';
+import { recordStats } from '../history/recordStats';
 import { useLoadable } from '../history/useLoadable';
 import { SearchText } from './SearchText';
 import { CHECK_SORTS, type CheckSort, sortChecks } from '../history/sortChecks';
@@ -33,6 +34,7 @@ export function MePage() {
   const records: CheckSummary[] = state.status === 'ready' ? state.value : [];
   const visible = state.status === 'ready' ? sortChecks(filterChecks(records, query), sort) : [];
   const shown = paginate(visible, page);
+  const stats = recordStats(records);
 
   const downloadList = (): void => {
     try {
@@ -82,6 +84,11 @@ export function MePage() {
           <p className="muted" aria-live="polite">
             기록 {records.length}개{query.trim() !== '' && ` · 찾은 기록 ${visible.length}개`}
           </p>
+          {stats && (
+            <p className="muted" data-testid="record-stats">
+              평균 {stats.averageScore}점 · 가장 높은 {stats.bestScore}점 · 가장 낮은 {stats.worstScore}점 · 걸린 곳 합계 {stats.totalHits}개
+            </p>
+          )}
           <div className="row">
             <label htmlFor="record-search">기록 찾기</label>
             <input
