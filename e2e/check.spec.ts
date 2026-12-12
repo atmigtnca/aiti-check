@@ -13,6 +13,7 @@ test('검사, 원문 수정 시 결과 잠금, 다시 검사, 프롬프트 복�
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://127.0.0.1:4179' });
   await page.goto('/');
   await page.getByLabel('검사할 글').fill(TEXT);
+  await expect(page.getByText(`${TEXT.length}자 · 저장 한도 20,000자`)).toBeVisible();
   await page.getByRole('button', { name: '검사', exact: true }).click();
 
   await expect(page.getByTestId('score')).toBeVisible();
