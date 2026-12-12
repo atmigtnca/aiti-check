@@ -96,7 +96,7 @@ function RecordView({ record, uid, onSaved }: { record: CheckRecord; uid: string
             저장할 때는 {record.hitCount}곳이었고 지금 규칙으로는 {reanalysis.currentHitCount}곳입니다. 규칙이 바뀌었을 수 있습니다.
           </p>
         )}
-        <Highlighter result={reanalysis.result} ignored={NO_IGNORED} />
+        <Highlighter result={reanalysis.result} ignored={NO_IGNORED} pickable={false} />
       </details>
       <div className="row">
         <button type="button" onClick={() =>

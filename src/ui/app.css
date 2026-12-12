@@ -95,6 +95,7 @@ a.button { font: inherit; padding: 6px 14px; border-radius: var(--radius); borde
 
 .highlight { font-family: var(--font-prose); font-size: 1.02rem; line-height: 1.9; max-width: 66ch; }
 .highlight p { margin: 0 0 14px; }
+.highlight.pickable mark { cursor: pointer; }
 .sentence sup { color: var(--muted-ink); font-size: 0.62rem; margin-right: 3px; }
 .sentence.flash { background: var(--highlight-soft); transition: background 0.3s; }
 mark { border-radius: 2px; padding: 0 1px; color: inherit; }
@@ -107,7 +108,9 @@ mark.flash { outline: 2px solid var(--accent); outline-offset: 2px; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
 .hits { padding-left: 20px; margin: 0; max-height: 520px; overflow: auto; font-size: 0.95rem; }
-.hits li { margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.hits li { margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--line); scroll-margin-top: 16px; }
+.hits li:focus,
+.hits li.flash { outline: 2px solid var(--accent); outline-offset: 2px; }
 .hits li.ignored { opacity: 0.4; }
 .hits li:last-child { border-bottom: 0; }
 .hits .rx { font-size: 0.9rem; color: var(--muted-ink); }
