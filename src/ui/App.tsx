@@ -6,6 +6,7 @@ import { CheckPage } from './CheckPage';
 import { LoginPage } from './LoginPage';
 import { MePage } from './MePage';
 import { RequireAuth } from './RequireAuth';
+import { RulesPage } from './RulesPage';
 import { TopBar } from './TopBar';
 
 export function App() {
@@ -19,6 +20,7 @@ export function App() {
       <Routes>
         <Route path="/" element={<CheckPage />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/rules" element={<RulesPage />} />
         <Route
           path="/me"
           element={

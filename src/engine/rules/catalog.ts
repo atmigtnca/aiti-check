@@ -1,0 +1,52 @@
+import { type Genre } from '../types';
+import { lexiconEntries } from './lexiconAdapter';
+import { TAXONOMY_PATTERNS } from './taxonomy';
+
+export type RuleKind = '패턴' | '어휘';
+export type RuleKindFilter = RuleKind | '전체';
+
+export interface CatalogRule {
+  id: string;
+  name: string;
+  kind: RuleKind;
+  level: string;
+  prescription: string;
+  skipGenres: Genre[];
+}
+
+const TIER_LABELS: Record<string, string> = {
+  change: '교체 어휘',
+  conditional: '조건부 어휘',
+};
+
+const PATTERN_RULES: CatalogRule[] = TAXONOMY_PATTERNS.map((pattern) => ({
+  id: pattern.id,
+  name: pattern.name,
+  kind: '패턴',
+  level: pattern.severity,
+  prescription: pattern.prescription,
+  skipGenres: [],
+}));
+
+export function ruleCatalog(genre: Genre): CatalogRule[] {
+  return [
+    ...PATTERN_RULES,
+    ...lexiconEntries.map((entry) => ({
+      id: entry.id,
+      name: entry.headword,
+      kind: '어휘' as const,
+      level: TIER_LABELS[entry.tier] ?? entry.tier,
+      prescription: entry.how[genre] ?? entry.how['일반'] ?? '',
+      skipGenres: entry.skip_genres as Genre[],
+    })),
+  ];
+}
+
+export function searchRules(rules: readonly CatalogRule[], query: string, kind: RuleKindFilter): CatalogRule[] {
+  const needle = query.trim().toLowerCase();
+  return rules.filter(
+    (rule) =>
+      (kind === '전체' || rule.kind === kind) &&
+      (needle === '' || `${rule.id} ${rule.name} ${rule.prescription}`.toLowerCase().includes(needle)),
+  );
+}

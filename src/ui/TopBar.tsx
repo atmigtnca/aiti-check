@@ -29,6 +29,7 @@ export function TopBar() {
         <Link to="/">{SITE_TITLE}</Link>
       </h1>
       <div className="auth">
+        <Link to="/rules">검사 규칙</Link>
         {status === 'restoring' && <span className="muted">로그인 확인 중…</span>}
         {status === 'signedOut' && (
           <Link to="/login" className="button">
