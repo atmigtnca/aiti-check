@@ -247,6 +247,8 @@ mark.search-hit { background: var(--highlight-soft); padding: 0 1px; box-shadow:
 .rounds p { margin: 0 0 4px; }
 .rounds summary { cursor: pointer; color: var(--accent); font-size: 0.85rem; }
 .rounds .original { margin-top: 6px; }
+.round-trend { border-top: 1px solid var(--line); margin-bottom: 12px; padding-top: 10px; }
+.round-trend p { margin: 0 0 4px; font-size: 0.92rem; }
 
 .badge {
   display: inline-block;

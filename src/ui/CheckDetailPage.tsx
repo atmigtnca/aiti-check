@@ -6,7 +6,7 @@ import { describeCheckError } from '../history/checkRepository';
 import { useCheckRepository } from '../history/useChecks';
 import type { Rule } from '../engine/types';
 import { recordAnalysis } from '../history/recordAnalysis';
-import { formatDelta, formatRate, roundDraftOf } from '../history/rounds';
+import { describeRoundTrend, formatDelta, formatRate, roundDraftOf, roundRemaining, roundTrend } from '../history/rounds';
 import { useUserRules } from '../rules/useUserRules';
 import { hitDigest } from '../prompt/hitDigest';
 import { rewritePrompt } from '../prompt/rewritePrompt';
@@ -233,6 +233,12 @@ function RoundPanel({ record, uid, rules }: { record: CheckRecord; uid: string; 
     [record.text, record.genre, text, rules],
   );
   const rounds = state.status === 'ready' ? state.value : [];
+  const trend = useMemo(() => roundTrend(rounds), [rounds]);
+  const latestRound = rounds[rounds.length - 1];
+  const remaining = useMemo(
+    () => (latestRound ? roundRemaining(latestRound.text, record.genre, rules) : null),
+    [latestRound, record.genre, rules],
+  );
 
   async function save(): Promise<void> {
     if (!preview || pending) return;
@@ -282,6 +288,22 @@ function RoundPanel({ record, uid, rules }: { record: CheckRecord; uid: string; 
             </li>
           ))}
         </ol>
+      )}
+      {trend && (
+        <div className="round-trend" data-testid="round-trend">
+          <p>{describeRoundTrend(trend)}</p>
+          <p className="muted">
+            가장 낮은 점수는 {trend.bestIndex}회차 {trend.bestScore}점 · 개선 판정 {trend.improvedCount}회
+          </p>
+          {remaining &&
+            (remaining.hitCount === 0 ? (
+              <p className="muted">마지막 회차에는 지금 규칙으로 걸린 곳이 없습니다.</p>
+            ) : (
+              <p className="muted">
+                마지막 회차에 지금 규칙으로 {remaining.hitCount}곳이 남았습니다: {remaining.ruleIds.join(', ')}
+              </p>
+            ))}
+        </div>
       )}
       <label htmlFor="round-text">2차 비교할 고친 글</label>
       <textarea id="round-text" rows={5} value={text} onChange={(event) => setText(event.target.value)} />
