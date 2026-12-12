@@ -9,6 +9,17 @@ test.beforeAll(() => {
   mkdirSync(SHOTS, { recursive: true });
 });
 
+test('한 문단에서 같은 말이 되풀이되면 문서 경고로 짚는다', async ({ page }) => {
+  await page.goto('/');
+  await page
+    .getByLabel('검사할 글')
+    .fill('현대 사회에서 스트레스는 피할 수 없는 문제이다. 많은 사람들이 다양한 방법으로 스트레스를 해소하고 있다. 운동은 스트레스를 줄이는 데 매우 효과적이다.');
+  await page.getByRole('button', { name: '검사', exact: true }).click();
+  await expect(page.locator('.warnings')).toContainText('같은 말 되풀이');
+  await expect(page.locator('.warnings')).toContainText('"스트레스"');
+  await page.screenshot({ path: `${SHOTS}/11-check-00-repeat-warning.png`, fullPage: true });
+});
+
 test('검사, 원문 수정 시 결과 잠금, 다시 검사, 프롬프트 복사, 전후 비교', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://127.0.0.1:4179' });
   await page.goto('/');

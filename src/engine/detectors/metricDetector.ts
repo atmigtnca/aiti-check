@@ -1,3 +1,4 @@
+import type { ParagraphNode } from '../document';
 import type { DocumentWarning } from '../types';
 import type { DetectContext, Detector, DetectorOutput } from './detector';
 
@@ -5,6 +6,7 @@ const CONNECTIVE_COMMA = /[가-힣](?:고|며|지만|면서|아서|어서|는데
 const CONNECTIVE = /[가-힣](?:고|며|지만|면서|아서|어서|는데)(?=[,\s])/g;
 const ENDING = /([가-힣]{1,2})[.?!…]*["'”’)]*$/;
 const DUTY_ENDING = /(?:야\s?(?:한다|합니다|해(?:요)?)|필요가\s?있(?:다|습니다)|요구된(?:다|습니다))\s*[.?!…]*["'”’)\]]*$/;
+const NOUN_PARTICLES = ['으로서', '으로써', '에서는', '에게서', '이라고', '에서', '에게', '에는', '으로', '라도', '부터', '까지', '보다', '처럼', '만큼', '조차', '마저', '이나', '라면', '라고', '은', '는', '이', '가', '을', '를', '의', '에', '도', '와', '과', '로', '만', '나', '든'];
 
 export class MetricDetector implements Detector {
   readonly name = 'metric';
@@ -63,8 +65,51 @@ export class MetricDetector implements Detector {
         message: `당위로 끝나는 문단이 ${dutyParagraphs}개입니다. 첫 문단만 남기고 나머지는 당위 문장을 문단 앞·중간으로 옮깁니다.`,
       });
     }
+
+    const repeated = repeatedNoun(ctx.doc.paragraphs, t.repeatedWordSentences);
+    if (repeated) {
+      warnings.push({
+        id: 'M-REPEAT-WORD',
+        name: '같은 말 되풀이',
+        value: repeated.sentences,
+        message: `한 문단에서 "${repeated.stem}" 같은 말이 ${repeated.sentences}문장에 되풀이됩니다. 두 번째부터는 지시어나 구체적인 예로 바꿉니다.`,
+      });
+    }
     return { spans: [], warnings };
   }
+}
+
+interface RepeatedNoun {
+  stem: string;
+  sentences: number;
+}
+
+function nounStems(sentence: string): string[] {
+  const stems: string[] = [];
+  for (const match of sentence.matchAll(/[가-힣]{3,}/g)) {
+    const word = match[0];
+    const particle = NOUN_PARTICLES.find((candidate) => word.length > candidate.length + 1 && word.endsWith(candidate));
+    if (particle) stems.push(word.slice(0, -particle.length));
+  }
+  return stems;
+}
+
+function repeatedNoun(paragraphs: readonly ParagraphNode[], minSentences: number): RepeatedNoun | null {
+  let best: RepeatedNoun | null = null;
+  for (const paragraph of paragraphs) {
+    const hits = new Map<string, Set<number>>();
+    paragraph.sentences.forEach((sentence, index) => {
+      for (const stem of nounStems(sentence.text)) {
+        const seen = hits.get(stem) ?? new Set<number>();
+        seen.add(index);
+        hits.set(stem, seen);
+      }
+    });
+    for (const [stem, seen] of hits) {
+      if (seen.size >= minSentences && (!best || seen.size > best.sentences)) best = { stem, sentences: seen.size };
+    }
+  }
+  return best;
 }
 
 const round = (n: number) => Math.round(n * 100) / 100;

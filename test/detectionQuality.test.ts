@@ -26,6 +26,14 @@ describe('검사 정확도 표본', () => {
     expect(AI_PROSE.filter((text) => analyze(text).spans.length > 0)).toHaveLength(16);
   });
 
+  it('AI가 쓴 글 열일곱 편 모두에서 걸린 곳이나 문서 경고를 찾는다', () => {
+    const found = AI_PROSE.filter((text) => {
+      const result = analyze(text);
+      return result.spans.length > 0 || result.warnings.length > 0;
+    });
+    expect(found).toHaveLength(17);
+  });
+
   it('대구·빈 반론·범위 상승·결말 시간어·반복 표현·열거 형식을 모두 잡는다', () => {
     const ids = AI_PROSE.flatMap((text) => analyze(text).spans.filter((span) => span.source === 'pattern').map((span) => span.ruleId));
     expect(ids).toEqual(expect.arrayContaining(['C-8', 'D-11', 'D-12', 'A-21', 'D-2', 'A-20', 'F-5', 'G-1', 'C-1', 'C-9', 'D-3', 'A-10', 'A-22']));
