@@ -87,3 +87,6 @@ button.danger { background: #c4161c; color: #fff; border-color: #c4161c; }
 mark.flash { outline: 3px solid #0071e3; outline-offset: 2px; }
 .sentence.flash { outline: 3px solid #0071e3; outline-offset: 2px; }
 .pager { margin-top: 12px; align-items: center; }
+.score-detail { margin-top: 8px; font-size: .9rem; }
+.score-detail summary { cursor: pointer; color: #0066cc; }
+.score-detail ul { margin: 6px 0 0; padding-left: 20px; }

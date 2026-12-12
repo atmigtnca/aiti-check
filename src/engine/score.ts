@@ -23,6 +23,21 @@ export interface Score {
   grade: Grade;
 }
 
+export interface GradeGap {
+  grade: Grade;
+  points: number;
+}
+
+const round2 = (value: number): number => Math.round(value * 100) / 100;
+
+export function gradeGap(score: Score): GradeGap | null {
+  const target: Grade | null = score.grade === '높음' ? '보통' : score.grade === '보통' ? '낮음' : null;
+  if (target === null) return null;
+  const limit = target === '보통' ? GRADE_LIMITS.mid : GRADE_LIMITS.low;
+  const points = round2(score.per100 - limit);
+  return { grade: target, points: points <= 0 ? 0.01 : points };
+}
+
 export function computeScore(spans: Pick<Span, 'weight'>[], text: string): Score {
   const total = spans.reduce((n, s) => n + s.weight, 0);
   const chars = text.replace(/\s/g, '').length;
