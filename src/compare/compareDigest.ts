@@ -15,6 +15,9 @@ export function compareDigest(comparison: Comparison): string {
   if (comparison.newRestoreTells.length > 0) {
     lines.push(`새로 생긴 AI 티: ${comparison.newRestoreTells.map((tell) => `${tell.text}(${tell.ruleId})`).join(', ')}`);
   }
+  if (comparison.warningDeltas.length > 0) {
+    lines.push(`문서 신호: ${comparison.warningDeltas.map((delta) => `${delta.name} ${delta.before}→${delta.after}`).join(', ')}`);
+  }
   lines.push(`줄어든 항목: ${comparison.reduced.map((delta) => `${delta.ruleId} ${delta.before}→${delta.after}`).join(', ') || '없음'}`);
   lines.push(`새로 생긴 항목: ${comparison.added.map((delta) => `${delta.ruleId} ${delta.before}→${delta.after}`).join(', ') || '없음'}`);
   const remaining = remainingRules(comparison.after);

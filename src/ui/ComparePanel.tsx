@@ -66,6 +66,17 @@ export function ComparePanel({ state }: { state: AnalysisState }) {
           {c.newRestoreTells.length > 0 && (
             <p className="warn">새로 생긴 AI 티: {c.newRestoreTells.map((t) => `${t.text}(${t.ruleId})`).join(', ')}</p>
           )}
+          {c.warningDeltas.length > 0 && (
+            <p>
+              문서 신호:{' '}
+              {c.warningDeltas.map((delta, index) => (
+                <span key={delta.id} className={delta.after < delta.before ? 'good' : 'warn'}>
+                  {index > 0 ? ' · ' : ''}
+                  {delta.name} {delta.before}→{delta.after}
+                </span>
+              ))}
+            </p>
+          )}
           <p>줄어든 항목: {c.reduced.map((d) => `${d.ruleId} ${d.before}→${d.after}`).join(', ') || '없음'}</p>
           <p>새로 생긴 항목: {c.added.map((d) => `${d.ruleId} ${d.before}→${d.after}`).join(', ') || '없음'}</p>
           <div className="row">

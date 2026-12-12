@@ -33,4 +33,14 @@ describe('전후 비교 복사문', () => {
     expect(digest).toContain('줄어든 항목: 없음');
     expect(digest).toContain('새로 생긴 항목: 없음');
   });
+
+  it('문서 경고 변화를 한 줄로 적고, 변화가 없으면 줄을 넣지 않는다', () => {
+    const comparison = compare('그는 갑니다. 그는 봅니다. 그는 잡니다. 그는 먹습니다.', '그는 갔다. 그녀는 보았다. 아이는 잤다. 우리는 먹었다.');
+    const digest = compareDigest(comparison);
+    expect(digest).toContain(`문서 신호: ${comparison.warningDeltas.map((delta) => `${delta.name} ${delta.before}→${delta.after}`).join(', ')}`);
+    expect(digest).toContain('같은 종결어미 연속 4→0');
+    const unchanged = compare('결론적으로 좋다.', '좋다.');
+    expect(unchanged.warningDeltas).toEqual([]);
+    expect(compareDigest(unchanged)).not.toContain('문서 신호:');
+  });
 });

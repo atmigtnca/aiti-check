@@ -76,4 +76,18 @@ describe('전후 비교', () => {
     expect(compare(before, after).newRestoreTells.length).toBeGreaterThan(0);
     expect(newRestoreTells(after, after)).toEqual([]);
   });
+
+  it('전후의 문서 경고 변화만 값과 함께 모은다', () => {
+    const before = '그는 갑니다. 그는 봅니다. 그는 잡니다. 그는 먹습니다.';
+    const after = '그는 갔다. 그녀는 보았다. 아이는 잤다. 우리는 먹었다.';
+    const c = compare(before, after);
+    expect(c.warningDeltas).toContainEqual({ id: 'M-SAME-ENDING', name: '같은 종결어미 연속', before: 4, after: 0 });
+    expect(c.warningDeltas.every((delta) => delta.before !== delta.after)).toBe(true);
+    expect(compare(after, before).warningDeltas).toContainEqual({ id: 'M-SAME-ENDING', name: '같은 종결어미 연속', before: 0, after: 4 });
+  });
+
+  it('문서 경고가 그대로면 변화 목록에 넣지 않는다', () => {
+    const same = '그는 갑니다. 그는 봅니다. 그는 잡니다. 그는 먹습니다.';
+    expect(compare(same, same).warningDeltas).toEqual([]);
+  });
 });
