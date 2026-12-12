@@ -1,9 +1,7 @@
 import { GENRES, type Genre } from '../engine/types';
-import type { CheckSummary } from '../history/checkModel';
 import { TARGETS, type Target } from '../prompt/promptBuilder';
 
 export const MAX_DISPLAY_NAME_LENGTH = 40;
-export const TOP_RULE_LIMIT = 5;
 
 export interface ProfileDraft {
   displayName: string;
@@ -33,12 +31,6 @@ export const DEFAULT_PROFILE: ProfileDraft = {
   defaultGenre: '일반',
   defaultTarget: 'ChatGPT',
 };
-
-export interface FrequentRule {
-  ruleId: string;
-  name: string;
-  count: number;
-}
 
 function asGenre(value: unknown): Genre {
   return typeof value === 'string' && (GENRES as readonly string[]).includes(value) ? (value as Genre) : DEFAULT_PROFILE.defaultGenre;
@@ -78,16 +70,3 @@ export function profileFromStored(data: unknown): ProfileFields {
   };
 }
 
-export function frequentRules(records: readonly CheckSummary[]): FrequentRule[] {
-  const byRule = new Map<string, FrequentRule>();
-  for (const record of records) {
-    for (const hit of record.topHits) {
-      const current = byRule.get(hit.ruleId);
-      if (current) current.count += 1;
-      else byRule.set(hit.ruleId, { ruleId: hit.ruleId, name: hit.label, count: 1 });
-    }
-  }
-  return [...byRule.values()]
-    .sort((a, b) => b.count - a.count || a.ruleId.localeCompare(b.ruleId))
-    .slice(0, TOP_RULE_LIMIT);
-}
