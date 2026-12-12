@@ -34,4 +34,16 @@ describe('같은 말 되풀이 경고', () => {
   it('사람이 쓴 산문 표본에는 같은 말 되풀이 경고가 없다', () => {
     expect(HUMAN_PROSE.flatMap((text) => repeatWarnings(text))).toEqual([]);
   });
+
+  it('접속사·부사만 겹치면 되풀이로 세지 않는다', () => {
+    expect(repeatWarnings('그러나 첫 조사는 짧았다. 그러나 두 번째 답은 길었다. 그러나 세 번째 결론은 달랐다.')).toEqual([]);
+    expect(repeatWarnings('하지만 값은 올랐다. 하지만 사람은 줄었다. 하지만 결과는 같았다.')).toEqual([]);
+  });
+
+  it('접속사가 섞여 있어도 같은 명사가 되풀이되면 그 명사를 짚는다', () => {
+    const text = '그러나 시장은 좁다. 그러나 시장을 넓힌다. 그러나 시장이 바뀐다.';
+    const [warning] = repeatWarnings(text);
+    expect(warning?.value).toBe(3);
+    expect(warning?.message).toContain('"시장"');
+  });
 });
