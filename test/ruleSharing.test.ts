@@ -12,6 +12,18 @@ describe('규칙 공유 대상', () => {
     expect(memberEmails('a@example.com, A@Example.com, b@example.com', OWNER)).toEqual(['a@example.com', 'b@example.com']);
   });
 
+  it('보이지 않는 글자와 전각 글자가 섞인 주소도 같은 주소로 모아 적는다', () => {
+    expect(memberEmails(' a@example.com ,\u200B A@Example.com , Ｂ＠Example.com ', OWNER)).toEqual([
+      'a@example.com',
+      'b@example.com',
+    ]);
+    expect(memberEmails('a@example.com, \u200B\uFEFF ,b@example.com', OWNER)).toEqual(['a@example.com', 'b@example.com']);
+  });
+
+  it('내 계정 주소에 숨은 글자나 다른 대소문자가 섞여도 거절한다', () => {
+    expect(() => memberEmails('OWNER@Example.com', ' owner@example.com\u200B')).toThrow(RuleShareError);
+  });
+
   it('이메일 형식이 아닌 값은 어느 값인지 짚어 거절한다', () => {
     expect(() => memberEmails('a@example.com, 메일주소', OWNER)).toThrow(new RuleShareError('‘메일주소’는 이메일 주소 형식이 아닙니다.'));
     expect(() => memberEmails('domain.example.com', OWNER)).toThrow(RuleShareError);

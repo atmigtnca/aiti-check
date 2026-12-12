@@ -6,7 +6,6 @@ import {
   passwordRuleNote,
   shortfallMessage,
   shortfallOf,
-  trimmedEmail,
 } from '../src/auth/loginForm';
 
 describe('로그인·가입 화면의 입력 점검', () => {
@@ -37,11 +36,6 @@ describe('로그인·가입 화면의 입력 점검', () => {
     expect(passwordBlocksSubmit('signup', '123456')).toBe(false);
     expect(passwordBlocksSubmit('signup', '')).toBe(false);
     expect(passwordBlocksSubmit('reset', '123')).toBe(false);
-  });
-
-  it('이메일 앞뒤 공백을 지운다', () => {
-    expect(trimmedEmail('  reader@example.com \n')).toBe('reader@example.com');
-    expect(trimmedEmail('   ')).toBe('');
   });
 
   it('막힌 오류에 바로 할 수 있는 다음 단계를 붙인다', () => {
