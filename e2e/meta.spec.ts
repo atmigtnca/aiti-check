@@ -10,7 +10,21 @@ test('검색과 공유에 필요한 머리말과 정적 파일을 제공한다',
   expect(await page.locator('meta[property="og:type"]').getAttribute('content')).toBe('website');
   expect(await page.locator('meta[property="og:url"]').getAttribute('content')).toBe('https://aiti.atmigtnca.dev/');
   expect(await page.locator('meta[property="og:locale"]').getAttribute('content')).toBe('ko_KR');
-  expect(await page.locator('meta[name="twitter:card"]').getAttribute('content')).toBe('summary');
+
+  const shareImage = 'https://aiti.atmigtnca.dev/og-image.png';
+  expect(await page.locator('meta[property="og:image"]').getAttribute('content')).toBe(shareImage);
+  expect(await page.locator('meta[property="og:image:width"]').getAttribute('content')).toBe('1200');
+  expect(await page.locator('meta[property="og:image:height"]').getAttribute('content')).toBe('630');
+  expect(await page.locator('meta[property="og:image:alt"]').getAttribute('content')).toContain('AI 티 검사기');
+  expect(await page.locator('meta[name="twitter:card"]').getAttribute('content')).toBe('summary_large_image');
+  expect(await page.locator('meta[name="twitter:image"]').getAttribute('content')).toBe(shareImage);
+
+  const imageResponse = await request.get('/og-image.png');
+  expect(imageResponse.ok()).toBe(true);
+  expect(imageResponse.headers()['content-type']).toContain('image/png');
+  const imageBytes = await imageResponse.body();
+  expect(imageBytes.subarray(1, 4).toString('latin1')).toBe('PNG');
+  expect(imageBytes.length).toBeGreaterThan(10_000);
 
   const icon = await page.locator('link[rel="icon"]').getAttribute('href');
   const iconResponse = await request.get(icon ?? '/favicon.svg');
