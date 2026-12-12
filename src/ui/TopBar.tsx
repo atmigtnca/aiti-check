@@ -24,9 +24,9 @@ export function TopBar() {
 
   return (
     <header className="topbar">
-      <Link to="/" className="brand">
-        AI 티 검사기
-      </Link>
+      <h1 className="brand">
+        <Link to="/">AI 티 검사기</Link>
+      </h1>
       <div className="auth">
         {status === 'restoring' && <span className="muted">로그인 확인 중…</span>}
         {status === 'signedOut' && (

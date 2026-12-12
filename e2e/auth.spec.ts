@@ -12,6 +12,7 @@ test.beforeAll(() => {
 test('가입, 새로고침 유지, 로그아웃, 보호 화면, 로그인 복귀', async ({ page }) => {
   await page.goto('/login');
   await expect(page.getByRole('heading', { name: '로그인' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'AI 티 검사기' })).toHaveCount(1);
   await page.screenshot({ path: `${SHOTS}/01-login.png`, fullPage: true });
 
   await page.getByRole('button', { name: '처음이신가요? 가입하기' }).click();
@@ -30,6 +31,7 @@ test('가입, 새로고침 유지, 로그아웃, 보호 화면, 로그인 복귀
 
   await page.goto('/me');
   await expect(page.getByRole('heading', { name: '내 기록' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'AI 티 검사기' })).toHaveCount(1);
   await page.reload();
   await expect(page).toHaveURL(/\/me$/);
   await expect(page.getByRole('heading', { name: '내 기록' })).toBeVisible();

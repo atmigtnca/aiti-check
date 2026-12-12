@@ -23,6 +23,7 @@ export function Highlighter({ result, ignored }: { result: AnalysisResult; ignor
               parts.push(
                 <mark key={span.start} className={level(span)} title={`${span.ruleId} ${span.name}`}>
                   {result.text.slice(span.start, end)}
+                  <span className="sr-only"> ({span.ruleId} {span.name})</span>
                 </mark>,
               );
               cursor = end;
