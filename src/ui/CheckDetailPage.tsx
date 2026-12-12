@@ -1,10 +1,11 @@
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuthState } from '../auth/useAuth';
 import { type CheckRecord, formatDay } from '../history/checkModel';
 import { describeCheckError } from '../history/checkRepository';
 import { useCheckRepository } from '../history/useChecks';
 import { recordAnalysis } from '../history/recordAnalysis';
+import { hitDigest } from '../prompt/hitDigest';
 import { useLoadable } from '../history/useLoadable';
 import { useStore } from '../state/useAnalysisStore';
 import { Highlighter } from './Highlighter';
@@ -63,7 +64,7 @@ function RecordView({ record, uid, onSaved }: { record: CheckRecord; uid: string
   const navigate = useNavigate();
   const store = useStore();
   const { status: copyStatus, copy } = useClipboard();
-  const reanalysis = recordAnalysis(record);
+  const reanalysis = useMemo(() => recordAnalysis(record), [record]);
 
   return (
     <>
@@ -100,6 +101,20 @@ function RecordView({ record, uid, onSaved }: { record: CheckRecord; uid: string
             {copyStatus.text}
           </p>
         )}
+      </div>
+      <div className="row">
+        <button
+          type="button"
+          onClick={() =>
+            void copy(hitDigest(reanalysis.result), {
+              done: '지금 규칙으로 걸린 항목을 복사했습니다.',
+              failed: '복사하지 못했습니다. 걸린 항목을 직접 선택해 복사해 주세요.',
+            })
+          }
+          disabled={reanalysis.result.spans.length === 0}
+        >
+          걸린 항목 복사
+        </button>
       </div>
       <h3>걸린 항목</h3>
       {record.topHits.length === 0 ? (
