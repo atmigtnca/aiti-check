@@ -5,7 +5,7 @@ import { AI_BLOG_PROSE, AI_FORMULA_PROSE, AI_HEDGE_PROSE, AI_PROSE, HUMAN_MAIL_P
 const results = HUMAN_PROSE.map((text) => analyze(text));
 
 describe('검사 정확도 표본', () => {
-  it('사람이 쓴 산문 네 문단에는 패턴이 걸리지 않는다', () => {
+  it('사람이 쓴 산문 표본에는 패턴이 걸리지 않는다', () => {
     const patternIds = HUMAN_PROSE.flatMap((text) => analyze(text).spans.filter((span) => span.source === 'pattern').map((span) => span.ruleId));
     expect(patternIds).toEqual([]);
   });
