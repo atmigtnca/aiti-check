@@ -1,6 +1,7 @@
 import type { AnalysisResult } from '../engine/pipeline';
+import type { DocumentWarning } from '../engine/types';
 import { repeatedRules } from '../engine/ruleFrequency';
-import type { RewritePrompt, Target } from './promptBuilder';
+import { type FixGroup, type RewritePrompt, type Target, fixGroups } from './promptBuilder';
 
 export abstract class ExportTemplate<T, I> {
   constructor(protected readonly data: T) {}
@@ -54,7 +55,15 @@ const INTENSITY_LINE = {
   보통: '표시한 표현을 고치고, 그 문장 안에서 어색해진 곳은 함께 다듬습니다.',
 } as const;
 
-type PromptItem = RewritePrompt['items'][number];
+const WARNING_ACTIONS: Record<string, string> = {
+  'M-COMMA': '쉼표로 이어 붙인 문장 가운데 몇 개는 두 문장으로 끊습니다.',
+  'M-CONN-COMMA': '연결어미 뒤 쉼표를 지우거나 연결어미를 다른 말로 바꿉니다.',
+  'M-SAME-ENDING': '연속된 문장의 끝을 서로 다른 어미로 바꿉니다. 뜻과 말투는 그대로 둡니다.',
+  'M-UNIFORM': '문장 길이를 섞습니다. 짧게 끊을 문장과 정보를 붙여 늘릴 문장을 고릅니다.',
+  'M-DUTY-ENDING': '당위로 끝나는 문단은 첫 문단만 남기고, 나머지는 당위 문장을 문단 앞이나 중간으로 옮깁니다.',
+};
+
+const withAction = (warning: DocumentWarning): string => [warning.message, WARNING_ACTIONS[warning.id]].filter(Boolean).join(' ');
 
 export interface ReportMeta {
   title: string;
@@ -63,23 +72,30 @@ export interface ReportMeta {
 
 const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim();
 
-export class PromptExport extends ExportTemplate<RewritePrompt, PromptItem> {
+export class PromptExport extends ExportTemplate<RewritePrompt, FixGroup> {
   protected header(): string {
     const p = this.data;
     const frame = TARGET_FRAMES[p.target];
+    const warnings = p.warnings.length
+      ? ['[문서 전체]', ...p.warnings.map((w) => `- ${w.name}: ${withAction(w)}`)]
+      : [];
+    const groups = fixGroups(p.items);
     return [
       frame.head,
       `장르: ${p.genre} / 강도: ${p.intensity}. ${INTENSITY_LINE[p.intensity]}`,
       '[지킬 것]',
       ...p.preserveRules.map((r) => `- ${r}`),
-      '[고칠 곳]',
+      ...warnings,
+      `[고칠 곳] 문장 ${groups.length}곳 · 표현 ${p.items.length}개. 번호 순서대로 작업합니다.`,
     ].join('\n');
   }
-  protected items(): PromptItem[] {
-    return this.data.items;
+  protected items(): FixGroup[] {
+    return fixGroups(this.data.items);
   }
-  protected item(item: PromptItem, index: number): string {
-    return `${index + 1}. 문장 ${item.sentence} — "${item.expression}" (${item.ruleName}): ${item.prescription}`;
+  protected item(group: FixGroup, index: number): string {
+    const head = `${index + 1}. 문장 ${group.sentence} — "${group.sentenceText}"`;
+    const lines = group.items.map((item) => `   - "${item.expression}" (${item.ruleName}): ${item.prescription}`);
+    return [head, ...lines].join('\n');
   }
   protected empty(): string {
     return '- 표시된 곳이 없습니다. 글을 그대로 돌려주세요.';
@@ -89,6 +105,7 @@ export class PromptExport extends ExportTemplate<RewritePrompt, PromptItem> {
     return [
       '[출력 전 확인]',
       '- 위 목록의 항목을 모두 반영했는가',
+      ...(this.data.warnings.length ? ['- [문서 전체]의 지시를 함께 반영했는가'] : []),
       '- 원문에 없는 사실·예시·수치를 더하지 않았는가',
       '- 문장 순서와 말투를 그대로 두었는가',
       '',

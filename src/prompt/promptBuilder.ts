@@ -1,5 +1,5 @@
 import type { AnalysisResult } from '../engine/pipeline';
-import type { Genre, Span } from '../engine/types';
+import type { DocumentWarning, Genre, Span } from '../engine/types';
 
 export type Target = 'ChatGPT' | 'Claude' | 'Gemini' | '기타';
 export type Intensity = '가볍게' | '보통';
@@ -8,9 +8,16 @@ export const INTENSITIES: Intensity[] = ['가볍게', '보통'];
 
 export interface FixItem {
   sentence: number;
+  sentenceText: string;
   expression: string;
   ruleName: string;
   prescription: string;
+}
+
+export interface FixGroup {
+  sentence: number;
+  sentenceText: string;
+  items: FixItem[];
 }
 
 export const DEFAULT_PRESERVE_RULES = [
@@ -21,6 +28,7 @@ export const DEFAULT_PRESERVE_RULES = [
   '문장 수와 순서, 문단 나눔을 그대로 둔다.',
   '원문에 없는 사실·예시·수치·시점을 더하지 않는다.',
   '존댓말·반말과 부정·긍정 방향을 바꾸지 않는다.',
+  '고친 문장에 다른 AI 티 표현을 새로 넣지 않는다.',
 ];
 
 export interface RewritePrompt {
@@ -28,6 +36,7 @@ export interface RewritePrompt {
   intensity: Intensity;
   genre: Genre;
   preserveRules: string[];
+  warnings: DocumentWarning[];
   items: FixItem[];
   original: string;
 }
@@ -43,6 +52,7 @@ export class PromptBuilder {
   private intensity?: Intensity;
   private genre?: Genre;
   private preserveRules?: string[];
+  private warnings?: DocumentWarning[];
   private items?: FixItem[];
   private original?: string;
 
@@ -60,6 +70,10 @@ export class PromptBuilder {
   }
   preserving(rules: string[] = DEFAULT_PRESERVE_RULES): this {
     this.preserveRules = rules;
+    return this;
+  }
+  withWarnings(warnings: DocumentWarning[]): this {
+    this.warnings = warnings;
     return this;
   }
   withItems(items: FixItem[]): this {
@@ -88,6 +102,7 @@ export class PromptBuilder {
       intensity: this.intensity!,
       genre: this.genre!,
       preserveRules: this.preserveRules!,
+      warnings: this.warnings ?? [],
       items: this.items!,
       original: this.original!,
     };
@@ -104,11 +119,27 @@ export function fixItemsFrom(result: AnalysisResult, ignored: ReadonlySet<string
       if (prev) {
         if (!prev.expression.split(' / ').includes(span.text)) prev.expression += ` / ${span.text}`;
       } else {
-        items.set(key, { sentence: sentence.index, expression: span.text, ruleName: `${span.ruleId} ${span.name}`, prescription: span.prescription });
+        items.set(key, {
+          sentence: sentence.index,
+          sentenceText: sentence.text,
+          expression: span.text,
+          ruleName: `${span.ruleId} ${span.name}`,
+          prescription: span.prescription,
+        });
       }
     }
   }
   return [...items.values()];
+}
+
+export function fixGroups(items: FixItem[]): FixGroup[] {
+  const groups: FixGroup[] = [];
+  for (const item of items) {
+    const last = groups[groups.length - 1];
+    if (last && last.sentence === item.sentence) last.items.push(item);
+    else groups.push({ sentence: item.sentence, sentenceText: item.sentenceText, items: [item] });
+  }
+  return groups;
 }
 
 export function spanKey(span: Pick<Span, 'ruleId' | 'start' | 'end'>): string {
