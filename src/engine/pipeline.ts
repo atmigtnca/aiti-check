@@ -3,6 +3,7 @@ import type { Detector } from './detectors/detector';
 import { LexiconDetector } from './detectors/lexiconDetector';
 import { MetricDetector } from './detectors/metricDetector';
 import { PatternDetector } from './detectors/patternDetector';
+import { RuleDetector } from './detectors/ruleDetector';
 import { type GenreKit, genreKit } from './genre';
 import { sanitize } from './hygiene';
 import { loadLexiconRules } from './rules/lexiconAdapter';
@@ -132,8 +133,15 @@ export function defaultDetectors(): Detector[] {
 const ruleIndex = new Map<string, Rule>(lexiconRules.map((r) => [r.id, r]));
 for (const p of TAXONOMY_PATTERNS) ruleIndex.set(p.id, { id: p.id, source: 'pattern', name: p.name, severity: p.severity, prescription: {}, skipGenres: [], restore: false, find: () => [] });
 
-export function analyze(input: string, genre: Genre = '일반', detectors: Detector[] = defaultDetectors()): AnalysisResult {
-  const ctx = buildChain(detectors).handle({ input, kit: genreKit(genre), rules: ruleIndex, spans: [], warnings: [] });
+export function analyze(
+  input: string,
+  genre: Genre = '일반',
+  detectors: Detector[] = defaultDetectors(),
+  custom: readonly Rule[] = [],
+): AnalysisResult {
+  const all = custom.length > 0 ? [...detectors, new RuleDetector([...custom])] : detectors;
+  const rules = custom.length > 0 ? new Map([...ruleIndex, ...custom.map((rule) => [rule.id, rule] as const)]) : ruleIndex;
+  const ctx = buildChain(all).handle({ input, kit: genreKit(genre), rules, spans: [], warnings: [] });
   const doc = ctx.doc!;
   return { genre, text: ctx.text ?? '', doc, spans: ctx.spans, warnings: ctx.warnings, score: computeScore(ctx.spans, ctx.text ?? '') };
 }

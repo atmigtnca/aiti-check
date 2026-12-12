@@ -5,6 +5,7 @@ import { type CheckRecord, duplicateDraft, formatDay } from '../history/checkMod
 import { describeCheckError } from '../history/checkRepository';
 import { useCheckRepository } from '../history/useChecks';
 import { recordAnalysis } from '../history/recordAnalysis';
+import { useUserRules } from '../rules/useUserRules';
 import { hitDigest } from '../prompt/hitDigest';
 import { rewritePrompt } from '../prompt/rewritePrompt';
 import { useLoadable } from '../history/useLoadable';
@@ -65,8 +66,9 @@ export function CheckDetailPage() {
 function RecordView({ record, uid, onSaved }: { record: CheckRecord; uid: string; onSaved: (next: CheckRecord) => void }) {
   const navigate = useNavigate();
   const store = useStore();
+  const userRules = useUserRules();
   const { status: copyStatus, copy } = useClipboard();
-  const reanalysis = useMemo(() => recordAnalysis(record), [record]);
+  const reanalysis = useMemo(() => recordAnalysis(record, userRules), [record, userRules]);
   const prompt = useMemo(() => rewritePrompt(reanalysis.result), [reanalysis]);
 
   return (

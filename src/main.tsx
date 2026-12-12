@@ -5,7 +5,9 @@ import { AuthStore } from './auth/authStore';
 import { AuthContext } from './auth/useAuth';
 import { FirebaseFacade } from './firebase/facade';
 import { FirestoreCheckRepository } from './firebase/firestoreCheckRepository';
+import { FirestoreRuleSetRepository } from './firebase/firestoreRuleSetRepository';
 import { CheckRepositoryContext } from './history/useChecks';
+import { RuleSetRepositoryContext } from './rules/useRuleSets';
 import { AnalysisStore } from './state/analysisStore';
 import { readDraft } from './state/draftStorage';
 import { StoreContext } from './state/useAnalysisStore';
@@ -19,16 +21,19 @@ const store = new AnalysisStore(
 const facade = new FirebaseFacade();
 const auth = new AuthStore(facade);
 const checks = new FirestoreCheckRepository(facade);
+const ruleSets = new FirestoreRuleSetRepository(facade);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AuthContext.Provider value={auth}>
       <CheckRepositoryContext.Provider value={checks}>
-        <StoreContext.Provider value={store}>
-          <BrowserRouter>
-            <App />
-          </BrowserRouter>
-        </StoreContext.Provider>
+        <RuleSetRepositoryContext.Provider value={ruleSets}>
+          <StoreContext.Provider value={store}>
+            <BrowserRouter>
+              <App />
+            </BrowserRouter>
+          </StoreContext.Provider>
+        </RuleSetRepositoryContext.Provider>
       </CheckRepositoryContext.Provider>
     </AuthContext.Provider>
   </StrictMode>,

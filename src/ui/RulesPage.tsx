@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
+import { useAuthState } from '../auth/useAuth';
 import { useSearchParams } from 'react-router-dom';
 import { GENRES, type Genre } from '../engine/types';
 import { type RuleKindFilter, ruleCatalog, searchRules } from '../engine/rules/catalog';
 import { useDocumentTitle } from './documentTitle';
+import { UserRulesPanel } from './UserRulesPanel';
 import { useClipboard } from './useClipboard';
 
 const KIND_FILTERS: RuleKindFilter[] = ['전체', '패턴', '어휘'];
@@ -14,12 +16,15 @@ export function RulesPage() {
   const [kind, setKind] = useState<RuleKindFilter>('전체');
   const [genre, setGenre] = useState<Genre>('일반');
   const { status: copyStatus, copy } = useClipboard();
+  const { user } = useAuthState();
   const rules = useMemo(() => ruleCatalog(genre), [genre]);
   const shown = useMemo(() => searchRules(rules, query, kind), [rules, query, kind]);
   const patternCount = rules.filter((rule) => rule.kind === '패턴').length;
 
   return (
-    <section className="card">
+    <>
+      {user && <UserRulesPanel />}
+      <section className="card">
       <h2>검사 규칙</h2>
       <p className="muted">
         패턴 {patternCount}개와 어휘 {rules.length - patternCount}개로 글을 검사합니다. 처방은 장르에 따라 달라지며, 장르를 고르면 그 장르의 처방을 보여 줍니다.
@@ -80,6 +85,7 @@ export function RulesPage() {
           ))}
         </ul>
       )}
-    </section>
+      </section>
+    </>
   );
 }

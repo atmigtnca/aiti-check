@@ -1,5 +1,6 @@
 import { type Comparison, compare } from '../compare/compare';
 import { type AnalysisResult, analyze } from '../engine/pipeline';
+import type { Rule } from '../engine/types';
 import type { Genre } from '../engine/types';
 import { type Intensity, type Target } from '../prompt/promptBuilder';
 import { CommandHistory } from './commands';
@@ -15,6 +16,7 @@ export interface AnalysisState {
   ignored: ReadonlySet<string>;
   revised: string;
   comparison: Comparison | null;
+  customRules: readonly Rule[];
   canUndo: boolean;
   restoredDraft: boolean;
 }
@@ -38,6 +40,7 @@ export class AnalysisStore {
       ignored: new Set(),
       revised: '',
       comparison: null,
+      customRules: [],
       canUndo: false,
       restoredDraft: false,
       ...initial,
@@ -100,13 +103,22 @@ export class AnalysisStore {
     this.set({
       text,
       genre,
-      result: analyze(text, genre),
+      result: analyze(text, genre, undefined, this.state.customRules),
       resultSourceText: text,
       stale: false,
       ignored: new Set(),
       comparison: null,
       restoredDraft: false,
     });
+  }
+
+  setRules(rules: readonly Rule[]): void {
+    if (this.state.result === null || this.state.customRules.length === 0 && rules.length === 0) {
+      this.set({ customRules: rules });
+      return;
+    }
+    this.set({ customRules: rules });
+    this.runAnalysis(this.state.resultSourceText ?? this.state.text, this.state.genre);
   }
 
   setIgnored(ignored: ReadonlySet<string>): void {
@@ -118,6 +130,8 @@ export class AnalysisStore {
   }
 
   compareRevised(): void {
-    this.set({ comparison: compare(this.state.text, this.state.revised, this.state.genre) });
+    this.set({
+      comparison: compare(this.state.text, this.state.revised, this.state.genre, this.state.customRules),
+    });
   }
 }

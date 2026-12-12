@@ -161,9 +161,14 @@ function countByRule(spans: Span[]): Map<string, { name: string; n: number }> {
   return m;
 }
 
-export function compare(beforeText: string, afterText: string, genre: Genre = '일반'): Comparison {
-  const before = analyze(beforeText, genre);
-  const after = analyze(afterText, genre);
+export function compare(
+  beforeText: string,
+  afterText: string,
+  genre: Genre = '일반',
+  rules: readonly Rule[] = [],
+): Comparison {
+  const before = analyze(beforeText, genre, undefined, rules);
+  const after = analyze(afterText, genre, undefined, rules);
   const b = countByRule(before.spans);
   const a = countByRule(after.spans);
   const ids = new Set([...b.keys(), ...a.keys()]);

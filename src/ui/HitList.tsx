@@ -25,9 +25,13 @@ export function HitList({ result, ignored }: { result: AnalysisResult; ignored: 
               <button type="button" className="link" aria-controls={markId(span)} onClick={() => jump(span, s.index)}>
                 문장 {s.index} · <b>{span.text}</b>
               </button>{' '}
-              <Link className="rule-link" to={`/rules?rule=${encodeURIComponent(span.ruleId)}`} target="_blank" rel="noreferrer">
-                {span.ruleId} {span.name}
-              </Link>
+              {span.source === 'custom' ? (
+                <span className="rule-link">내 규칙 {span.name}</span>
+              ) : (
+                <Link className="rule-link" to={`/rules?rule=${encodeURIComponent(span.ruleId)}`} target="_blank" rel="noreferrer">
+                  {span.ruleId} {span.name}
+                </Link>
+              )}
               {span.severity ? ` [${span.severity}]` : span.tier === 'change' ? ' [우선]' : ' [조건부]'}
               <div className="rx">{span.prescription}</div>
               {span.keepWhen && <div className="keep">둘 때: {span.keepWhen}</div>}

@@ -10,7 +10,7 @@ export interface MatchRange {
 
 export interface Rule {
   id: string;
-  source: 'lexicon' | 'pattern';
+  source: 'lexicon' | 'pattern' | 'custom';
   name: string;
   severity?: Severity;
   tier?: LexiconTier;
