@@ -54,6 +54,17 @@ test('사용자 규칙을 만들어 저장하고 검사에 적용한다', async 
   await page.screenshot({ path: `${SHOTS}/13-user-rules-03-checked.png`, fullPage: true });
 
   await page.getByRole('link', { name: '검사 규칙' }).click();
+  await page.getByLabel('규칙 이름').fill('미리 보기 규칙');
+  await page.getByLabel('정규식').fill(PATTERN);
+  await expect(page.locator('.rule-preview [role="status"]')).toContainText('1곳');
+  await expect(page.locator('.rule-preview code')).toContainText('또한,');
+  await page.getByLabel('정답 예문').fill('또한, 이 결과는 중요하다.');
+  await expect(page.locator('.rule-preview')).toContainText('정답 예문: 이 규칙에 걸립니다.');
+  await page.getByLabel('오답 예문').fill('그러나 결과는 중요하다.');
+  await expect(page.locator('.rule-preview')).toContainText('오답 예문: 걸리지 않습니다.');
+  await page.screenshot({ path: `${SHOTS}/13-user-rules-05-preview.png`, fullPage: true });
+  await page.getByLabel('규칙 이름').fill('');
+  await page.getByLabel('정규식').fill('');
   await page.getByRole('button', { name: `${RULE_NAME} 삭제` }).click();
   await expect(page.getByRole('group', { name: '규칙 삭제 확인' })).toBeVisible();
   await page.getByRole('group', { name: '규칙 삭제 확인' }).getByRole('button', { name: '삭제', exact: true }).click();
