@@ -13,7 +13,7 @@ test.beforeAll(() => {
 });
 
 test('글 검사, 저장, 목록·새로고침 유지, 제목 수정, 삭제', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://127.0.0.1:4179' });
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/login');
   await page.getByRole('button', { name: '처음이신가요? 가입하기' }).click();
   await page.getByLabel('이메일').fill(EMAIL);

@@ -21,7 +21,7 @@ test('한 문단에서 같은 말이 되풀이되면 문서 경고로 짚는다'
 });
 
 test('검사, 원문 수정 시 결과 잠금, 다시 검사, 프롬프트 복사, 전후 비교', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://127.0.0.1:4179' });
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/');
   await page.getByLabel('검사할 글').fill(TEXT);
   await expect(page.getByText(`${TEXT.length}자 · 저장 한도 20,000자`)).toBeVisible();
@@ -134,7 +134,7 @@ test('검사, 원문 수정 시 결과 잠금, 다시 검사, 프롬프트 복�
 });
 
 test('검사 규칙을 종류와 장르로 찾아본다', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://127.0.0.1:4179' });
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/');
   await page.getByRole('link', { name: '검사 규칙' }).click();
   await expect(page).toHaveURL(/\/rules$/);

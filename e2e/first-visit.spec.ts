@@ -8,7 +8,7 @@ test.beforeAll(() => {
 });
 
 test('첫 방문 화면이 세 단계와 개인정보 안내를 보이고 예시에서 프롬프트까지 세 동작이면 끝난다', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://127.0.0.1:4179' });
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto('/');
 

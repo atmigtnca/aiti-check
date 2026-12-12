@@ -19,6 +19,8 @@ npm run e2e         # 에뮬레이터 + 빌드 화면으로 브라우저 시나�
 
 GitHub Actions(`.github/workflows/ci.yml`)가 push·PR마다 `npm ci`, `npm test -- --run`, `npm run build`, `npm run test:emu`, `npm run e2e`를 돈다. 에뮬레이터만 쓰므로 실제 Firebase 값은 필요 없다.
 
+브라우저 시나리오의 미리보기 서버는 체크아웃 경로에서 정한 포트(8100~11099)를 쓴다. 같은 기계에 남아 있는 다른 미리보기 서버와 포트를 다투지 않는다.
+
 ## 배포
 
 `main`에 들어간 커밋에 `v1.2.3` 같은 태그를 붙여 push하면 `.github/workflows/release.yml`이 돈다. 태그 커밋이 `main`의 조상이 아니면 바로 실패한다. 순서는 `npm ci`, `npm test -- --run`, `npm run test:emu`, `npm run build`, Firestore 규칙·인덱스 배포, Auth 승인 도메인 확인, VM 정적 파일 배포, GitHub Release 생성이다.

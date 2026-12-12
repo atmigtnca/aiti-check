@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test('먼저 고칠 문장에서 그 문장만 고치는 프롬프트를 복사한다', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://127.0.0.1:4179' });
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/');
   await page.getByLabel('검사할 글').fill('이 문제에 있어 결론적으로 중요하다. 오늘은 비가 온다.');
   await page.getByRole('button', { name: '검사', exact: true }).click();
@@ -23,7 +23,7 @@ test('먼저 고칠 문장에서 그 문장만 고치는 프롬프트를 복사�
 });
 
 test('문장 프롬프트를 먼저 읽고 고른 대상 AI에 맞게 복사한다', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://127.0.0.1:4179' });
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/');
   await page.getByLabel('검사할 글').fill('이 문제에 있어 결론적으로 중요하다. 오늘은 비가 온다.');
   await page.getByRole('button', { name: '검사', exact: true }).click();

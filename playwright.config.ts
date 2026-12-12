@@ -1,4 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
+import { previewOriginFor, previewPortFor } from './e2e/support/previewPort';
+
+const CHECKOUT_ROOT = process.cwd();
 
 export default defineConfig({
   testDir: 'e2e',
@@ -7,12 +10,13 @@ export default defineConfig({
   retries: 0,
   reporter: [['list']],
   use: {
-    baseURL: 'http://127.0.0.1:4179',
+    baseURL: previewOriginFor(CHECKOUT_ROOT),
     trace: 'retain-on-failure',
   },
   webServer: {
     command: 'VITE_USE_EMULATOR=1 npm run build && npm run preview:e2e',
-    url: 'http://127.0.0.1:4179',
+    env: { E2E_PORT: String(previewPortFor(CHECKOUT_ROOT)) },
+    url: previewOriginFor(CHECKOUT_ROOT),
     reuseExistingServer: false,
     timeout: 180000,
   },
