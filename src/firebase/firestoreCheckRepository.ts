@@ -11,6 +11,13 @@ import {
   summarize,
 } from '../history/checkModel';
 import type { CheckRepository } from '../history/checkRepository';
+import {
+  type ComparisonRound,
+  fromStoredRound,
+  normalizeRoundDraft,
+  type RoundDraft,
+  RoundValidationError,
+} from '../history/rounds';
 import { CheckStoreError } from './errors';
 import type { FirebaseFacade } from './facade';
 
@@ -18,6 +25,7 @@ type FirestoreSdk = typeof import('firebase/firestore');
 
 const USERS = 'users';
 const CHECKS = 'checks';
+const ROUNDS = 'rounds';
 
 function millisOf(value: unknown): number {
   const candidate = value as { toMillis?: () => number } | null;
@@ -106,6 +114,30 @@ export class FirestoreCheckRepository implements CheckRepository {
     });
   }
 
+  async saveRound(uid: string, checkId: string, draft: RoundDraft): Promise<ComparisonRound> {
+    const fields = normalizeRoundDraft(draft);
+    return this.attempt(async () => {
+      const sdk = await this.sdk();
+      const db = await this.database();
+      const ref = await sdk.addDoc(this.roundsOf(sdk, db, uid, checkId), {
+        ...fields,
+        createdAt: sdk.serverTimestamp(),
+      });
+      const snapshot = await sdk.getDoc(ref);
+      if (!snapshot.exists()) throw new CheckStoreError('not-found');
+      return fromStoredRound(snapshot.id, withMillis(snapshot.data() ?? {}));
+    });
+  }
+
+  listRounds(uid: string, checkId: string): Promise<ComparisonRound[]> {
+    return this.attempt(async () => {
+      const sdk = await this.sdk();
+      const db = await this.database();
+      const snapshot = await sdk.getDocs(sdk.query(this.roundsOf(sdk, db, uid, checkId), sdk.orderBy('createdAt', 'asc')));
+      return snapshot.docs.map((entry) => fromStoredRound(entry.id, withMillis(entry.data())));
+    });
+  }
+
   private sdk(): Promise<FirestoreSdk> {
     this.sdkModule ??= import('firebase/firestore');
     return this.sdkModule;
@@ -113,6 +145,10 @@ export class FirestoreCheckRepository implements CheckRepository {
 
   private database(): Promise<Firestore> {
     return this.facade.database();
+  }
+
+  private roundsOf(sdk: FirestoreSdk, db: Firestore, uid: string, checkId: string): CollectionReference<DocumentData> {
+    return sdk.collection(db, USERS, uid, CHECKS, checkId, ROUNDS);
   }
 
   private collectionOf(sdk: FirestoreSdk, db: Firestore, uid: string): CollectionReference<DocumentData> {
@@ -137,7 +173,7 @@ export class FirestoreCheckRepository implements CheckRepository {
     try {
       return await action();
     } catch (error) {
-      if (error instanceof CheckValidationError || error instanceof CheckStoreError) throw error;
+      if (error instanceof CheckValidationError || error instanceof RoundValidationError || error instanceof CheckStoreError) throw error;
       throw new CheckStoreError(errorCode(error));
     }
   }
