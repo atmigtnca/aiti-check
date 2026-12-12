@@ -100,7 +100,7 @@ export class AnalysisStore {
   }
 
   setRevised(revised: string): void {
-    this.set({ revised });
+    this.set({ revised, comparison: null });
   }
 
   compareRevised(): void {

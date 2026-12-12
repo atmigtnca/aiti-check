@@ -58,6 +58,15 @@ describe('AnalysisStore', () => {
     expect(store.getState().comparison).toBeNull();
   });
 
+  it('고친 글이 바뀌면 이전 비교 결과를 버린다', () => {
+    const store = new AnalysisStore({ text: '결론적으로 좋다.' });
+    store.setRevised('좋다.');
+    store.compareRevised();
+    expect(store.getState().comparison).not.toBeNull();
+    store.setRevised('아주 좋다.');
+    expect(store.getState().comparison).toBeNull();
+  });
+
   it('recheck는 글과 장르를 한 번에 바꾸고 바로 검사한다', () => {
     const store = new AnalysisStore({ text: '옛 글', genre: '일반' });
     store.recheck('AI에 의해 생성됐다.', '논문');
