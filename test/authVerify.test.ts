@@ -3,7 +3,7 @@ import { AuthStore } from '../src/auth/authStore';
 import type { AuthUser, FirebaseFacade } from '../src/firebase/facade';
 import { AuthError } from '../src/firebase/errors';
 
-const USER: AuthUser = { uid: 'uid-1', email: 'writer@example.com', emailVerified: false };
+const USER: AuthUser = { uid: 'uid-1', email: 'writer@example.com', emailVerified: false, createdAt: null };
 const VERIFIED: AuthUser = { ...USER, emailVerified: true };
 
 function storeWith(overrides: Partial<FirebaseFacade>): AuthStore {

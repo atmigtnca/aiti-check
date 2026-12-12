@@ -11,6 +11,7 @@ function record(score: number, hitCount: number, grade: CheckSummary['grade'] = 
     score,
     grade,
     hitCount,
+    topHits: [],
     archived: false,
     createdAt: 0,
   };

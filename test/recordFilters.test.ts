@@ -6,6 +6,7 @@ const base: Omit<CheckSummary, 'id' | 'title' | 'genre' | 'grade'> = {
   memo: '',
   score: 50,
   hitCount: 3,
+  topHits: [],
   archived: false,
   createdAt: 1_700_000_000_000,
 };
