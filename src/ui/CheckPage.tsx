@@ -1,3 +1,4 @@
+import { repeatedRules } from '../engine/ruleFrequency';
 import { GENRES, type Genre } from '../engine/types';
 import { MAX_TEXT_LENGTH } from '../history/checkModel';
 import { useAnalysisState, useStore } from '../state/useAnalysisStore';
@@ -16,6 +17,7 @@ export function CheckPage() {
   const store = useStore();
   const state = useAnalysisState();
   const live = state.result && !state.stale ? state.result : null;
+  const repeated = live ? repeatedRules(live.spans) : [];
   return (
     <>
       <section className="card">
@@ -97,6 +99,11 @@ export function CheckPage() {
             </section>
             <section className="card">
               <h2>걸린 항목</h2>
+              {repeated.length > 0 && (
+                <p className="muted" data-testid="repeated-rules">
+                  반복된 규칙: {repeated.map((rule) => `${rule.ruleId} ${rule.name} ${rule.count}회`).join(' · ')}
+                </p>
+              )}
               <HitList result={live} ignored={state.ignored} />
             </section>
           </div>
