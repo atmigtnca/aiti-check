@@ -10,6 +10,9 @@ export interface AnalysisState {
   target: Target;
   intensity: Intensity;
   result: AnalysisResult | null;
+  /** 결과를 만든 원문. 지금 원문과 다르면 결과는 낡았다. */
+  analyzedText: string | null;
+  stale: boolean;
   ignored: ReadonlySet<string>;
   revised: string;
   comparison: Comparison | null;
@@ -31,6 +34,8 @@ export class AnalysisStore {
       target: 'ChatGPT',
       intensity: '보통',
       result: null,
+      analyzedText: null,
+      stale: false,
       ignored: new Set(),
       revised: '',
       comparison: null,
@@ -52,7 +57,7 @@ export class AnalysisStore {
   }
 
   setText(text: string): void {
-    this.set({ text });
+    this.set({ text, stale: this.state.result !== null && text !== this.state.analyzedText, comparison: null });
   }
 
   setGenre(genre: Genre): void {
@@ -69,8 +74,25 @@ export class AnalysisStore {
   }
 
   check(): void {
+    this.runAnalysis(this.state.text, this.state.genre);
+  }
+
+  /** 기록 상세처럼 글과 장르를 함께 받아 바로 검사한다. */
+  recheck(text: string, genre: Genre): void {
+    this.runAnalysis(text, genre);
+  }
+
+  private runAnalysis(text: string, genre: Genre): void {
     this.history.clear();
-    this.set({ result: analyze(this.state.text, this.state.genre), ignored: new Set(), comparison: null });
+    this.set({
+      text,
+      genre,
+      result: analyze(text, genre),
+      analyzedText: text,
+      stale: false,
+      ignored: new Set(),
+      comparison: null,
+    });
   }
 
   setIgnored(ignored: ReadonlySet<string>): void {
