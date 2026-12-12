@@ -1,13 +1,17 @@
 import { useMemo } from 'react';
 import type { AnalysisResult } from '../engine/pipeline';
 import { GRADE_LIMITS, WEIGHTS, gradeGap } from '../engine/score';
-import { ruleScoreImpacts } from '../engine/scoreImpact';
+import { ruleScoreImpacts, scoreAfterFixing } from '../engine/scoreImpact';
 
 export function ScoreExplainer({ result, ignoredCount }: { result: AnalysisResult; ignoredCount: number }) {
   const { score, bodyChars } = result;
   const scope = result.hasMarkup ? '코드·표·링크 주소를 뺀 본문' : '공백을 뺀';
   const gap = gradeGap(score);
   const impacts = useMemo(() => ruleScoreImpacts(result), [result]);
+  const combined = useMemo(
+    () => (impacts.length > 1 ? scoreAfterFixing(result, impacts.map((impact) => impact.ruleId)) : null),
+    [result, impacts],
+  );
   return (
     <details className="score-detail">
       <summary>점수 계산과 다음 등급</summary>
@@ -40,11 +44,19 @@ export function ScoreExplainer({ result, ignoredCount }: { result: AnalysisResul
           <ul data-testid="score-impact">
             {impacts.map((impact) => (
               <li key={impact.ruleId}>
-                <strong>{impact.ruleId}</strong> {impact.name} {impact.count}곳 {impact.points}점 · 모두 고치면 {impact.after.per100}점({impact.after.grade}
-                {impact.after.grade !== score.grade ? `, ${score.grade}에서 ${impact.after.grade}으로` : ''})
+                <strong>{impact.ruleId}</strong> {impact.name} {impact.count}곳 {impact.points}점 · 모두 고치면 {impact.after.per100}점({
+                  impact.after.grade})
+                {impact.after.grade !== score.grade ? ` ${score.grade}에서 ${impact.after.grade}으로` : ''}
+                {impact.gain > 0 ? ` · 지금보다 ${impact.gain}점 낮음` : ' · 지금 점수 그대로'}
               </li>
             ))}
           </ul>
+          {combined && (
+            <p data-testid="score-impact-combined">
+              위 {impacts.length}개 규칙을 한꺼번에 고치면 {score.per100}점에서 {combined.per100}점({combined.grade}
+              {combined.grade !== score.grade ? `, ${score.grade}에서 ${combined.grade}으로` : ''})이 됩니다.
+            </p>
+          )}
         </>
       )}
     </details>
