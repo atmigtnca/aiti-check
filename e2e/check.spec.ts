@@ -64,6 +64,14 @@ test('검사, 원문 수정 시 결과 잠금, 다시 검사, 프롬프트 복�
   await page.screenshot({ path: `${SHOTS}/11-check-05-compare-cleared.png`, fullPage: true });
 });
 
+test('첫 Tab으로 본문 건너뛰기 링크에 닿는다', async ({ page }) => {
+  await page.goto('/');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: '본문으로 건너뛰기' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('main')).toBeFocused();
+});
+
 test('Ctrl+Enter로 검사를 실행한다', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('검사할 글').fill(TEXT);
