@@ -1,0 +1,25 @@
+.crash-band {
+  border-bottom: 1px solid var(--danger);
+  color: var(--danger);
+}
+
+.crash-band p {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 10px 20px;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.crash-band-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 0 20px 10px;
+}
+
+.crash-card p {
+  margin: 8px 0 16px;
+}
