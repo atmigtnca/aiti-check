@@ -94,3 +94,7 @@ mark.flash { outline: 3px solid #0071e3; outline-offset: 2px; }
 .compare-highlight summary { cursor: pointer; color: #0066cc; }
 .stored-highlight { margin-top: 8px; }
 .stored-highlight summary { cursor: pointer; color: #0066cc; }
+.priority { margin-top: 10px; }
+.priority p { margin: 0; }
+.priority .row { margin: 6px 0 0; }
+.priority button { font-size: .85rem; padding: 4px 10px; }
