@@ -169,3 +169,28 @@ test('없는 기록은 안내와 목록 링크를 보여 준다', async ({ page 
   await expect(page.getByRole('link', { name: '목록으로' }).first()).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/10-history-11-missing.png`, fullPage: true });
 });
+
+test('목록에서 확인을 거쳐 바로 삭제한다', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByLabel('이메일').fill(EMAIL);
+  await page.getByLabel('비밀번호').fill(PASSWORD);
+  await page.getByRole('button', { name: '로그인' }).click();
+  await expect(page).toHaveURL(/\/$/);
+
+  await page.getByLabel('검사할 글').fill(`${TEXT} 목록에서 지울 기록.`);
+  await page.getByRole('button', { name: '검사', exact: true }).click();
+  await page.getByLabel('저장할 제목').fill('목록 삭제 기록');
+  await page.getByRole('button', { name: '기록 저장' }).click();
+  await expect(page.getByText('저장됨')).toBeVisible();
+  await page.getByRole('link', { name: EMAIL }).click();
+  await expect(page).toHaveURL(/\/me$/);
+
+  await expect(page.getByRole('button', { name: '목록 삭제 기록 삭제' })).toBeVisible();
+  const before = await page.locator('.record').count();
+  await page.getByRole('button', { name: '목록 삭제 기록 삭제' }).click();
+  await expect(page.getByRole('group', { name: '기록 삭제 확인' })).toBeVisible();
+  await page.getByRole('group', { name: '기록 삭제 확인' }).getByRole('button', { name: '삭제', exact: true }).click();
+  await expect(page.getByRole('button', { name: '목록 삭제 기록 삭제' })).toHaveCount(0);
+  await expect(page.locator('.record')).toHaveCount(before - 1);
+  await page.screenshot({ path: `${SHOTS}/10-history-12-list-delete.png`, fullPage: true });
+});
