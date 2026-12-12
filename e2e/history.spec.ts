@@ -42,6 +42,7 @@ test('글 검사, 저장, 목록·새로고침 유지, 제목 수정, 삭제', a
   await page.locator('.record').click();
   await expect(page).toHaveURL(/\/me\/[^/]+$/);
   await expect(page.getByRole('heading', { name: DEFAULT_TITLE })).toBeVisible();
+  await expect(page).toHaveTitle(`${DEFAULT_TITLE} · AI 티 검사기`);
   await expect(page.getByRole('heading', { name: '걸린 항목' })).toBeVisible();
   await expect(page.locator('.hits li').first()).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/10-history-05-detail.png`, fullPage: true });

@@ -5,6 +5,7 @@ import { type CheckRecord, formatDay } from '../history/checkModel';
 import { describeCheckError } from '../history/checkRepository';
 import { useCheckRepository } from '../history/useChecks';
 import { useStore } from '../state/useAnalysisStore';
+import { useDocumentTitle } from './documentTitle';
 
 type LoadState =
   | { status: 'loading' }
@@ -18,6 +19,7 @@ export function CheckDetailPage() {
   const repository = useCheckRepository();
   const [state, setState] = useState<LoadState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
+  useDocumentTitle(state.status === 'ready' ? state.record.title : '기록 상세');
 
   useEffect(() => {
     if (!user) return;
