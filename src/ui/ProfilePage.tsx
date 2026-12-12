@@ -10,7 +10,6 @@ import { useCheckRepository } from '../history/useChecks';
 import { TARGETS, type Target } from '../prompt/promptBuilder';
 import {
   DEFAULT_PROFILE,
-  frequentRules,
   MAX_DISPLAY_NAME_LENGTH,
   normalizeProfile,
   type ProfileDraft,
@@ -18,6 +17,7 @@ import {
 } from '../profile/profileModel';
 import { describeProfileError } from '../profile/profileRepository';
 import { useProfile } from '../profile/useProfile';
+import { historyRuleTally } from '../rules/historyRules';
 import { useDocumentTitle } from './documentTitle';
 
 type Notice = { tone: 'good' | 'warn'; text: string };
@@ -45,7 +45,7 @@ export function ProfilePage() {
   const current = form ?? DEFAULT_PROFILE;
   const summaries = records.state.status === 'ready' ? records.state.value : [];
   const stats = recordStats(summaries);
-  const topRules = frequentRules(summaries);
+  const topRules = historyRuleTally(summaries).rules;
 
   const save = async (): Promise<void> => {
     if (saving) return;

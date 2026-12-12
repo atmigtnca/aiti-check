@@ -3,6 +3,10 @@ import { useAuthState } from '../auth/useAuth';
 import { useSearchParams } from 'react-router-dom';
 import { GENRES, type Genre } from '../engine/types';
 import { RULE_WINDOW_SIZE, type RuleKindFilter, ruleCatalog, ruleWindow, searchRules } from '../engine/rules/catalog';
+import { describeCheckError } from '../history/checkRepository';
+import { useLoadable } from '../history/useLoadable';
+import { useCheckRepository } from '../history/useChecks';
+import { historyRuleTally } from '../rules/historyRules';
 import { NO_RULE_HITS, ruleHitCounts, rulesWithHits, totalHits } from '../rules/ruleHits';
 import { useAnalysisState } from '../state/useAnalysisStore';
 import { useDocumentTitle } from './documentTitle';
@@ -22,6 +26,9 @@ export function RulesPage() {
   const { status: copyStatus, copy } = useClipboard();
   const { user } = useAuthState();
   const analysis = useAnalysisState();
+  const checks = useCheckRepository();
+  const records = useLoadable(user ? () => checks.list(user.uid) : null, [checks, user], describeCheckError);
+  const history = records.state.status === 'ready' ? historyRuleTally(records.state.value) : null;
   const live = analysis.result && !analysis.stale ? analysis.result : null;
   const counts = useMemo(() => (live ? ruleHitCounts(live.spans) : NO_RULE_HITS), [live]);
   const rules = useMemo(() => ruleCatalog(genre), [genre]);
@@ -76,6 +83,16 @@ export function RulesPage() {
           </label>
         </div>
       )}
+      {history && history.rules.length > 0 && (
+        <div className="row" data-testid="history-rules">
+          <p className="muted">저장한 기록에서 자주 걸린 규칙:</p>
+          {history.rules.map((rule) => (
+            <button key={rule.ruleId} type="button" className="link" onClick={() => narrow(() => setQuery(rule.ruleId))}>
+              {rule.ruleId} {rule.name} · {rule.count}회
+            </button>
+          ))}
+        </div>
+      )}
       <p className="muted" aria-live="polite">
         보이는 규칙 {scoped.length}개{remaining > 0 ? ` 중 ${visible.length}개 표시` : ''}
       </p>
@@ -95,6 +112,7 @@ export function RulesPage() {
               <p>
                 <strong>{rule.id}</strong> {rule.name} <span className="muted">{rule.kind} · {rule.level}</span>
                 {(counts.get(rule.id) ?? 0) > 0 && <span className="badge">내 글 {counts.get(rule.id)}회</span>}
+                {history && (history.counts.get(rule.id) ?? 0) > 0 && <span className="badge">기록 {history.counts.get(rule.id)}회</span>}
               </p>
                <p className="rule-prescription">{rule.prescription}</p>
                {rule.skipGenres.length > 0 && <p className="muted">건너뛰는 장르: {rule.skipGenres.join(', ')}</p>}

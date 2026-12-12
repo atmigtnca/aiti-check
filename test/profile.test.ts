@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { CheckSummary } from '../src/history/checkModel';
 import {
   DEFAULT_PROFILE,
-  frequentRules,
   MAX_DISPLAY_NAME_LENGTH,
   normalizeProfile,
   profileFromStored,
@@ -48,30 +47,5 @@ describe('프로필 입력', () => {
     expect(fields).toEqual({ displayName: '글쓴이', defaultGenre: '논문', defaultTarget: 'Claude', createdAt: 10, updatedAt: 20 });
     expect(profileFromStored({ createdAt: '어제' }).createdAt).toBe(0);
     expect(profileFromStored(null).displayName).toBe('');
-  });
-});
-
-describe('자주 걸린 규칙', () => {
-  it('기록의 상위 항목을 규칙별로 세어 많은 순서로 상위 5개만 남긴다', () => {
-    const records = [
-      summary({ topHits: [{ ruleId: 'A-1', label: '이중 수식', sentence: 1 }, { ruleId: 'B-2', label: '번역투', sentence: 2 }] }),
-      summary({ topHits: [{ ruleId: 'A-1', label: '이중 수식', sentence: 1 }] }),
-      summary({ topHits: [{ ruleId: 'C-3', label: '열거', sentence: 1 }] }),
-      summary({ topHits: [{ ruleId: 'D-4', label: '추측', sentence: 1 }] }),
-      summary({ topHits: [{ ruleId: 'E-5', label: '피동', sentence: 1 }] }),
-      summary({ topHits: [{ ruleId: 'F-6', label: '평가', sentence: 1 }] }),
-    ];
-    expect(frequentRules(records)).toEqual([
-      { ruleId: 'A-1', name: '이중 수식', count: 2 },
-      { ruleId: 'B-2', name: '번역투', count: 1 },
-      { ruleId: 'C-3', name: '열거', count: 1 },
-      { ruleId: 'D-4', name: '추측', count: 1 },
-      { ruleId: 'E-5', name: '피동', count: 1 },
-    ]);
-  });
-
-  it('저장한 기록이 없으면 빈 목록이다', () => {
-    expect(frequentRules([])).toEqual([]);
-    expect(frequentRules([summary()])).toEqual([]);
   });
 });
