@@ -61,7 +61,23 @@ export function ComparePanel({ state }: { state: AnalysisState }) {
           </p>
           <p>{c.improved ? <span className="good">개선</span> : <span className="warn">개선으로 보지 않음</span>}</p>
           {c.meaningChanges.length > 0 && (
-            <p className="warn">의미 변경 의심: {c.meaningChanges.map((m) => `${m.kind} "${m.original}"`).join(', ')}</p>
+            <div className="warn">
+              <p>의미 변경 의심</p>
+              <ul className="meaning-changes">
+                {c.meaningChanges.map((m) => (
+                  <li key={`${m.kind}:${m.original}`}>
+                    {m.kind} "{m.original}"
+                    {m.sentence && (
+                      <span className="muted">
+                        {' '}
+                        · 문장 {m.sentence.index}: {m.sentence.before}
+                        {m.sentence.after === null ? ' (고친 글에 같은 자리 문장이 없습니다)' : ` → ${m.sentence.after}`}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
           {c.newRestoreTells.length > 0 && (
             <p className="warn">새로 생긴 AI 티: {c.newRestoreTells.map((t) => `${t.text}(${t.ruleId})`).join(', ')}</p>

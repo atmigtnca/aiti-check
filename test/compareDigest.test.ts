@@ -24,7 +24,7 @@ describe('전후 비교 복사문', () => {
     const digest = compareDigest(comparison);
     expect(digest).toContain('고친 글에 남은 AI 티:');
     expect(digest).toContain('회');
-    expect(digest).toContain('의미 변경 의심: 숫자 "2024"');
+    expect(digest).toContain('의미 변경 의심: 숫자 "2024" (문장 1)');
   });
 
   it('줄어든 항목이 없으면 없음으로 적는다', () => {
