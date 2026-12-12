@@ -12,6 +12,7 @@ import { AnalysisStore } from './state/analysisStore';
 import { readDraft } from './state/draftStorage';
 import { StoreContext } from './state/useAnalysisStore';
 import { App } from './ui/App';
+import { CrashNotice } from './ui/CrashNotice';
 import { OfflineNotice } from './ui/OfflineNotice';
 import './ui/app.css';
 
@@ -32,6 +33,7 @@ createRoot(document.getElementById('root')!).render(
           <StoreContext.Provider value={store}>
             <BrowserRouter>
               <OfflineNotice />
+              <CrashNotice />
               <App />
             </BrowserRouter>
           </StoreContext.Provider>
