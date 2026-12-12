@@ -211,13 +211,23 @@ test('비교한 고친 글을 새 기록으로 저장한다', async ({ page }) =
   await page.getByRole('button', { name: '비교', exact: true }).click();
   await expect(page.getByTestId('compare-result')).toBeVisible();
 
+  await page.getByLabel('고친 글 제목').fill('가'.repeat(81));
+  await expect(page.getByText('제목은 80자까지 쓸 수 있습니다.')).toBeVisible();
+  await expect(page.getByRole('button', { name: '고친 글 저장' })).toBeDisabled();
+  await page.getByLabel('고친 글 제목').fill('  고친 글 제목 기록  ');
+  await page.getByLabel('고친 글 메모').fill('비교 저장 메모');
+
   await page.getByRole('button', { name: '고친 글 저장' }).click();
   await expect(page.getByRole('link', { name: '고친 글 기록에서 보기' })).toBeVisible();
   await expect(page.getByRole('button', { name: '고친 글 저장' })).toBeDisabled();
+  await expect(page.getByLabel('고친 글 제목')).toHaveValue('');
+  await expect(page.getByLabel('고친 글 메모')).toHaveValue('');
   await page.screenshot({ path: `${SHOTS}/10-history-13-compare-saved.png`, fullPage: true });
 
   await page.getByRole('link', { name: '고친 글 기록에서 보기' }).click();
   await expect(page).toHaveURL(/\/me\/[^/]+$/);
+  await expect(page.getByRole('heading', { name: '고친 글 제목 기록' })).toBeVisible();
+  await expect(page.getByLabel('메모')).toHaveValue('비교 저장 메모');
   await expect(page.locator('.original')).toHaveText(revised);
 });
 

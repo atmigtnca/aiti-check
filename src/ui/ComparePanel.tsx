@@ -3,13 +3,16 @@ import { Link } from 'react-router-dom';
 import { useAuthState } from '../auth/useAuth';
 import { compareDigest } from '../compare/compareDigest';
 import { remainingRules } from '../compare/remaining';
+import { MAX_TEXT_LENGTH } from '../history/checkModel';
 import { draftOf } from '../history/draft';
 import { describeCheckError } from '../history/checkRepository';
+import { saveFieldMessage, saveFieldProblem, withSaveFields } from '../history/saveFields';
 import { useCheckRepository } from '../history/useChecks';
 import { rewritePrompt } from '../prompt/rewritePrompt';
 import type { AnalysisState } from '../state/analysisStore';
 import { useStore } from '../state/useAnalysisStore';
 import { Highlighter } from './Highlighter';
+import { SaveFields } from './SaveFields';
 import { useClipboard } from './useClipboard';
 
 const NO_IGNORED: ReadonlySet<string> = new Set();
@@ -24,14 +27,21 @@ export function ComparePanel({ state }: { state: AnalysisState }) {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState<{ id: string; after: AnalysisState['result'] } | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [title, setTitle] = useState('');
+  const [memo, setMemo] = useState('');
   const savedThis = saved !== null && saved.after === c?.after;
+  const problem = saveFieldProblem(title, memo);
+  const metadataMessage = saveFieldMessage(problem);
+  const tooLong = (c?.after.text.length ?? 0) > MAX_TEXT_LENGTH;
   const saveRevised = async (): Promise<void> => {
-    if (!user || !c || saving) return;
+    if (!user || !c || saving || problem !== null || tooLong) return;
     setSaving(true);
     setSaveError(null);
     try {
-      const record = await repository.create(user.uid, draftOf(c.after, c.after.text));
+      const record = await repository.create(user.uid, withSaveFields(draftOf(c.after, c.after.text), title, memo));
       setSaved({ id: record.id, after: c.after });
+      setTitle('');
+      setMemo('');
     } catch (caught) {
       setSaveError(describeCheckError(caught));
     } finally {
@@ -111,17 +121,41 @@ export function ComparePanel({ state }: { state: AnalysisState }) {
             </details>
           )}
           {status === 'signedIn' && (
-            <div className="row">
-              <button type="button" onClick={() => void saveRevised()} disabled={saving || savedThis}>
-                {saving ? '저장 중…' : '고친 글 저장'}
-              </button>
-              {savedThis && saved && <Link to={`/me/${saved.id}`}>고친 글 기록에서 보기</Link>}
+            <>
+              <SaveFields
+                idPrefix="compare"
+                titleLabel="고친 글 제목"
+                memoLabel="고친 글 메모"
+                titlePlaceholder="비우면 고친 글 앞 30자"
+                memoPlaceholder="나중에 찾을 말"
+                title={title}
+                memo={memo}
+                onTitle={setTitle}
+                onMemo={setMemo}
+              />
+              <div className="row">
+                <button type="button" onClick={() => void saveRevised()} disabled={saving || savedThis || problem !== null || tooLong}>
+                  {saving ? '저장 중…' : '고친 글 저장'}
+                </button>
+                {savedThis && saved && <Link to={`/me/${saved.id}`}>고친 글 기록에서 보기</Link>}
+              </div>
+              {metadataMessage && (
+                <p role="alert" className="warn">
+                  {metadataMessage}
+                </p>
+              )}
+              {tooLong && (
+                <p role="alert" className="warn">
+                  고친 글이 {MAX_TEXT_LENGTH.toLocaleString('en-US')}자를 넘어 저장할 수 없습니다.{' '}
+                  <span className="muted">({c.after.text.length.toLocaleString('en-US')}자)</span>
+                </p>
+              )}
               {saveError && (
                 <p role="alert" className="warn">
                   {saveError}
                 </p>
               )}
-            </div>
+            </>
           )}
         </div>
       )}
