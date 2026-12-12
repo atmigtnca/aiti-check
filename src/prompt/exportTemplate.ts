@@ -2,6 +2,7 @@ import { visibleResult } from '../engine/ignored';
 import type { AnalysisResult } from '../engine/pipeline';
 import { prioritySentences } from '../engine/priority';
 import { repeatedRules } from '../engine/ruleFrequency';
+import { ruleScoreImpacts } from '../engine/scoreImpact';
 import type { DocumentWarning } from '../engine/types';
 import { type FixGroup, type RewritePrompt, type Target, fixGroups } from './promptBuilder';
 
@@ -176,6 +177,18 @@ export class MarkdownReportExport extends ExportTemplate<AnalysisResult, Analysi
     const repeated = repeatedRules(this.counted.spans);
     if (repeated.length) {
       sections.push(['## 반복된 규칙', ...repeated.map((rule) => `- ${rule.ruleId} ${rule.name}: ${rule.count}회`)].join('\n'));
+    }
+    const impacts = ruleScoreImpacts(this.counted);
+    if (impacts.length) {
+      sections.push(
+        [
+          '## 규칙별 감점',
+          ...impacts.map(
+            (impact) =>
+              `- ${impact.ruleId} ${oneLine(impact.name)}: ${impact.count}곳 ${impact.points}점 · 모두 고치면 ${impact.after.per100}점(${impact.after.grade})`,
+          ),
+        ].join('\n'),
+      );
     }
     return sections.join('\n\n');
   }

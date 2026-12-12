@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { analyze } from '../src/engine/pipeline';
 import { prioritySentences } from '../src/engine/priority';
 import { MarkdownReportExport } from '../src/prompt/exportTemplate';
+import { ruleScoreImpacts } from '../src/engine/scoreImpact';
+import { spanKey } from '../src/prompt/promptBuilder';
 
 describe('Markdown 보고서 표', () => {
   it('두 번 이상 걸린 규칙을 횟수순 요약으로 덧붙인다', () => {
@@ -60,5 +62,39 @@ describe('Markdown 보고서 표', () => {
     const md = new MarkdownReportExport(result).render();
     expect(md).toContain('표\\|안 줄');
     expect(md.split('\n').filter((line) => line.startsWith('| 1 |'))).toHaveLength(1);
+  });
+
+  it('규칙별 감점과 모두 고친 뒤 점수를 적는다', () => {
+    const result = analyze('이 문제에 있어 중요하다. 설계에 있어서 핵심이다. 운영에 있어 필요하다.');
+    const md = new MarkdownReportExport(result).render();
+    expect(md).toContain('## 규칙별 감점');
+    const [top] = ruleScoreImpacts(result);
+    expect(md).toContain(
+      `- ${top.ruleId} ${top.name}: ${top.count}곳 ${top.points}점 · 모두 고치면 ${top.after.per100}점(${top.after.grade})`,
+    );
+    expect(md.indexOf('## 반복된 규칙')).toBeLessThan(md.indexOf('## 규칙별 감점'));
+  });
+
+  it('걸린 곳이 없으면 규칙별 감점 절을 넣지 않는다', () => {
+    const md = new MarkdownReportExport(analyze('좋은 날이다.')).render();
+    expect(md).not.toContain('## 규칙별 감점');
+  });
+
+  it('무시한 규칙은 규칙별 감점에서 빼고 남은 지적으로 센다', () => {
+    const result = analyze('이 문제에 있어 중요하다. 설계에 있어서 핵심이다. 운영에 있어 필요하다.');
+    const ignored = new Set(result.spans.filter((span) => span.ruleId === 'A-3').map(spanKey));
+    const md = new MarkdownReportExport(result, null, ignored).render();
+    expect(md).toContain('- 걸린 곳: 3개');
+    expect(md).toContain('## 규칙별 감점');
+    expect(md).toContain('- WEB-079 ~에 있어서: 3곳 6점');
+    expect(md).not.toContain('- A-3 ');
+  });
+
+  it('걸린 지적을 모두 무시하면 규칙별 감점 절도 넣지 않는다', () => {
+    const result = analyze('이 문제에 있어 중요하다. 설계에 있어서 핵심이다.');
+    const ignored = new Set(result.spans.map(spanKey));
+    const md = new MarkdownReportExport(result, null, ignored).render();
+    expect(md).toContain('- 걸린 곳: 0개');
+    expect(md).not.toContain('## 규칙별 감점');
   });
 });
