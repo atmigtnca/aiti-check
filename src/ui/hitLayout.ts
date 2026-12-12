@@ -1,10 +1,24 @@
 import type { Span } from '../engine/types';
+import { spanKey } from '../prompt/promptBuilder';
 
 export interface HitSegment {
   span: Span;
   start: number;
   end: number;
   covers: readonly Span[];
+}
+
+export function orderedHitSpans(spans: readonly Span[], ignored: ReadonlySet<string> = new Set()): Span[] {
+  const seen = new Set<string>();
+  return spans
+    .filter((span) => !ignored.has(spanKey(span)))
+    .filter((span) => {
+      const key = spanKey(span);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .sort((left, right) => left.start - right.start || right.end - left.end || left.ruleId.localeCompare(right.ruleId));
 }
 
 function stronger(candidate: Span, current: Span): boolean {
