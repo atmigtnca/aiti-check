@@ -55,6 +55,7 @@ export interface CheckSummary {
   genre: Genre;
   score: number;
   grade: Grade;
+  hitCount: number;
   createdAt: number;
 }
 
@@ -202,6 +203,7 @@ export function summaryOf(record: CheckRecord): CheckSummary {
     genre: record.genre,
     score: record.score,
     grade: record.grade,
+    hitCount: record.hitCount,
     createdAt: record.createdAt,
   };
 }
@@ -215,6 +217,7 @@ export function summarize(id: string, createdAt: number, data: unknown): CheckSu
     genre: asGenre(stored.genre),
     score: asNumber(stored.score),
     grade: asGrade(stored.grade),
+    hitCount: asCount(stored.hitCount),
     createdAt,
   };
 }

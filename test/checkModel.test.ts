@@ -119,17 +119,21 @@ describe('저장 데이터와 화면 모델 변환', () => {
       genre: '논문',
       score: 2.5,
       grade: '보통',
+      hitCount: 1,
       createdAt: 1_700_000_000_000,
     });
-    expect(summarize('id1', 42, { title: '제목', genre: '메일', score: 1, grade: '낮음' })).toEqual({
+    expect(summarize('id1', 42, { title: '제목', genre: '메일', score: 1, grade: '낮음', hitCount: 2 })).toEqual({
       id: 'id1',
       title: '제목',
       memo: '',
       genre: '메일',
       score: 1,
       grade: '낮음',
+      hitCount: 2,
       createdAt: 42,
     });
+    expect(summarize('id2', 0, { title: '제목', hitCount: -3 }).hitCount).toBe(0);
+    expect(summarize('id3', 0, { title: '제목' }).hitCount).toBe(0);
   });
 });
 

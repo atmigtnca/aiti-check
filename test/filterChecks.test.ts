@@ -10,6 +10,7 @@ function summary(overrides: Partial<CheckSummary>): CheckSummary {
     genre: '일반',
     score: 1.2,
     grade: '보통',
+    hitCount: 0,
     createdAt: 1_700_000_000_000,
     ...overrides,
   };
