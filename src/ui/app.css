@@ -86,3 +86,4 @@ button.danger { background: #c4161c; color: #fff; border-color: #c4161c; }
 .restored p { margin: 0; }
 mark.flash { outline: 3px solid #0071e3; outline-offset: 2px; }
 .sentence.flash { outline: 3px solid #0071e3; outline-offset: 2px; }
+.pager { margin-top: 12px; align-items: center; }
