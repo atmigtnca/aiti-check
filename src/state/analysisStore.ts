@@ -14,6 +14,7 @@ export interface AnalysisState {
   resultSourceText: string | null;
   stale: boolean;
   ignored: ReadonlySet<string>;
+  ignoredSourceText: string | null;
   revised: string;
   comparison: Comparison | null;
   customRules: readonly Rule[];
@@ -38,6 +39,7 @@ export class AnalysisStore {
       resultSourceText: null,
       stale: false,
       ignored: new Set(),
+      ignoredSourceText: null,
       revised: '',
       comparison: null,
       customRules: [],
@@ -93,6 +95,7 @@ export class AnalysisStore {
       resultSourceText: null,
       stale: false,
       ignored: new Set(),
+      ignoredSourceText: null,
       comparison: null,
       restoredDraft: false,
     });
@@ -100,13 +103,15 @@ export class AnalysisStore {
 
   private runAnalysis(text: string, genre: Genre): void {
     this.history.clear();
+    const keepsIgnored = this.state.ignoredSourceText === text;
     this.set({
       text,
       genre,
       result: analyze(text, genre, undefined, this.state.customRules),
       resultSourceText: text,
       stale: false,
-      ignored: new Set(),
+      ignored: keepsIgnored ? this.state.ignored : new Set(),
+      ignoredSourceText: keepsIgnored ? text : null,
       comparison: null,
       restoredDraft: false,
     });
@@ -122,7 +127,7 @@ export class AnalysisStore {
   }
 
   setIgnored(ignored: ReadonlySet<string>): void {
-    this.set({ ignored });
+    this.set({ ignored, ignoredSourceText: ignored.size ? this.state.text : null });
   }
 
   setRevised(revised: string): void {
