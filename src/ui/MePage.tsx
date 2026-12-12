@@ -4,12 +4,14 @@ import { useAuthState } from '../auth/useAuth';
 import { type CheckSummary, formatDay } from '../history/checkModel';
 import { describeCheckError } from '../history/checkRepository';
 import { filterChecks } from '../history/filterChecks';
+import { markdownList } from '../history/listExport';
 import { paginate } from '../history/paginate';
 import { useLoadable } from '../history/useLoadable';
 import { SearchText } from './SearchText';
 import { CHECK_SORTS, type CheckSort, sortChecks } from '../history/sortChecks';
 import { useCheckRepository } from '../history/useChecks';
 import { useDocumentTitle } from './documentTitle';
+import { dayStamp, downloadText } from './download';
 
 export function MePage() {
   useDocumentTitle('내 기록');
@@ -21,6 +23,7 @@ export function MePage() {
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [removeError, setRemoveError] = useState<string | null>(null);
+  const [listStatus, setListStatus] = useState<{ tone: 'good' | 'warn'; text: string } | null>(null);
 
   const { state, retry, change } = useLoadable(
     user ? () => repository.list(user.uid) : null,
@@ -30,6 +33,15 @@ export function MePage() {
   const records: CheckSummary[] = state.status === 'ready' ? state.value : [];
   const visible = state.status === 'ready' ? sortChecks(filterChecks(records, query), sort) : [];
   const shown = paginate(visible, page);
+
+  const downloadList = (): void => {
+    try {
+      downloadText(`ai-ti-records-${dayStamp()}.md`, markdownList(visible), 'text/markdown;charset=utf-8');
+      setListStatus({ tone: 'good', text: '기록 목록을 내려받았습니다.' });
+    } catch {
+      setListStatus({ tone: 'warn', text: '기록 목록을 만들지 못했습니다. 잠시 후 다시 시도해 주세요.' });
+    }
+  };
 
   const remove = async (record: CheckSummary) => {
     if (!user || removing !== null) return;
@@ -97,7 +109,15 @@ export function MePage() {
                 </option>
               ))}
             </select>
+            <button type="button" onClick={downloadList} disabled={visible.length === 0}>
+              목록 내려받기
+            </button>
           </div>
+          {listStatus && (
+            <p role={listStatus.tone === 'warn' ? 'alert' : 'status'} className={listStatus.tone}>
+              {listStatus.text}
+            </p>
+          )}
           {visible.length === 0 ? (
             <p className="muted">“{query.trim()}”와 맞는 기록이 없습니다.</p>
           ) : (
