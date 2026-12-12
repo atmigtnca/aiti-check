@@ -47,6 +47,34 @@ describe('마크다운 본문 경계', () => {
     expect(result.doc.prose()).toContain('끝 문장입니다.');
   });
 
+  it('인용 안 코드 블록·들여 쓴 코드·표를 본문에서 뺀다', () => {
+    const quotedFence = '> 안내입니다.\n>\n> ```ts\n> const note = "' + flagged + '";\n> ```';
+    expect(analyze(quotedFence).spans).toEqual([]);
+    expect(analyze(quotedFence).doc.prose()).toBe('안내입니다.');
+    const quotedCode = '> 안내입니다.\n>\n>     ' + flagged + '\n>     둘째 코드 줄입니다.\n>\n> 끝 문장입니다.';
+    expect(analyze(quotedCode).spans).toEqual([]);
+    expect(analyze(quotedCode).doc.prose()).toBe('안내입니다.\n끝 문장입니다.');
+    const quotedTable = '> | 항목 | 값 |\n> | --- | --- |\n> | 코드 | 10 |\n\n본문입니다.';
+    expect(analyze(quotedTable).doc.prose()).toBe('본문입니다.');
+  });
+
+  it('인용을 겹쳐도 코드 블록을 본문에서 뺀다', () => {
+    const nested = '> > ```\n> > ' + flagged + '\n> > ```\n>\n> 본문입니다.';
+    expect(analyze(nested).spans).toEqual([]);
+    expect(analyze(nested).doc.prose()).toBe('본문입니다.');
+  });
+
+  it('인용 안 일반 문장과 목록 항목은 그대로 지적으로 센다', () => {
+    expect(analyze('> ' + flagged).spans.map((span) => span.ruleId)).toContain('AST-35');
+    expect(analyze('> - 첫 항목입니다.').doc.prose()).toBe('첫 항목입니다.');
+  });
+
+  it('빈 줄 여러 개를 낀 들여 쓴 코드는 한 덩어리로 뺀다', () => {
+    const gapped = '본문입니다.\n\n    첫 코드 줄입니다.\n\n\n    ' + flagged;
+    expect(analyze(gapped).spans).toEqual([]);
+    expect(analyze(gapped).doc.prose()).toBe('본문입니다.');
+  });
+
   it('들여 쓴 목록 항목과 이어지는 문단 줄은 본문 그대로 둔다', () => {
     const nested = '- 첫 항목입니다.\n    - 하위 항목입니다.';
     expect(analyze(nested).doc.proseSentences().map((sentence) => sentence.visible)).toEqual(['첫 항목입니다.', '하위 항목입니다.']);
