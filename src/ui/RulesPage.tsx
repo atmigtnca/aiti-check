@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useAuthState } from '../auth/useAuth';
 import { useSearchParams } from 'react-router-dom';
 import { GENRES, type Genre } from '../engine/types';
-import { type RuleKindFilter, ruleCatalog, searchRules } from '../engine/rules/catalog';
+import { RULE_WINDOW_SIZE, type RuleKindFilter, ruleCatalog, ruleWindow, searchRules } from '../engine/rules/catalog';
 import { useDocumentTitle } from './documentTitle';
 import { UserRulesPanel } from './UserRulesPanel';
 import { useClipboard } from './useClipboard';
@@ -15,11 +15,18 @@ export function RulesPage() {
   const [query, setQuery] = useState(() => params.get('rule') ?? '');
   const [kind, setKind] = useState<RuleKindFilter>('전체');
   const [genre, setGenre] = useState<Genre>('일반');
+  const [limit, setLimit] = useState(() => (params.get('rule') ? Number.MAX_SAFE_INTEGER : RULE_WINDOW_SIZE));
   const { status: copyStatus, copy } = useClipboard();
   const { user } = useAuthState();
   const rules = useMemo(() => ruleCatalog(genre), [genre]);
   const shown = useMemo(() => searchRules(rules, query, kind), [rules, query, kind]);
+  const { visible, remaining } = ruleWindow(shown, limit);
   const patternCount = rules.filter((rule) => rule.kind === '패턴').length;
+
+  const narrow = (change: () => void): void => {
+    change();
+    setLimit(RULE_WINDOW_SIZE);
+  };
 
   return (
     <>
@@ -36,23 +43,23 @@ export function RulesPage() {
           type="search"
           value={query}
           placeholder="이름·번호·처방으로 찾기"
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={(event) => narrow(() => setQuery(event.target.value))}
         />
         <label htmlFor="rule-kind">종류</label>
-        <select id="rule-kind" value={kind} onChange={(event) => setKind(event.target.value as RuleKindFilter)}>
+        <select id="rule-kind" value={kind} onChange={(event) => narrow(() => setKind(event.target.value as RuleKindFilter))}>
           {KIND_FILTERS.map((option) => (
             <option key={option}>{option}</option>
           ))}
         </select>
         <label htmlFor="rule-genre">장르</label>
-        <select id="rule-genre" value={genre} onChange={(event) => setGenre(event.target.value as Genre)}>
+        <select id="rule-genre" value={genre} onChange={(event) => narrow(() => setGenre(event.target.value as Genre))}>
           {GENRES.map((option) => (
             <option key={option}>{option}</option>
           ))}
         </select>
       </div>
       <p className="muted" aria-live="polite">
-        보이는 규칙 {shown.length}개
+        보이는 규칙 {shown.length}개{remaining > 0 ? ` 중 ${visible.length}개 표시` : ''}
       </p>
       {copyStatus && (
         <p role={copyStatus.tone === 'warn' ? 'alert' : 'status'} className={copyStatus.tone}>
@@ -63,7 +70,7 @@ export function RulesPage() {
         <p className="muted">맞는 규칙이 없습니다. 다른 말로 찾아보세요.</p>
       ) : (
         <ul className="rule-list">
-          {shown.map((rule) => (
+          {visible.map((rule) => (
             <li key={rule.id}>
               <p>
                 <strong>{rule.id}</strong> {rule.name} <span className="muted">{rule.kind} · {rule.level}</span>
@@ -84,6 +91,11 @@ export function RulesPage() {
             </li>
           ))}
         </ul>
+      )}
+      {remaining > 0 && (
+        <button type="button" onClick={() => setLimit((current) => current + RULE_WINDOW_SIZE)}>
+          남은 규칙 {remaining}개 더 보기
+        </button>
       )}
       </section>
     </>
