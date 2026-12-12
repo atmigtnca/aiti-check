@@ -10,7 +10,11 @@ export function compareDigest(comparison: Comparison): string {
     comparison.improved ? '판정: 개선' : '판정: 개선으로 보지 않음',
   ];
   if (comparison.meaningChanges.length > 0) {
-    lines.push(`의미 변경 의심: ${comparison.meaningChanges.map((change) => `${change.kind} "${change.original}"`).join(', ')}`);
+    lines.push(
+      `의미 변경 의심: ${comparison.meaningChanges
+        .map((change) => `${change.kind} "${change.original}"${change.sentence ? ` (문장 ${change.sentence.index})` : ''}`)
+        .join(', ')}`,
+    );
   }
   if (comparison.newRestoreTells.length > 0) {
     lines.push(`새로 생긴 AI 티: ${comparison.newRestoreTells.map((tell) => `${tell.text}(${tell.ruleId})`).join(', ')}`);

@@ -16,6 +16,7 @@ export interface RuleDelta {
 export interface MeaningChange {
   kind: '숫자' | '인용' | '말투';
   original: string;
+  sentence?: { index: number; before: string; after: string | null };
 }
 
 export interface WarningDelta {
@@ -184,6 +185,15 @@ export function newRestoreTells(before: string, after: string): Comparison['newR
   });
 }
 
+function locateSentence(before: AnalysisResult, after: AnalysisResult, change: MeaningChange): MeaningChange {
+  if (change.kind === '말투') return change;
+  const sentences = before.doc.sentences();
+  const position = sentences.findIndex((sentence) => sentence.text.includes(change.original));
+  if (position < 0) return change;
+  const target = sentences[position];
+  return { ...change, sentence: { index: target.index, before: target.text, after: after.doc.sentences()[position]?.text ?? null } };
+}
+
 export function warningDeltas(before: DocumentWarning[], after: DocumentWarning[]): WarningDelta[] {
   const deltas = new Map<string, WarningDelta>();
   for (const warning of before) deltas.set(warning.id, { id: warning.id, name: warning.name, before: warning.value, after: 0 });
@@ -220,7 +230,7 @@ export function compare(
   }));
   const rateInfo = measureChangeRate(before.text, after.text);
   const rate = rateInfo.rate;
-  const changes = detectMeaningLoss(before.text, after.text);
+  const changes = detectMeaningLoss(before.text, after.text).map((change) => locateSentence(before, after, change));
   const tells = newRestoreTells(before.text, after.text);
   const scoreDelta = Math.round((after.score.per100 - before.score.per100) * 100) / 100;
   return {
