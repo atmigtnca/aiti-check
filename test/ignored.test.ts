@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { visibleResult } from '../src/engine/ignored';
+import { hiddenSpans, visibleResult } from '../src/engine/ignored';
 import { analyze } from '../src/engine/pipeline';
 import { draftOf } from '../src/history/draft';
 import { spanKey } from '../src/prompt/promptBuilder';
@@ -30,6 +30,17 @@ describe('무시한 지적을 뺀 셈', () => {
     expect(adjusted.spans.some((span) => spanKey(span) === spanKey(result.spans[0]))).toBe(false);
     expect(adjusted.score.total).toBe(result.score.total - result.spans[0].weight);
     expect(adjusted.score.per100).toBeLessThan(result.score.per100);
+  });
+
+  it('무시한 지적을 모아 보여 주고, 무시가 없으면 빈 목록이다', () => {
+    const result = analyze('결론적으로 좋다.', '일반');
+    expect(hiddenSpans(result, new Set())).toEqual([]);
+    expect(hiddenSpans(result, new Set(['없는 규칙:0:1']))).toEqual([]);
+    const ignored = new Set([spanKey(result.spans[0])]);
+    const hidden = hiddenSpans(result, ignored);
+    expect(hidden).toHaveLength(1);
+    expect(hidden[0].ruleId).toBe(result.spans[0].ruleId);
+    expect(hidden[0].text).toBe('결론적으로');
   });
 
   it('저장하는 기록의 점수·건수·상위 항목도 무시한 지적을 뺀다', () => {
