@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildDocument } from '../src/engine/document';
-import { describeSentenceDiff, sentenceChangeLabel, sentenceDiff } from '../src/compare/sentenceDiff';
+import { describeSentenceDiff, sentenceChangeLabel, sentenceDiff, wordChangeRate } from '../src/compare/sentenceDiff';
 
 function texts(text: string): string[] {
   return buildDocument(text)
@@ -59,6 +59,60 @@ describe('문장별 비교', () => {
     expect(diff.removedCount + diff.changedCount).toBe(2);
     expect(diff.sameCount).toBe(1);
     expect(describeSentenceDiff(diff)).toContain('빠진 문장 1개');
+  });
+
+  it('어절 하나만 바꾼 문장은 어절 수로 나눠 변경률을 센다', () => {
+    const before = '우리는 매일 아침 공원을 천천히 걸으며 건강을 살폈다.';
+    const after = '우리는 매일 아침 공원을 빠르게 걸으며 건강을 살폈다.';
+    expect(wordChangeRate(before, after)).toBe(0.125);
+    expect(wordChangeRate(before, before)).toBe(0);
+    expect(wordChangeRate('', '')).toBe(0);
+    const diff = sentenceDiff(texts(`${before} 오늘은 흐렸다.`), texts(`${after} 오늘은 흐렸다.`));
+    const changed = diff.pairs.find((pair) => pair.kind === '바뀜')!;
+    expect(sentenceChangeLabel(changed)).toBe('변경률 13%');
+  });
+
+  it('두 문장을 하나로 합치면 빠진 문장·새 문장이 아니라 바뀐 문장 하나로 짚는다', () => {
+    const diff = sentenceDiff(
+      texts('그는 매일 아침 공원을 산책했다. 비가 오는 날에는 우산을 썼다.'),
+      texts('그는 매일 아침 공원을 산책했고, 비가 오는 날에는 우산을 썼다.'),
+    );
+    expect(diff.changedCount).toBe(1);
+    expect(diff.removedCount).toBe(0);
+    expect(diff.addedCount).toBe(0);
+    const merged = diff.pairs[0];
+    expect(merged.kind).toBe('바뀜');
+    expect(merged.fold).toEqual({ kind: '합침', count: 2 });
+    expect(merged.before).toBe('그는 매일 아침 공원을 산책했다. 비가 오는 날에는 우산을 썼다.');
+    expect(merged.rate).toBeLessThan(0.5);
+    expect(sentenceChangeLabel(merged)).toBe('변경률 10% · 원문 문장 2개를 하나로 합친 것으로 봄');
+  });
+
+  it('한 문장을 둘로 나누면 한 짝으로 짚고 나눈 것으로 적는다', () => {
+    const diff = sentenceDiff(
+      texts('그는 공원을 산책했다. 비가 오는 날에는 우산을 썼다.'),
+      texts('그는 공원을 산책했다. 비가 오는 날에는 우산을 썼다. 그리고 집에 일찍 돌아갔다.'),
+    );
+    expect(diff.changedCount + diff.addedCount).toBe(1);
+    const split = sentenceDiff(
+      texts('그는 공원을 산책했고 비가 오는 날에는 우산을 썼다.'),
+      texts('그는 공원을 산책했다. 비가 오는 날에는 우산을 썼다.'),
+    );
+    expect(split.changedCount).toBe(1);
+    expect(split.removedCount).toBe(0);
+    expect(split.addedCount).toBe(0);
+    expect(split.pairs[0].fold).toEqual({ kind: '나눔', count: 2 });
+    expect(sentenceChangeLabel(split.pairs[0])).toBe('변경률 13% · 한 문장이 2개로 나뉜 것으로 봄');
+  });
+
+  it('여러 문장을 지우고 다른 여러 문장을 넣으면 합침으로 묶지 않는다', () => {
+    const diff = sentenceDiff(
+      texts('첫 문장이다. 둘째 문장이다. 셋째 문장이다.'),
+      texts('완전히 다른 문장이다. 정말 새 문장이다.'),
+    );
+    expect(diff.changedCount).toBe(2);
+    expect(diff.removedCount).toBe(1);
+    expect(diff.pairs.every((pair) => pair.fold === undefined)).toBe(true);
   });
 
   it('앞이 비면 모든 문장을 새 문장으로, 뒤가 비면 모든 문장을 빠진 문장으로 센다', () => {

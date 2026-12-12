@@ -2,12 +2,18 @@ import { measureChangeRate } from './compare';
 
 export type SentenceChange = '같음' | '바뀜' | '지움' | '더함';
 
+export interface SentenceFold {
+  kind: '합침' | '나눔';
+  count: number;
+}
+
 export interface SentencePair {
   index: number;
   kind: SentenceChange;
   before: string;
   after: string;
   rate: number;
+  fold?: SentenceFold;
 }
 
 export interface SentenceDiff {
@@ -21,9 +27,14 @@ export interface SentenceDiff {
 interface Step {
   before?: string;
   after?: string;
+  fold?: SentenceFold;
 }
 
 const MAX_ALIGN_CELLS = 1_000_000;
+const MAX_WORD_CELLS = 250_000;
+const FOLD_CONTAINMENT = 0.6;
+const PART_CONTAINMENT = 0.5;
+const WORD_SEPARATOR = /\s+/;
 
 function byPosition(before: readonly string[], after: readonly string[]): Step[] {
   const steps: Step[] = [];
@@ -60,10 +71,20 @@ function align(before: readonly string[], after: readonly string[]): Step[] {
   let pendingBefore: string[] = [];
   let pendingAfter: string[] = [];
   const flush = (): void => {
-    const count = Math.max(pendingBefore.length, pendingAfter.length);
-    for (let k = 0; k < count; k++) steps.push({ before: pendingBefore[k], after: pendingAfter[k] });
+    const before = pendingBefore;
+    const after = pendingAfter;
     pendingBefore = [];
     pendingAfter = [];
+    if (before.length > 1 && after.length === 1 && mergedAtLeast(before, after[0])) {
+      steps.push({ before: before.join(' '), after: after[0], fold: { kind: '합침', count: before.length } });
+      return;
+    }
+    if (before.length === 1 && after.length > 1 && splitAtLeast(before[0], after)) {
+      steps.push({ before: before[0], after: after.join(' '), fold: { kind: '나눔', count: after.length } });
+      return;
+    }
+    const count = Math.max(before.length, after.length);
+    for (let k = 0; k < count; k++) steps.push({ before: before[k], after: after[k] });
   };
   let i = 0;
   let j = 0;
@@ -89,11 +110,76 @@ function align(before: readonly string[], after: readonly string[]): Step[] {
 
 function pairOf(index: number, step: Step): SentencePair {
   if (step.before !== undefined && step.after !== undefined) {
-    if (step.before === step.after) return { index, kind: '같음', before: step.before, after: step.after, rate: 0 };
-    return { index, kind: '바뀜', before: step.before, after: step.after, rate: measureChangeRate(step.before, step.after).rate };
+    if (step.fold === undefined && step.before === step.after) {
+      return { index, kind: '같음', before: step.before, after: step.after, rate: 0 };
+    }
+    const rate = wordChangeRate(step.before, step.after);
+    return step.fold === undefined
+      ? { index, kind: '바뀜', before: step.before, after: step.after, rate }
+      : { index, kind: '바뀜', before: step.before, after: step.after, rate, fold: step.fold };
   }
   if (step.before !== undefined) return { index, kind: '지움', before: step.before, after: '', rate: 1 };
   return { index, kind: '더함', before: '', after: step.after ?? '', rate: 1 };
+}
+
+function containment(source: readonly string[], target: readonly string[]): number {
+  if (source.length === 0) return 1;
+  const pool = new Map<string, number>();
+  for (const word of target) pool.set(word, (pool.get(word) ?? 0) + 1);
+  let matched = 0;
+  for (const word of source) {
+    const available = pool.get(word) ?? 0;
+    if (available > 0) {
+      matched++;
+      pool.set(word, available - 1);
+    }
+  }
+  return matched / source.length;
+}
+
+function mergedAtLeast(originals: readonly string[], merged: string): boolean {
+  const pool = words(merged);
+  return originals.every((sentence) => containment(words(sentence), pool) >= FOLD_CONTAINMENT);
+}
+
+function splitAtLeast(original: string, parts: readonly string[]): boolean {
+  const source = words(original);
+  return (
+    containment(source, words(parts.join(' '))) >= FOLD_CONTAINMENT &&
+    parts.every((part) => containment(words(part), source) >= PART_CONTAINMENT)
+  );
+}
+
+function words(text: string): string[] {
+  const trimmed = text.trim();
+  return trimmed === '' ? [] : trimmed.split(WORD_SEPARATOR);
+}
+
+function wordDistance(left: readonly string[], right: readonly string[]): number {
+  let previous = Array.from({ length: right.length + 1 }, (_, index) => index);
+  let current = new Array<number>(right.length + 1);
+  for (let i = 1; i <= left.length; i++) {
+    current[0] = i;
+    for (let j = 1; j <= right.length; j++) {
+      const substitute = previous[j - 1] + (left[i - 1] === right[j - 1] ? 0 : 1);
+      const remove = previous[j] + 1;
+      const add = current[j - 1] + 1;
+      current[j] = Math.min(substitute, remove, add);
+    }
+    const swap = previous;
+    previous = current;
+    current = swap;
+  }
+  return previous[right.length];
+}
+
+export function wordChangeRate(before: string, after: string): number {
+  const left = words(before);
+  const right = words(after);
+  const longest = Math.max(left.length, right.length);
+  if (longest === 0) return 0;
+  if (left.length * right.length > MAX_WORD_CELLS) return measureChangeRate(before, after).rate;
+  return Math.round((wordDistance(left, right) / longest) * 1000) / 1000;
 }
 
 export function sentenceDiff(before: readonly string[], after: readonly string[]): SentenceDiff {
@@ -116,7 +202,13 @@ export function describeSentenceDiff(diff: SentenceDiff): string {
 }
 
 export function sentenceChangeLabel(pair: SentencePair): string {
-  if (pair.kind === '바뀜') return `변경률 ${Math.round(pair.rate * 100)}%`;
+  if (pair.kind === '바뀜') {
+    const base = `변경률 ${Math.round(pair.rate * 100)}%`;
+    if (pair.fold === undefined) return base;
+    return pair.fold.kind === '합침'
+      ? `${base} · 원문 문장 ${pair.fold.count}개를 하나로 합친 것으로 봄`
+      : `${base} · 한 문장이 ${pair.fold.count}개로 나뉜 것으로 봄`;
+  }
   if (pair.kind === '지움') return '고친 글에서 빠짐';
   if (pair.kind === '더함') return '고친 글에 새로 생김';
   return '그대로';
