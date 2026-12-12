@@ -219,6 +219,15 @@ export const TAXONOMY_PATTERNS: TaxonomyPattern[] = [
     minCount: 4,
   },
   {
+    id: 'A-22',
+    name: '평가 술어 얹기',
+    severity: 'S2',
+    prescription: '평가 술어를 걷고 명제를 단언으로 쓴다. 확신이 강하면 부사로 보존한다.',
+    regex: '(?:은|는|이|가)\\s?(?:명확|분명)(?:하다|합니다|하며|하고|해졌|하지만|해\\s?보인다)',
+    scope: 'each',
+    minCount: 1,
+  },
+  {
     id: 'D-12',
     name: '내용 없는 반론 문패',
     severity: 'S2',
