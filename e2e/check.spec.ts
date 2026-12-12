@@ -125,6 +125,19 @@ test('검사 규칙을 종류와 장르로 찾아본다', async ({ page }) => {
   await expect(page.getByText('맞는 규칙이 없습니다. 다른 말로 찾아보세요.')).toBeVisible();
 });
 
+test('걸린 규칙 번호로 규칙 설명을 새 탭에서 연다', async ({ page, context }) => {
+  await page.goto('/');
+  await page.getByLabel('검사할 글').fill(TEXT);
+  await page.getByRole('button', { name: '검사', exact: true }).click();
+  const ruleLink = page.locator('.hits .rule-link').first();
+  const ruleId = (await ruleLink.textContent())?.split(' ')[0] ?? '';
+  const [rulesPage] = await Promise.all([context.waitForEvent('page'), ruleLink.click()]);
+  await rulesPage.waitForLoadState();
+  await expect(rulesPage).toHaveURL(/\/rules\?rule=/);
+  await expect(rulesPage.getByLabel('규칙 찾기')).toHaveValue(ruleId);
+  await expect(rulesPage.getByText('보이는 규칙 1개')).toBeVisible();
+});
+
 test('빈 입력창에서 예시 글을 넣고 검사한다', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: '예시 글 넣기' }).click();

@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import type { AnalysisResult } from '../engine/pipeline';
 import type { Span } from '../engine/types';
 import { spanKey } from '../prompt/promptBuilder';
@@ -22,9 +23,12 @@ export function HitList({ result, ignored }: { result: AnalysisResult; ignored: 
           return (
             <li key={key} className={off ? 'ignored' : ''}>
               <button type="button" className="link" aria-controls={markId(span)} onClick={() => jump(span, s.index)}>
-                문장 {s.index} · <b>{span.text}</b> · {span.ruleId} {span.name}
-                {span.severity ? ` [${span.severity}]` : span.tier === 'change' ? ' [우선]' : ' [조건부]'}
-              </button>
+                문장 {s.index} · <b>{span.text}</b>
+              </button>{' '}
+              <Link className="rule-link" to={`/rules?rule=${encodeURIComponent(span.ruleId)}`} target="_blank" rel="noreferrer">
+                {span.ruleId} {span.name}
+              </Link>
+              {span.severity ? ` [${span.severity}]` : span.tier === 'change' ? ' [우선]' : ' [조건부]'}
               <div className="rx">{span.prescription}</div>
               {span.keepWhen && <div className="keep">둘 때: {span.keepWhen}</div>}
               <button type="button" onClick={() => store.history.run(new ToggleIgnoreCommand(store, key))}>

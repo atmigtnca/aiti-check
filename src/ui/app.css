@@ -116,6 +116,7 @@ mark.search-hit { background: #ffe58a; padding: 0 1px; }
 .rule-list li { border: 1px solid #d2d2d7; border-radius: 10px; padding: 10px 12px; }
 .rule-list p { margin: 0; }
 .rule-prescription { font-size: .9rem; }
+.rule-link { font-size: .9rem; }
 @media (max-width: 480px) {
   main { padding: 16px 12px 48px; }
   .card { padding: 12px; }
