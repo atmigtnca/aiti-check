@@ -40,6 +40,16 @@ test('글 검사, 저장, 목록·새로고침 유지, 제목 수정, 삭제', a
   await expect(page.locator('.record-title')).toHaveText(DEFAULT_TITLE);
   await page.screenshot({ path: `${SHOTS}/10-history-04-list-reload.png`, fullPage: true });
 
+  await page.getByLabel('기록 찾기').fill('없는말');
+  await expect(page.getByText('맞는 기록이 없습니다')).toBeVisible();
+  await expect(page.locator('.record')).toHaveCount(0);
+  await page.screenshot({ path: `${SHOTS}/10-history-04b-search-empty.png`, fullPage: true });
+  await page.getByLabel('기록 찾기').fill(DEFAULT_TITLE.slice(0, 5));
+  await expect(page.locator('.record')).toHaveCount(1);
+  await expect(page.locator('.record-title')).toHaveText(DEFAULT_TITLE);
+  await page.getByLabel('기록 찾기').fill('');
+  await expect(page.locator('.record-title')).toHaveText(DEFAULT_TITLE);
+
   await page.locator('.record').click();
   await expect(page).toHaveURL(/\/me\/[^/]+$/);
   await expect(page.getByRole('heading', { name: DEFAULT_TITLE })).toBeVisible();
