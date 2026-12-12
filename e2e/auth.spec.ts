@@ -1,0 +1,60 @@
+import { mkdirSync } from 'node:fs';
+import { expect, test } from '@playwright/test';
+
+const EMAIL = `e2e-${Date.now()}@example.com`;
+const PASSWORD = 'secret123';
+const SHOTS = 'e2e-artifacts';
+
+test.beforeAll(() => {
+  mkdirSync(SHOTS, { recursive: true });
+});
+
+test('가입, 새로고침 유지, 로그아웃, 보호 화면, 로그인 복귀', async ({ page }) => {
+  await page.goto('/login');
+  await expect(page.getByRole('heading', { name: '로그인' })).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/01-login.png`, fullPage: true });
+
+  await page.getByRole('button', { name: '처음이신가요? 가입하기' }).click();
+  await page.getByLabel('이메일').fill(EMAIL);
+  await page.getByLabel('비밀번호').fill(PASSWORD);
+  await page.screenshot({ path: `${SHOTS}/02-signup-form.png`, fullPage: true });
+  await page.getByRole('button', { name: '가입하기' }).click();
+
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('link', { name: EMAIL })).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/03-signed-up.png`, fullPage: true });
+
+  await page.reload();
+  await expect(page.getByRole('link', { name: EMAIL })).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/04-after-reload.png`, fullPage: true });
+
+  await page.goto('/me');
+  await expect(page.getByRole('heading', { name: '내 기록' })).toBeVisible();
+  await page.reload();
+  await expect(page).toHaveURL(/\/me$/);
+  await expect(page.getByRole('heading', { name: '내 기록' })).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/05-me-after-reload.png`, fullPage: true });
+
+  await page.getByRole('button', { name: '로그아웃' }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole('link', { name: '로그인' })).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/06-logged-out.png`, fullPage: true });
+
+  await page.goto('/me');
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole('heading', { name: '로그인' })).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/07-login-required.png`, fullPage: true });
+
+  await page.getByLabel('이메일').fill(EMAIL);
+  await page.getByLabel('비밀번호').fill('wrong-password');
+  await page.getByRole('button', { name: '로그인' }).click();
+  await expect(page.getByRole('alert')).toHaveText('이메일 또는 비밀번호가 올바르지 않습니다.');
+  await page.screenshot({ path: `${SHOTS}/08-wrong-password.png`, fullPage: true });
+
+  await page.getByLabel('비밀번호').fill(PASSWORD);
+  await page.getByRole('button', { name: '로그인' }).click();
+  await expect(page).toHaveURL(/\/me$/);
+  await expect(page.getByRole('heading', { name: '내 기록' })).toBeVisible();
+  await expect(page.getByRole('link', { name: EMAIL })).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/09-back-to-me.png`, fullPage: true });
+});
