@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
-import { PromptExport } from '../prompt/exportTemplate';
-import { INTENSITIES, type Intensity, PromptBuilder, TARGETS, type Target, fixItemsFrom } from '../prompt/promptBuilder';
+import { INTENSITIES, type Intensity, TARGETS, type Target } from '../prompt/promptBuilder';
+import { rewritePrompt } from '../prompt/rewritePrompt';
 import type { AnalysisState } from '../state/analysisStore';
 import { useStore } from '../state/useAnalysisStore';
 import { useClipboard } from './useClipboard';
@@ -8,18 +8,10 @@ import { useClipboard } from './useClipboard';
 export function PromptPanel({ state }: { state: AnalysisState }) {
   const store = useStore();
   const { status: copyStatus, copy: copyText } = useClipboard();
-  const prompt = useMemo(() => {
-    if (!state.result) return '';
-    const spec = new PromptBuilder()
-      .forTarget(state.target)
-      .withIntensity(state.intensity)
-      .inGenre(state.genre)
-      .preserving()
-      .withItems(fixItemsFrom(state.result, state.ignored))
-      .withOriginal(state.result.text)
-      .build();
-    return new PromptExport(spec).render();
-  }, [state.result, state.ignored, state.target, state.intensity, state.genre]);
+  const prompt = useMemo(
+    () => (state.result ? rewritePrompt(state.result, { target: state.target, intensity: state.intensity, ignored: state.ignored }) : ''),
+    [state.result, state.ignored, state.target, state.intensity],
+  );
 
   const copy = () =>
     copyText(prompt, {

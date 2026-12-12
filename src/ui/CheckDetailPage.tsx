@@ -6,6 +6,7 @@ import { describeCheckError } from '../history/checkRepository';
 import { useCheckRepository } from '../history/useChecks';
 import { recordAnalysis } from '../history/recordAnalysis';
 import { hitDigest } from '../prompt/hitDigest';
+import { rewritePrompt } from '../prompt/rewritePrompt';
 import { useLoadable } from '../history/useLoadable';
 import { useStore } from '../state/useAnalysisStore';
 import { Highlighter } from './Highlighter';
@@ -65,6 +66,7 @@ function RecordView({ record, uid, onSaved }: { record: CheckRecord; uid: string
   const store = useStore();
   const { status: copyStatus, copy } = useClipboard();
   const reanalysis = useMemo(() => recordAnalysis(record), [record]);
+  const prompt = useMemo(() => rewritePrompt(reanalysis.result), [reanalysis]);
 
   return (
     <>
@@ -95,6 +97,17 @@ function RecordView({ record, uid, onSaved }: { record: CheckRecord; uid: string
             })
           }>
           원문 복사
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            void copy(prompt, {
+              done: '프롬프트를 복사했습니다.',
+              failed: '복사하지 못했습니다. 프롬프트를 직접 선택해 복사해 주세요.',
+            })
+          }
+        >
+          고쳐 쓰기 프롬프트 복사
         </button>
         {copyStatus && (
           <p role={copyStatus.tone === 'warn' ? 'alert' : 'status'} className={copyStatus.tone}>
