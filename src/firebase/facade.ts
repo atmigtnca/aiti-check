@@ -68,6 +68,11 @@ export class FirebaseFacade {
     }
   }
 
+  /** 저장소 구현이 쓰는 Firestore 인스턴스. SDK 사용은 이 디렉터리 안에만 둔다. */
+  get database(): Firestore {
+    return this.firestore;
+  }
+
   onAuthChanged(callback: (user: AuthUser | null) => void): () => void {
     return onAuthStateChanged(this.auth, (user) => callback(toAuthUser(user)));
   }

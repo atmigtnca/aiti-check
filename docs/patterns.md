@@ -12,3 +12,4 @@
 | Observer | `src/state/analysisStore.ts` · `AnalysisStore` | 입력·결과 변경을 형광펜·점수·프롬프트 미리보기에 알림 | 화면 부품은 구독만 한다(`useSyncExternalStore`). 상태 변경 규칙이 React 밖 한 곳에 있다. |
 | Command | `src/state/commands.ts` · `Command`, `ToggleIgnoreCommand`, `CommandHistory` | 항목 무시/되살리기와 되돌리기 | 조작을 객체로 쌓아 두면 되돌리기가 `undo()` 하나로 된다. |
 | Facade | `src/firebase/facade.ts` · `FirebaseFacade`, `src/auth/authStore.ts` · `AuthStore` | 가입·로그인·로그아웃·인증 상태 구독, Firestore 연결 | 화면과 상태 저장소는 Firebase SDK 대신 `FirebaseFacade`만 부른다. SDK 호출과 오류 번역이 한곳에 모인다. |
+| Repository | `src/history/checkRepository.ts` · `CheckRepository`, `src/firebase/firestoreCheckRepository.ts` · `FirestoreCheckRepository` | 검사 기록 만들기·목록·읽기·수정·삭제 | 화면은 `CheckRepository`만 알고 저장 매체를 모른다. Firestore 호출과 저장 형식 변환(`src/history/checkModel.ts`)을 구현 뒤에 숨겨, 목록·상세 화면이 같은 인터페이스로 돈다. |

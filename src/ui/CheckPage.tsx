@@ -4,6 +4,7 @@ import { ComparePanel } from './ComparePanel';
 import { Highlighter } from './Highlighter';
 import { HitList } from './HitList';
 import { PromptPanel } from './PromptPanel';
+import { SavePanel } from './SavePanel';
 
 export function CheckPage() {
   const store = useStore();
@@ -30,6 +31,10 @@ export function CheckPage() {
             되돌리기
           </button>
         </div>
+      </section>
+      <section className="card">
+        <h2>기록</h2>
+        <SavePanel result={r} />
       </section>
       {r && (
         <>

@@ -4,22 +4,28 @@ import { BrowserRouter } from 'react-router-dom';
 import { AuthStore } from './auth/authStore';
 import { AuthContext } from './auth/useAuth';
 import { FirebaseFacade } from './firebase/facade';
+import { FirestoreCheckRepository } from './firebase/firestoreCheckRepository';
+import { CheckRepositoryContext } from './history/useChecks';
 import { AnalysisStore } from './state/analysisStore';
 import { StoreContext } from './state/useAnalysisStore';
 import { App } from './ui/App';
 import './ui/app.css';
 
 const store = new AnalysisStore();
-const auth = new AuthStore(new FirebaseFacade());
+const facade = new FirebaseFacade();
+const auth = new AuthStore(facade);
+const checks = new FirestoreCheckRepository(facade);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AuthContext.Provider value={auth}>
-      <StoreContext.Provider value={store}>
-        <BrowserRouter>
-          <App />
-        </BrowserRouter>
-      </StoreContext.Provider>
+      <CheckRepositoryContext.Provider value={checks}>
+        <StoreContext.Provider value={store}>
+          <BrowserRouter>
+            <App />
+          </BrowserRouter>
+        </StoreContext.Provider>
+      </CheckRepositoryContext.Provider>
     </AuthContext.Provider>
   </StrictMode>,
 );
