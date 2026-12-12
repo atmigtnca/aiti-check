@@ -355,3 +355,11 @@ mark.search-hit { background: var(--highlight-soft); padding: 0 1px; box-shadow:
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
+
+.profile-section { margin-top: 28px; }
+.profile-section h2 { font-size: 1.05rem; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.profile-section label { display: block; margin: 12px 0 4px; }
+.account-facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 18px; margin: 0; }
+.account-facts dt { color: var(--muted-ink); font-size: 0.875rem; }
+.account-facts dd { margin: 0; }
+.top-rules { margin: 8px 0 0; padding-left: 1.2em; }

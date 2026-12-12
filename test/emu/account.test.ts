@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { purgeAndDeleteAccount } from '../../src/auth/accountDeletion';
 import { FirebaseFacade } from '../../src/firebase/facade';
 import { FirestoreCheckRepository } from '../../src/firebase/firestoreCheckRepository';
+import { FirestoreProfileRepository } from '../../src/firebase/firestoreProfileRepository';
 import { FirestoreRuleSetRepository } from '../../src/firebase/firestoreRuleSetRepository';
 import type { CheckDraft } from '../../src/history/checkModel';
 import type { RoundDraft } from '../../src/history/rounds';
@@ -12,6 +13,7 @@ const PASSWORD = 'secret123';
 const facade = new FirebaseFacade();
 const checks = new FirestoreCheckRepository(facade);
 const ruleSets = new FirestoreRuleSetRepository(facade);
+const profiles = new FirestoreProfileRepository(facade);
 
 function freshEmail(tag: string): string {
   return `${tag}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
@@ -89,12 +91,14 @@ describe('계정 데이터 지우기', () => {
     const password = 'secret123';
     const uid = (await facade.signUp(email, password)).uid;
     await checks.create(uid, draft({ title: '사라질 기록' }));
+    await profiles.save(uid, { displayName: '지워질 이름', defaultGenre: '일반', defaultTarget: 'ChatGPT' });
     await purgeAndDeleteAccount({
       uid,
       email,
       password,
       purgeChecks: (target) => checks.removeAll(target),
       purgeRuleSets: (target) => ruleSets.removeOwned(target),
+      purgeProfile: (target) => profiles.remove(target),
       reauthenticate: (address, secret) => facade.reauthenticate(address, secret),
       deleteUser: () => facade.deleteCurrentUser(),
     });

@@ -39,6 +39,7 @@ export function TopBar() {
         {status === 'signedIn' && user && (
           <>
             <Link to="/me">{user.email}</Link>
+            <Link to="/settings">프로필</Link>
             <button type="button" onClick={() => void leave()} disabled={signingOut}>
               {signingOut ? '로그아웃 중…' : '로그아웃'}
             </button>

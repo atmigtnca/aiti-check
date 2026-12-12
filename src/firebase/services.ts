@@ -25,10 +25,18 @@ export interface AuthUser {
   readonly uid: string;
   readonly email: string | null;
   readonly emailVerified: boolean;
+  readonly createdAt: number | null;
 }
 
 function toAuthUser(user: User | null): AuthUser | null {
-  return user ? { uid: user.uid, email: user.email, emailVerified: user.emailVerified } : null;
+  if (!user) return null;
+  const created = user.metadata.creationTime ? Date.parse(user.metadata.creationTime) : Number.NaN;
+  return {
+    uid: user.uid,
+    email: user.email,
+    emailVerified: user.emailVerified,
+    createdAt: Number.isNaN(created) ? null : created,
+  };
 }
 
 function translate(error: unknown): unknown {

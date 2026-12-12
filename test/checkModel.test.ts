@@ -122,6 +122,7 @@ describe('저장 데이터와 화면 모델 변환', () => {
       score: 2.5,
       grade: '보통',
       hitCount: 1,
+      topHits: [{ ruleId: 'A-2', label: '이중 수식', sentence: 1 }],
       archived: false,
       createdAt: 1_700_000_000_000,
     });
@@ -133,6 +134,7 @@ describe('저장 데이터와 화면 모델 변환', () => {
       score: 1,
       grade: '낮음',
       hitCount: 2,
+      topHits: [],
       archived: false,
       createdAt: 42,
     });

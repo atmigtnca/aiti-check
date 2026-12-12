@@ -14,6 +14,9 @@ function planOf(overrides: Partial<AccountDeletion> = {}): AccountDeletion & { o
     purgeRuleSets: async () => {
       order.push('rules');
     },
+    purgeProfile: async () => {
+      order.push('profile');
+    },
     reauthenticate: async () => {
       order.push('reauth');
     },
@@ -30,7 +33,7 @@ describe('계정과 데이터 지우기', () => {
   it('비밀번호를 확인한 뒤 기록과 규칙을 지우고 마지막에 계정을 지운다', async () => {
     const plan = planOf();
     await purgeAndDeleteAccount(plan);
-    expect(plan.order).toEqual(['reauth', 'checks', 'rules', 'user']);
+    expect(plan.order).toEqual(['reauth', 'checks', 'rules', 'profile', 'user']);
   });
 
   it('비밀번호가 틀리면 아무것도 지우지 않는다', async () => {
@@ -60,6 +63,6 @@ describe('계정과 데이터 지우기', () => {
       },
     });
     await expect(purgeAndDeleteAccount(plan)).rejects.toThrow('네트워크에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.');
-    expect(plan.order).toEqual(['reauth', 'checks', 'rules']);
+    expect(plan.order).toEqual(['reauth', 'checks', 'rules', 'profile']);
   });
 });

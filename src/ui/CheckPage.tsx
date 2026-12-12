@@ -21,6 +21,7 @@ import { useUserRules } from '../rules/useUserRules';
 import { FirstVisitIntro } from './FirstVisitIntro';
 import { useDocumentTitle } from './documentTitle';
 import './first-visit.css';
+import { useProfile } from '../profile/useProfile';
 
 const EXAMPLE_TEXT = '이 문제에 있어 가장 중요한 것은 효율성이다. 또한, 이를 통해 우리는 결론적으로 더 나은 결과를 얻을 수 있다.';
 
@@ -29,9 +30,17 @@ export function CheckPage() {
   const store = useStore();
   const state = useAnalysisState();
   const userRules = useUserRules();
+  const profile = useProfile();
+  const [appliedDefaults, setAppliedDefaults] = useState(false);
   useEffect(() => {
     store.setRules(userRules);
   }, [store, userRules]);
+  useEffect(() => {
+    if (appliedDefaults || profile.state.status !== 'ready' || state.text !== '') return;
+    setAppliedDefaults(true);
+    if (state.genre !== profile.state.value.defaultGenre) store.setGenre(profile.state.value.defaultGenre);
+    if (state.target !== profile.state.value.defaultTarget) store.setTarget(profile.state.value.defaultTarget);
+  }, [appliedDefaults, profile.state, state.text, state.genre, state.target, store]);
   const live = state.result && !state.stale ? state.result : null;
   const counted = useMemo(() => (live ? visibleResult(live, state.ignored) : null), [live, state.ignored]);
   const ignoredCount = live && counted ? live.spans.length - counted.spans.length : 0;

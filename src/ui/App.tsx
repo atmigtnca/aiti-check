@@ -7,6 +7,7 @@ import { CheckPage } from './CheckPage';
 import { LoginPage } from './LoginPage';
 import { MePage } from './MePage';
 import { NotFoundPage } from './NotFoundPage';
+import { ProfilePage } from './ProfilePage';
 import { RequireAuth } from './RequireAuth';
 import { RulesPage } from './RulesPage';
 import { SiteFooter } from './SiteFooter';
@@ -43,6 +44,14 @@ export function App() {
                 element={
                   <RequireAuth>
                     <MePage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/settings"
+                element={
+                  <RequireAuth>
+                    <ProfilePage />
                   </RequireAuth>
                 }
               />

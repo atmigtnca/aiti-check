@@ -23,6 +23,7 @@ import { SearchText } from './SearchText';
 import { CHECK_SORTS, type CheckSort, sortChecks } from '../history/sortChecks';
 import { useCheckRepository } from '../history/useChecks';
 import { useRuleSetRepository } from '../rules/useRuleSets';
+import { useProfileRepository } from '../profile/profileContext';
 import { useDocumentTitle } from './documentTitle';
 import { dayStamp, downloadText } from './download';
 
@@ -33,6 +34,7 @@ export function MePage() {
   const navigate = useNavigate();
   const repository = useCheckRepository();
   const ruleSets = useRuleSetRepository();
+  const profiles = useProfileRepository();
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<CheckSort>('newest');
   const [genreFilter, setGenreFilter] = useState<GenreFilter>('전체');
@@ -109,6 +111,7 @@ export function MePage() {
         password: deletePassword,
         purgeChecks: (uid) => repository.removeAll(uid),
         purgeRuleSets: (uid) => ruleSets.removeOwned(uid),
+        purgeProfile: (uid) => profiles.remove(uid),
         reauthenticate: (_email, password) => store.reauthenticate(password),
         deleteUser: () => store.deleteAccount(),
       });
