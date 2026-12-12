@@ -39,6 +39,27 @@ describe('마크다운 본문 경계', () => {
     expect(analyze('![그림](https://example.com/important.png)').doc.prose()).toBe('');
   });
 
+  it('빈 줄 뒤 네 칸 들여 쓴 코드 블록도 본문에서 뺀다', () => {
+    const indented = '안내입니다.\n\n    ' + flagged + '\n    두 번째 코드 줄입니다.\n\n끝 문장입니다.';
+    const result = analyze(indented);
+    expect(result.spans).toEqual([]);
+    expect(result.doc.prose()).not.toContain('긍정적인 영향');
+    expect(result.doc.prose()).toContain('끝 문장입니다.');
+  });
+
+  it('들여 쓴 목록 항목과 이어지는 문단 줄은 본문 그대로 둔다', () => {
+    const nested = '- 첫 항목입니다.\n    - 하위 항목입니다.';
+    expect(analyze(nested).doc.proseSentences().map((sentence) => sentence.visible)).toEqual(['첫 항목입니다.', '하위 항목입니다.']);
+    const wrapped = '첫 문장입니다.\n    이어지는 문장입니다.';
+    expect(analyze(wrapped).doc.proseSentences().map((sentence) => sentence.visible)).toEqual(['첫 문장입니다.', '이어지는 문장입니다.']);
+  });
+
+  it('탭으로 들여 쓴 코드 블록도 본문에서 뺀다', () => {
+    const tabbed = '안내입니다.\n\n\t' + flagged + '\n\t둘째 코드 줄입니다.';
+    expect(analyze(tabbed).spans).toEqual([]);
+    expect(analyze(tabbed).doc.prose()).toBe('안내입니다.');
+  });
+
   it('점수 분모는 코드·표·링크 주소를 뺀 본문 글자 수다', () => {
     const prose = flagged;
     const code = '```ts\n' + 'const note = "긍정적인 영향";\n'.repeat(20) + '```';

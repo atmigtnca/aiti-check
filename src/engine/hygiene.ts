@@ -8,5 +8,6 @@ export function sanitize(text: string): string {
     .normalize('NFC')
     .replace(ZERO_WIDTH_BOM_AND_BIDI, '')
     .replace(UNICODE_TAG_CHARS, '')
+    .replace(/^\t+/gm, (tabs) => '    '.repeat(tabs.length))
     .replace(SPACE_LIKE_CHARACTERS, ' ');
 }

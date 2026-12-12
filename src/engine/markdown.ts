@@ -62,6 +62,32 @@ function fencedBlocks(text: string): MarkupRange[] {
   return out;
 }
 
+function indentedBlocks(text: string): MarkupRange[] {
+  const out: MarkupRange[] = [];
+  let open: MarkupRange | undefined;
+  let previousBlank = true;
+  let offset = 0;
+  for (const line of text.split('\n')) {
+    const start = offset;
+    const end = start + line.length;
+    offset = end + 1;
+    const indented = /^(?: {4,}|\t)/.test(line);
+    if (line.trim() === '') {
+      previousBlank = true;
+      continue;
+    }
+    if (open) {
+      if (indented) open.end = end;
+      else open = undefined;
+    } else if (previousBlank && indented && !/^[ \t]*(?:[-*+]\s|\d{1,9}[.)]\s|>|#{1,6}[ \t])/.test(line)) {
+      open = { start, end, kind: 'code' };
+      out.push(open);
+    }
+    previousBlank = false;
+  }
+  return out;
+}
+
 function mergeRanges(ranges: readonly MarkupRange[]): MarkupRange[] {
   const sorted = [...ranges].sort((a, b) => a.start - b.start || a.end - b.end);
   const merged: MarkupRange[] = [];
@@ -80,6 +106,7 @@ export function scanMarkup(text: string): MarkupScan {
   const hidden = mergeRanges([
     ...fencedBlocks(text),
     ...rangesOf(text, INLINE_CODE, 'code'),
+    ...indentedBlocks(text),
     ...rangesOf(text, HTML_COMMENT, 'html'),
     ...rangesOf(text, HTML_TAG, 'html'),
     ...rangesOf(text, IMAGE, 'link'),
