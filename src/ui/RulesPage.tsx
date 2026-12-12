@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { GENRES, type Genre } from '../engine/types';
 import { type RuleKindFilter, ruleCatalog, searchRules } from '../engine/rules/catalog';
 import { useDocumentTitle } from './documentTitle';
+import { useClipboard } from './useClipboard';
 
 const KIND_FILTERS: RuleKindFilter[] = ['전체', '패턴', '어휘'];
 
@@ -12,6 +13,7 @@ export function RulesPage() {
   const [query, setQuery] = useState(() => params.get('rule') ?? '');
   const [kind, setKind] = useState<RuleKindFilter>('전체');
   const [genre, setGenre] = useState<Genre>('일반');
+  const { status: copyStatus, copy } = useClipboard();
   const rules = useMemo(() => ruleCatalog(genre), [genre]);
   const shown = useMemo(() => searchRules(rules, query, kind), [rules, query, kind]);
   const patternCount = rules.filter((rule) => rule.kind === '패턴').length;
@@ -47,6 +49,11 @@ export function RulesPage() {
       <p className="muted" aria-live="polite">
         보이는 규칙 {shown.length}개
       </p>
+      {copyStatus && (
+        <p role={copyStatus.tone === 'warn' ? 'alert' : 'status'} className={copyStatus.tone}>
+          {copyStatus.text}
+        </p>
+      )}
       {shown.length === 0 ? (
         <p className="muted">맞는 규칙이 없습니다. 다른 말로 찾아보세요.</p>
       ) : (
@@ -56,8 +63,19 @@ export function RulesPage() {
               <p>
                 <strong>{rule.id}</strong> {rule.name} <span className="muted">{rule.kind} · {rule.level}</span>
               </p>
-              <p className="rule-prescription">{rule.prescription}</p>
-              {rule.skipGenres.length > 0 && <p className="muted">건너뛰는 장르: {rule.skipGenres.join(', ')}</p>}
+               <p className="rule-prescription">{rule.prescription}</p>
+               {rule.skipGenres.length > 0 && <p className="muted">건너뛰는 장르: {rule.skipGenres.join(', ')}</p>}
+               <button
+                 type="button"
+                 onClick={() =>
+                   void copy(`[${rule.id}] ${rule.name}\n${rule.prescription}`, {
+                     done: '규칙 처방을 복사했습니다.',
+                     failed: '복사하지 못했습니다. 처방을 직접 선택해 복사해 주세요.',
+                   })
+                 }
+               >
+                 처방 복사
+               </button>
             </li>
           ))}
         </ul>
