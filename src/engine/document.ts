@@ -70,6 +70,7 @@ export class DocumentNode extends CompositeNode {
   private ordered?: SentenceNode[];
   private proseOrdered?: SentenceNode[];
   private proseText?: string;
+  private proseChars?: number;
   constructor(
     readonly text: string,
     readonly paragraphs: ParagraphNode[],
@@ -95,6 +96,12 @@ export class DocumentNode extends CompositeNode {
       .join('\n');
     return this.proseText;
   }
+  bodyChars(): number {
+    if (this.proseChars === undefined) {
+      this.proseChars = this.proseSentences().reduce((total, sentence) => total + countTextChars(sentence.visible), 0);
+    }
+    return this.proseChars;
+  }
   sentenceAt(offset: number): SentenceNode | undefined {
     const list = this.sentences();
     let low = 0;
@@ -108,6 +115,17 @@ export class DocumentNode extends CompositeNode {
     }
     return undefined;
   }
+}
+
+const WHITESPACE = new Set([0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x20, 0xa0, 0x1680, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff]);
+
+function countTextChars(text: string): number {
+  let count = 0;
+  for (let index = 0; index < text.length; index++) {
+    const code = text.charCodeAt(index);
+    if (!WHITESPACE.has(code) && !(code >= 0x2000 && code <= 0x200a)) count++;
+  }
+  return count;
 }
 
 const PARAGRAPH_BREAK = /\n[ ]*\n+/g;

@@ -35,7 +35,23 @@ describe('마크다운 본문 경계', () => {
   it('링크 주소와 그림 주소는 본문 글자로 세지 않는다', () => {
     const result = analyze('자세한 내용은 [공식 문서](https://example.com/docs/important-guide)를 참고하십시오.');
     expect(result.doc.sentences()[0].visible).toBe('자세한 내용은 공식 문서를 참고하십시오.');
+    expect(result.bodyChars).toBe('자세한 내용은 공식 문서를 참고하십시오.'.replace(/\s/g, '').length);
     expect(analyze('![그림](https://example.com/important.png)').doc.prose()).toBe('');
+  });
+
+  it('점수 분모는 코드·표·링크 주소를 뺀 본문 글자 수다', () => {
+    const prose = flagged;
+    const code = '```ts\n' + 'const note = "긍정적인 영향";\n'.repeat(20) + '```';
+    const plain = analyze(prose);
+    const withCode = analyze(prose + '\n\n' + code);
+    expect(withCode.bodyChars).toBe(plain.bodyChars);
+    expect(withCode.score).toEqual(plain.score);
+    expect(plain.bodyChars).toBe(prose.replace(/\s/g, '').length);
+  });
+
+  it('마크다운이 없는 글은 공백을 뺀 글자 수가 그대로 분모다', () => {
+    const text = '첫 문장입니다.\n\n둘째 문장입니다.';
+    expect(analyze(text).bodyChars).toBe(text.replace(/\s/g, '').length);
   });
 
   it('표 행과 머리말은 본문에서 뺀다', () => {
@@ -61,5 +77,11 @@ describe('마크다운 본문 경계', () => {
   it('마크다운이 든 글에만 코드·표 보존 규칙을 프롬프트에 넣는다', () => {
     expect(rewritePrompt(analyze('## 정리\n\n본문입니다.'))).toContain('코드 블록·표·링크 주소·HTML 태그는 손대지 않고 그대로 둔다.');
     expect(rewritePrompt(analyze('본문입니다.'))).not.toContain('코드 블록·표·링크 주소');
+  });
+
+  it('코드와 표만 있는 글은 본문 글자 수가 0이라 점수가 0점이다', () => {
+    const result = analyze('```\n' + 'const value = 1;\n'.repeat(30) + '```');
+    expect(result.bodyChars).toBe(0);
+    expect(result.score.per100).toBe(0);
   });
 });

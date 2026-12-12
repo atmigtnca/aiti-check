@@ -18,7 +18,7 @@ interface RuleTotal {
 }
 
 export function ruleScoreImpacts(
-  result: Pick<AnalysisResult, 'spans' | 'text'>,
+  result: Pick<AnalysisResult, 'spans' | 'bodyChars'>,
   limit: number = IMPACT_LIMIT,
 ): RuleImpact[] {
   const totals = new Map<string, RuleTotal>();
@@ -42,7 +42,7 @@ export function ruleScoreImpacts(
     points: total.points,
     after: computeScore(
       result.spans.filter((span) => span.ruleId !== ruleId),
-      result.text,
+      result.bodyChars,
     ),
   }));
 }

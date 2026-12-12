@@ -121,6 +121,7 @@ export interface AnalysisResult {
   spans: Span[];
   warnings: DocumentWarning[];
   score: Score;
+  bodyChars: number;
   hasMarkup: boolean;
 }
 
@@ -156,13 +157,15 @@ export function analyze(
   const ctx = buildChain(all).handle({ input, kit: genreKit(genre), rules, spans: [], warnings: [] });
   const doc = ctx.doc!;
   const text = ctx.text ?? '';
+  const bodyChars = doc.bodyChars();
   return {
     genre,
     text,
     doc,
     spans: ctx.spans,
     warnings: ctx.warnings,
-    score: computeScore(ctx.spans, text),
+    score: computeScore(ctx.spans, bodyChars),
+    bodyChars,
     hasMarkup: doc.hasMarkup,
   };
 }
