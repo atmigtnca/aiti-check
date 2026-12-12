@@ -16,6 +16,8 @@ export function SavePanel({ result }: { result: AnalysisResult | null }) {
   const [saved, setSaved] = useState<{ id: string; result: AnalysisResult } | null>(null);
   const alreadySaved = saved !== null && saved.result === result;
   const [error, setError] = useState<string | null>(null);
+  const [title, setTitle] = useState('');
+  const [memo, setMemo] = useState('');
   const tooLong = state.text.length > MAX_TEXT_LENGTH;
 
   if (status !== 'signedIn' || !user) {
@@ -29,7 +31,8 @@ export function SavePanel({ result }: { result: AnalysisResult | null }) {
     setPending(true);
     setError(null);
     try {
-      const record = await repository.create(uid, draftOf(result, state.text));
+      const draft = draftOf(result, state.text);
+      const record = await repository.create(uid, { ...draft, title: title.trim() === '' ? draft.title : title, memo });
       setSaved({ id: record.id, result });
     } catch (caught) {
       setError(describeCheckError(caught));
@@ -40,6 +43,12 @@ export function SavePanel({ result }: { result: AnalysisResult | null }) {
 
   return (
     <div className="save-panel">
+      <div className="save-fields">
+        <label htmlFor="save-title">저장할 제목</label>
+        <input id="save-title" value={title} placeholder="비우면 원문 앞 30자" onChange={(event) => setTitle(event.target.value)} />
+        <label htmlFor="save-memo">저장할 메모</label>
+        <input id="save-memo" value={memo} placeholder="나중에 찾을 말" onChange={(event) => setMemo(event.target.value)} />
+      </div>
       <div className="row">
         <button type="button" className="primary" onClick={() => void save()} disabled={pending || tooLong || !result || alreadySaved}>
           {pending ? '저장 중…' : '기록 저장'}

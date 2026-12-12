@@ -97,6 +97,18 @@ test('글 검사, 저장, 목록·새로고침 유지, 제목 수정, 삭제', a
   await expect(page.locator('.record')).toHaveCount(0);
   await expect(page.getByText('아직 저장한 기록이 없습니다.')).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/10-history-09-deleted.png`, fullPage: true });
+
+  await page.goto('/');
+  await page.getByLabel('검사할 글').fill(TEXT);
+  await page.getByRole('button', { name: '검사', exact: true }).click();
+  await page.getByLabel('저장할 제목').fill('직접 붙인 제목');
+  await page.getByLabel('저장할 메모').fill('직접 쓴 메모');
+  await page.getByRole('button', { name: '기록 저장' }).click();
+  await expect(page.getByText('저장됨')).toBeVisible();
+  await page.getByRole('link', { name: EMAIL }).click();
+  await expect(page.locator('.record-title')).toHaveText('직접 붙인 제목');
+  await expect(page.locator('.record-memo')).toHaveText('직접 쓴 메모');
+  await page.screenshot({ path: `${SHOTS}/10-history-09b-custom-title.png`, fullPage: true });
 });
 
 test('원문이 20,000자를 넘으면 저장 버튼이 잠기고 이유를 알린다', async ({ page }) => {
