@@ -77,6 +77,7 @@ test('사용자 규칙을 만들어 저장하고 검사에 적용한다', async 
   await expect(page.locator('.rule-preview code')).toContainText('또한,');
   await page.getByLabel('정답 예문').fill('또한, 이 결과는 중요하다.');
   await expect(page.locator('.rule-preview')).toContainText('정답 예문: 이 규칙에 걸립니다.');
+  await expect(page.locator('.rule-preview')).toContainText('걸린 글자 1곳: 또한,');
   await page.getByLabel('오답 예문').fill('그러나 결과는 중요하다.');
   await expect(page.locator('.rule-preview')).toContainText('오답 예문: 걸리지 않습니다.');
   await page.screenshot({ path: `${SHOTS}/13-user-rules-05-preview.png`, fullPage: true });

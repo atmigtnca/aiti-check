@@ -1,4 +1,4 @@
-import { exampleVerdicts, previewRule } from '../rules/rulePreview';
+import { exampleMatches, exampleVerdicts, previewRule } from '../rules/rulePreview';
 import { useAnalysisState } from '../state/useAnalysisStore';
 
 const GOOD_LABEL = {
@@ -15,18 +15,26 @@ const BAD_LABEL = {
   clean: '걸리지 않습니다.',
 } as const;
 
-function VerdictLine({ label, children, good }: { label: string; children: string; good: boolean }) {
+function VerdictLine({ label, children, good, detail }: { label: string; children: string; good: boolean; detail?: string }) {
   return (
     <li className={good ? 'muted' : 'warn'}>
       {label}: {children}
+      {detail !== undefined && <strong> {detail}</strong>}
     </li>
   );
+}
+
+function matchDetail(count: number, texts: readonly string[]): string | undefined {
+  if (count === 0) return undefined;
+  return `걸린 글자 ${count}곳: ${texts.join(' · ')}`;
 }
 
 export function RulePreview({ pattern, goodExample, badExample }: { pattern: string; goodExample: string; badExample: string }) {
   const { text } = useAnalysisState();
   const preview = previewRule(pattern, text);
   const verdicts = exampleVerdicts(pattern, goodExample, badExample);
+  const goodMatches = exampleMatches(pattern, goodExample);
+  const badMatches = exampleMatches(pattern, badExample);
   return (
     <div className="rule-preview">
       <h4>지금 글에서 미리 보기</h4>
@@ -59,10 +67,10 @@ export function RulePreview({ pattern, goodExample, badExample }: { pattern: str
           </>
         ))}
       <ul>
-        <VerdictLine label="정답 예문" good={verdicts.good === 'matches'}>
+        <VerdictLine label="정답 예문" good={verdicts.good === 'matches'} detail={matchDetail(goodMatches.count, goodMatches.texts)}>
           {GOOD_LABEL[verdicts.good]}
         </VerdictLine>
-        <VerdictLine label="오답 예문" good={verdicts.bad === 'clean'}>
+        <VerdictLine label="오답 예문" good={verdicts.bad === 'clean'} detail={matchDetail(badMatches.count, badMatches.texts)}>
           {BAD_LABEL[verdicts.bad]}
         </VerdictLine>
       </ul>

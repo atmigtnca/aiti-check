@@ -77,3 +77,30 @@ export function exampleVerdicts(
   }
   return { good: verdictFor(regex, goodExample), bad: verdictFor(regex, badExample) };
 }
+
+export interface ExampleMatches {
+  readonly count: number;
+  readonly texts: readonly string[];
+}
+
+export const EXAMPLE_TEXT_MAX = 5;
+
+export function exampleMatches(pattern: string, example: string): ExampleMatches {
+  const text = example.trim();
+  if (!pattern.trim() || !text) return { count: 0, texts: [] };
+  let regex: RegExp;
+  try {
+    regex = compilePattern(pattern);
+  } catch {
+    return { count: 0, texts: [] };
+  }
+  const texts: string[] = [];
+  let count = 0;
+  regex.lastIndex = 0;
+  for (let exec = regex.exec(text); exec !== null; exec = regex.exec(text)) {
+    count++;
+    if (texts.length < EXAMPLE_TEXT_MAX && !texts.includes(exec[0])) texts.push(exec[0]);
+    if (exec[0] === '') regex.lastIndex++;
+  }
+  return { count, texts };
+}
