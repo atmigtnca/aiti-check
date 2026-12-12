@@ -98,3 +98,5 @@ mark.flash { outline: 3px solid #0071e3; outline-offset: 2px; }
 .priority p { margin: 0; }
 .priority .row { margin: 6px 0 0; }
 .priority button { font-size: .85rem; padding: 4px 10px; }
+mark.search-hit { background: #ffe58a; padding: 0 1px; }
+.record-title mark.search-hit { font-weight: 700; }
