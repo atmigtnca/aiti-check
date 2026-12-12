@@ -90,7 +90,7 @@ describe('장르 키트', () => {
 
 describe('지표 탐지기', () => {
   it('문서 단위 경고만 내고 점수에는 넣지 않는다', () => {
-    const text = '그는 왔다. 그는 갔다. 그는 봤다. 그는 잤다. 그는 먹었다.';
+    const text = '그는 갑니다. 그는 봅니다. 그는 잡니다. 그는 먹습니다. 그는 웃습니다.';
     const r = analyze(text);
     expect(r.warnings.map((w) => w.id)).toEqual(expect.arrayContaining(['M-SAME-ENDING', 'M-UNIFORM']));
     expect(r.score.total).toBe(0);

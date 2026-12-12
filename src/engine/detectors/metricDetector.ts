@@ -31,7 +31,7 @@ export class MetricDetector implements Detector {
     let maxRun = 1;
     let prev = '';
     for (const s of sentences) {
-      const end = ENDING.exec(s)?.[1].slice(-1) ?? '';
+      const end = ENDING.exec(s)?.[1] ?? '';
       run = end && end === prev ? run + 1 : 1;
       maxRun = Math.max(maxRun, run);
       prev = end;
