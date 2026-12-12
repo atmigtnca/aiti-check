@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
 import type { AnalysisResult } from '../engine/pipeline';
+import { ignoreCost } from '../engine/ignoreCost';
 import { GRADE_LIMITS, WEIGHTS, gradeGap } from '../engine/score';
 import { ruleScoreImpacts, scoreAfterFixing } from '../engine/scoreImpact';
 
-export function ScoreExplainer({ result, ignoredCount }: { result: AnalysisResult; ignoredCount: number }) {
+export function ScoreExplainer({ result, all }: { result: AnalysisResult; all: AnalysisResult }) {
   const { score, bodyChars } = result;
   const scope = result.hasMarkup ? '코드·표·링크 주소를 뺀 본문' : '공백을 뺀';
   const gap = gradeGap(score);
@@ -12,13 +13,15 @@ export function ScoreExplainer({ result, ignoredCount }: { result: AnalysisResul
     () => (impacts.length > 1 ? scoreAfterFixing(result, impacts.map((impact) => impact.ruleId)) : null),
     [result, impacts],
   );
+  const cost = useMemo(() => ignoreCost(result, all), [result, all]);
   return (
     <details className="score-detail">
       <summary>점수 계산과 다음 등급</summary>
       <ul>
-        {ignoredCount > 0 && (
+        {cost && (
           <li data-testid="ignored-score">
-            무시한 지적 {ignoredCount}곳은 점수·등급·걸린 곳 수에서 빼고 셉니다. 무시를 풀면 다시 들어갑니다.
+            무시한 지적 {cost.ignoredCount}곳은 점수·등급·걸린 곳 수에서 빼고 셉니다. 모두 되살리면 걸린 곳 {cost.restoredHits}개·{cost.restoredScore.per100}점(
+            {cost.restoredScore.grade})이 됩니다{cost.gain > 0 ? ` — 지금보다 ${cost.gain}점 높습니다.` : '.'}
           </li>
         )}
         {bodyChars === 0 ? (
