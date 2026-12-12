@@ -108,7 +108,7 @@ test('글 검사, 저장, 목록·새로고침 유지, 제목 수정, 삭제', a
 
   await page.getByLabel('제목').fill(EDITED_TITLE);
   await page.getByLabel('메모').fill('나중에 다시 볼 기록');
-  await page.getByRole('button', { name: '저장' }).click();
+  await page.getByRole('button', { name: '제목·메모 저장' }).click();
   await expect(page.getByText('저장되었습니다.')).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/10-history-06-edited.png`, fullPage: true });
 

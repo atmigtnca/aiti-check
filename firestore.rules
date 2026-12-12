@@ -103,6 +103,26 @@ service cloud.firestore {
       allow delete: if request.auth != null && resource.data.ownerId == request.auth.uid;
     }
 
+    function validRound(d) {
+      return d.keys().hasAll(['text', 'beforeScore', 'afterScore', 'scoreDelta', 'changeRate', 'changeRateEstimated', 'changeLevel', 'improved', 'createdAt'])
+        && d.keys().size() == 9
+        && validText(d.text)
+        && d.beforeScore is number && d.beforeScore >= 0
+        && d.afterScore is number && d.afterScore >= 0
+        && d.scoreDelta is number
+        && d.changeRate is number && d.changeRate >= 0 && d.changeRate <= 1
+        && d.changeRateEstimated is bool
+        && d.changeLevel in ['정상', '경고', '과윤문']
+        && d.improved is bool
+        && d.createdAt == request.time;
+    }
+
+    match /users/{uid}/checks/{checkId}/rounds/{roundId} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) && validRound(request.resource.data);
+      allow delete: if isOwner(uid);
+    }
+
     match /users/{uid}/checks/{checkId} {
       allow read, delete: if isOwner(uid);
       allow create: if isOwner(uid) && validCreate(request.resource.data);

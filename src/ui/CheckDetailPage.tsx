@@ -4,12 +4,15 @@ import { useAuthState } from '../auth/useAuth';
 import { type CheckRecord, duplicateDraft, formatDay } from '../history/checkModel';
 import { describeCheckError } from '../history/checkRepository';
 import { useCheckRepository } from '../history/useChecks';
+import type { Rule } from '../engine/types';
 import { recordAnalysis } from '../history/recordAnalysis';
+import { formatDelta, formatRate, roundDraftOf } from '../history/rounds';
 import { useUserRules } from '../rules/useUserRules';
 import { hitDigest } from '../prompt/hitDigest';
 import { rewritePrompt } from '../prompt/rewritePrompt';
 import { useLoadable } from '../history/useLoadable';
 import { useStore } from '../state/useAnalysisStore';
+import { compare } from '../compare/compare';
 import { Highlighter } from './Highlighter';
 import { ReportDownload } from './ReportDownload';
 import { useDocumentTitle } from './documentTitle';
@@ -149,6 +152,7 @@ function RecordView({ record, uid, onSaved }: { record: CheckRecord; uid: string
       )}
       <h3>보고서</h3>
       <ReportDownload result={reanalysis.result} meta={{ title: record.title, memo: record.memo }} />
+      <RoundPanel record={record} uid={uid} rules={userRules} />
       {record.archived ? (
         <p className="muted">보관한 기록은 제목·메모를 바꿀 수 없습니다. 삭제하거나 복제할 수 있습니다.</p>
       ) : (
@@ -208,9 +212,95 @@ function TitleEditor({ record, uid, onSaved }: { record: CheckRecord; uid: strin
         </p>
       )}
       <button type="submit" className="primary" disabled={pending}>
-        {pending ? '저장 중…' : '저장'}
+        {pending ? '저장 중…' : '제목·메모 저장'}
       </button>
     </form>
+  );
+}
+
+function RoundPanel({ record, uid, rules }: { record: CheckRecord; uid: string; rules: readonly Rule[] }) {
+  const repository = useCheckRepository();
+  const { state, retry, change } = useLoadable(
+    () => repository.listRounds(uid, record.id),
+    [repository, uid, record.id],
+    describeCheckError,
+  );
+  const [text, setText] = useState('');
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState<{ tone: 'good' | 'warn'; text: string } | null>(null);
+  const preview = useMemo(
+    () => (text.trim() === '' ? null : compare(record.text, text, record.genre, rules)),
+    [record.text, record.genre, text, rules],
+  );
+  const rounds = state.status === 'ready' ? state.value : [];
+
+  async function save(): Promise<void> {
+    if (!preview || pending) return;
+    setPending(true);
+    setMessage(null);
+    try {
+      const saved = await repository.saveRound(uid, record.id, roundDraftOf(preview, text));
+      change((list) => [...list.filter((round) => round.id !== saved.id), saved]);
+      setText('');
+      setMessage({ tone: 'good', text: '2차 비교를 회차로 저장했습니다.' });
+    } catch (caught) {
+      setMessage({ tone: 'warn', text: describeCheckError(caught) });
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <section className="rounds-panel">
+      <h3>2차 비교 회차</h3>
+      <p className="muted">고친 글을 이 기록의 원문과 비교해 점수 변화·변경률·판정을 회차로 남깁니다. 회차는 이 기록 아래에 쌓입니다.</p>
+      {state.status === 'loading' && <p className="muted">회차를 불러오는 중…</p>}
+      {state.status === 'error' && (
+        <>
+          <p role="alert" className="warn">
+            {state.message}
+          </p>
+          <button type="button" onClick={retry}>
+            다시 시도
+          </button>
+        </>
+      )}
+      {state.status === 'ready' && rounds.length === 0 && <p className="muted">아직 저장한 회차가 없습니다.</p>}
+      {rounds.length > 0 && (
+        <ol className="rounds">
+          {rounds.map((round, index) => (
+            <li key={round.id}>
+              <p>
+                {index + 1}회차 · {round.beforeScore}→{round.afterScore}점({formatDelta(round.scoreDelta)}) · 변경률{' '}
+                {formatRate(round.changeRate, round.changeRateEstimated)} · {round.changeLevel}
+                {round.improved ? ' · 개선' : ''}
+              </p>
+              <details>
+                <summary>고친 글 보기</summary>
+                <p className="original">{round.text}</p>
+              </details>
+            </li>
+          ))}
+        </ol>
+      )}
+      <label htmlFor="round-text">2차 비교할 고친 글</label>
+      <textarea id="round-text" rows={5} value={text} onChange={(event) => setText(event.target.value)} />
+      {preview && (
+        <p className="muted" data-testid="round-preview">
+          점수 {preview.before.score.per100}→{preview.after.score.per100}점({formatDelta(preview.scoreDelta)}) · 변경률{' '}
+          {formatRate(preview.changeRate, preview.changeRateEstimated)} · {preview.changeLevel}
+          {preview.improved ? ' · 개선' : ''}
+        </p>
+      )}
+      {message && (
+        <p role={message.tone === 'warn' ? 'alert' : 'status'} className={message.tone}>
+          {message.text}
+        </p>
+      )}
+      <button type="button" className="primary" onClick={() => void save()} disabled={!preview || pending}>
+        {pending ? '저장 중…' : '회차로 저장'}
+      </button>
+    </section>
   );
 }
 
