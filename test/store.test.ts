@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AnalysisStore } from '../src/state/analysisStore';
-import { ToggleIgnoreCommand } from '../src/state/commands';
+import { RestoreAllIgnoresCommand, ToggleIgnoreCommand } from '../src/state/commands';
 import { spanKey } from '../src/prompt/promptBuilder';
 
 describe('AnalysisStore', () => {
@@ -26,6 +26,26 @@ describe('AnalysisStore', () => {
     expect(store.getState().canUndo).toBe(true);
     store.history.undo();
     expect(store.getState().ignored.has(key)).toBe(false);
+  });
+
+  it('모두 되살리기도 되돌리기로 무시를 그대로 되돌린다', () => {
+    const store = new AnalysisStore({ text: '결론적으로 좋다. 설계에 있어서 핵심이다.' });
+    store.check();
+    const [first, second] = store.getState().result!.spans.map(spanKey);
+    store.history.run(new ToggleIgnoreCommand(store, first));
+    store.history.run(new ToggleIgnoreCommand(store, second));
+    store.history.run(new RestoreAllIgnoresCommand(store));
+    expect(store.getState().ignored.size).toBe(0);
+    store.history.undo();
+    expect([...store.getState().ignored]).toEqual([first, second]);
+  });
+
+  it('되살릴 무시가 없을 때 모두 되살리기는 되돌려도 빈 집합 그대로다', () => {
+    const store = new AnalysisStore({ text: '결론적으로 좋다.' });
+    store.check();
+    store.history.run(new RestoreAllIgnoresCommand(store));
+    store.history.undo();
+    expect(store.getState().ignored.size).toBe(0);
   });
 
   it('무시한 지적은 같은 글을 다시 검사해도 남는다', () => {

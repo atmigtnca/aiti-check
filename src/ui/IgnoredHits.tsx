@@ -1,5 +1,5 @@
 import { useStore } from '../state/useAnalysisStore';
-import { ToggleIgnoreCommand } from '../state/commands';
+import { RestoreAllIgnoresCommand, ToggleIgnoreCommand } from '../state/commands';
 import type { Span } from '../engine/types';
 import { spanKey } from '../prompt/promptBuilder';
 
@@ -26,7 +26,7 @@ export function IgnoredHits({ hidden }: { hidden: readonly Span[] }) {
           </li>
         ))}
       </ul>
-      <button type="button" onClick={() => store.setIgnored(new Set())}>
+      <button type="button" onClick={() => store.history.run(new RestoreAllIgnoresCommand(store))}>
         모두 되살리기
       </button>
     </details>
