@@ -99,3 +99,35 @@ test('비밀번호 재설정 메일을 요청하고 로그인으로 돌아온다
   await expect(page.getByRole('heading', { name: '로그인' })).toBeVisible();
   await expect(page.getByLabel('이메일')).toHaveValue(unknown);
 });
+
+test('가입 직후 인증 안내를 보내고 인증을 확인한다', async ({ page, request }) => {
+  const email = `verify-${Date.now()}@example.com`;
+  await page.goto('/login');
+  await page.getByRole('button', { name: '처음이신가요? 가입하기' }).click();
+  await page.getByLabel('이메일').fill(email);
+  await page.getByLabel('비밀번호').fill(PASSWORD);
+  await page.getByRole('button', { name: '가입하기' }).click();
+  await expect(page.getByRole('heading', { name: '이메일 인증을 마쳐 주세요' })).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/11-verify-notice.png`, fullPage: true });
+
+  await page.getByRole('button', { name: '인증 확인' }).click();
+  await expect(page.getByRole('alert')).toHaveText('아직 인증되지 않았습니다. 메일의 링크를 누른 뒤 다시 확인해 주세요.');
+
+  await page.getByRole('button', { name: '인증 메일 받기' }).click();
+  await expect(page.getByRole('status')).toHaveText('인증 메일을 보냈습니다. 받은 편지함에서 링크를 눌러 주세요.');
+
+  const codes = await request.get('http://127.0.0.1:19099/emulator/v1/projects/demo-aiti/oobCodes');
+  expect(codes.ok()).toBe(true);
+  const body = (await codes.json()) as { oobCodes: { email: string; oobCode: string; requestType: string }[] };
+  const code = body.oobCodes.find((entry) => entry.email === email && entry.requestType === 'VERIFY_EMAIL');
+  expect(code).toBeTruthy();
+  const applied = await request.post(
+    'http://127.0.0.1:19099/identitytoolkit.googleapis.com/v1/accounts:update?key=demo-api-key',
+    { data: { oobCode: code?.oobCode } },
+  );
+  expect(applied.ok()).toBe(true);
+
+  await page.getByRole('button', { name: '인증 확인' }).click();
+  await expect(page.getByRole('heading', { name: '이메일 인증을 마쳐 주세요' })).toHaveCount(0);
+  await page.screenshot({ path: `${SHOTS}/12-verify-done.png`, fullPage: true });
+});

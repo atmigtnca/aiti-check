@@ -45,6 +45,16 @@ export class AuthStore {
     this.set({ status: 'signedOut', user: null });
   }
 
+  async sendVerificationEmail(): Promise<void> {
+    await this.facade.sendEmailVerification();
+  }
+
+  async refreshVerification(): Promise<AuthUser> {
+    const user = await this.facade.reloadCurrentUser();
+    this.set({ status: 'signedIn', user });
+    return user;
+  }
+
   async sendPasswordReset(email: string): Promise<void> {
     const address = email.trim();
     if (address === '') throw new AuthError('auth/missing-email');
