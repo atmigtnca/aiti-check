@@ -46,6 +46,17 @@ test('글 검사, 저장, 목록·새로고침 유지, 제목 수정, 삭제', a
   await expect(page.locator('.hits li').first()).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/10-history-05-detail.png`, fullPage: true });
 
+  await page.getByRole('button', { name: '다시 검사' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByTestId('score')).toBeVisible();
+  await expect(page.getByLabel('검사할 글')).toHaveValue(TEXT);
+  await expect(page.getByLabel('고쳐 쓰기 프롬프트')).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/10-history-05b-recheck.png`, fullPage: true });
+
+  await page.goto('/me');
+  await page.locator('.record').click();
+  await expect(page.getByRole('heading', { name: DEFAULT_TITLE })).toBeVisible();
+
   await page.getByLabel('제목').fill(EDITED_TITLE);
   await page.getByLabel('메모').fill('나중에 다시 볼 기록');
   await page.getByRole('button', { name: '저장' }).click();
