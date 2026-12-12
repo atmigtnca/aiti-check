@@ -64,6 +64,16 @@ test('검사, 원문 수정 시 결과 잠금, 다시 검사, 프롬프트 복�
   await page.screenshot({ path: `${SHOTS}/11-check-05-compare-cleared.png`, fullPage: true });
 });
 
+test('빈 입력창에서 예시 글을 넣고 검사한다', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: '예시 글 넣기' }).click();
+  await expect(page.getByLabel('검사할 글')).toHaveValue(/결론적으로/);
+  await expect(page.getByRole('button', { name: '예시 글 넣기' })).toHaveCount(0);
+  await page.getByRole('button', { name: '검사', exact: true }).click();
+  await expect(page.getByTestId('score')).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/11-check-08-example.png`, fullPage: true });
+});
+
 test('첫 Tab으로 본문 건너뛰기 링크에 닿는다', async ({ page }) => {
   await page.goto('/');
   await page.keyboard.press('Tab');

@@ -9,6 +9,8 @@ import { ReportDownload } from './ReportDownload';
 import { SavePanel } from './SavePanel';
 import { useDocumentTitle } from './documentTitle';
 
+const EXAMPLE_TEXT = '이 문제에 있어 가장 중요한 것은 효율성이다. 또한, 이를 통해 우리는 결론적으로 더 나은 결과를 얻을 수 있다.';
+
 export function CheckPage() {
   useDocumentTitle(null);
   const store = useStore();
@@ -47,6 +49,11 @@ export function CheckPage() {
             검사
           </button>
           <span className="muted hint">Ctrl+Enter</span>
+          {state.text.trim() === '' && (
+            <button type="button" onClick={() => store.setText(EXAMPLE_TEXT)}>
+              예시 글 넣기
+            </button>
+          )}
           <button type="button" onClick={() => store.history.undo()} disabled={!state.canUndo}>
             되돌리기
           </button>
