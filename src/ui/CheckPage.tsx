@@ -16,7 +16,9 @@ import { ReportDownload } from './ReportDownload';
 import { SavePanel } from './SavePanel';
 import { ScoreExplainer } from './ScoreExplainer';
 import { useUserRules } from '../rules/useUserRules';
+import { FirstVisitIntro } from './FirstVisitIntro';
 import { useDocumentTitle } from './documentTitle';
+import './first-visit.css';
 
 const EXAMPLE_TEXT = '이 문제에 있어 가장 중요한 것은 효율성이다. 또한, 이를 통해 우리는 결론적으로 더 나은 결과를 얻을 수 있다.';
 
@@ -42,8 +44,10 @@ export function CheckPage() {
     setClearing(false);
   };
   const hasWork = state.text.trim() !== '' || state.result !== null || state.revised.trim() !== '';
+  const firstVisit = !hasWork && !state.restoredDraft;
   return (
     <>
+      {firstVisit && <FirstVisitIntro />}
       {state.restoredDraft && (
         <section className="card restored" role="status">
           <p>이전에 쓰던 글을 이어서 불러왔습니다. 이 브라우저에만 남아 있고 서버로 보내지 않습니다.</p>
@@ -53,8 +57,14 @@ export function CheckPage() {
         </section>
       )}
       <section className="card">
-        <p className="muted">한국어 글의 AI 티를 규칙으로 찾고, 고쳐 쓰기 프롬프트를 만듭니다. 검사는 브라우저 안에서만 돕니다.</p>
+        {!firstVisit && (
+          <p className="muted">한국어 글의 AI 티를 규칙으로 찾고, 고쳐 쓰기 프롬프트를 만듭니다. 검사는 브라우저 안에서만 돕니다.</p>
+        )}
+        <label className="field-label" htmlFor="check-text">
+          검사할 글
+        </label>
         <textarea
+          id="check-text"
           value={state.text}
           onChange={(e) => store.setText(e.target.value)}
           onKeyDown={(event) => {
@@ -65,7 +75,6 @@ export function CheckPage() {
           }}
           rows={10}
           placeholder="검사할 글을 붙여 넣으세요."
-          aria-label="검사할 글"
         />
         <p className={`muted char-count${state.text.length > MAX_TEXT_LENGTH ? ' warn' : ''}`} aria-live="polite">
           {state.text.length.toLocaleString('en-US')}자 · 저장 한도 {MAX_TEXT_LENGTH.toLocaleString('en-US')}자
