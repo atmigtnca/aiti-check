@@ -57,7 +57,7 @@ const INTENSITY_LINE = {
   보통: '표시한 표현을 고치고, 그 문장 안에서 어색해진 곳은 함께 다듬습니다.',
 } as const;
 
-const WARNING_ACTIONS: Record<string, string> = {
+export const WARNING_ACTIONS: Record<string, string> = {
   'M-COMMA': '쉼표로 이어 붙인 문장 가운데 몇 개는 두 문장으로 끊습니다.',
   'M-CONN-COMMA': '연결어미 뒤 쉼표를 지우거나 연결어미를 다른 말로 바꿉니다.',
   'M-SAME-ENDING': '연속된 문장의 끝을 서로 다른 어미로 바꿉니다. 뜻과 말투는 그대로 둡니다.',
