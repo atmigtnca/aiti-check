@@ -64,6 +64,9 @@ a.button { font: inherit; padding: 6px 14px; border-radius: 8px; border: 1px sol
 .password-toggle { align-self: flex-start; font-size: .85rem; }
 :focus-visible { outline: 2px solid #0071e3; outline-offset: 2px; }
 .save-panel { display: flex; flex-direction: column; gap: 6px; }
+.save-fields { display: flex; flex-direction: column; gap: 4px; }
+.save-fields label { font-weight: 600; font-size: .9rem; }
+.save-fields input { font: inherit; padding: 8px 10px; border: 1px solid #d2d2d7; border-radius: 8px; }
 .records { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .records li { border: 1px solid #d2d2d7; border-radius: 10px; }
 .record { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; text-decoration: none; color: inherit; }
