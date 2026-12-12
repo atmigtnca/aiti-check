@@ -13,6 +13,7 @@ test('검사, 원문 수정 시 결과 잠금, 다시 검사, 프롬프트 복�
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://127.0.0.1:4179' });
   await page.goto('/');
   await page.getByLabel('검사할 글').fill(TEXT);
+  await expect(page.getByText(`${TEXT.length}자 · 저장 한도 20,000자`)).toBeVisible();
   await page.getByRole('button', { name: '검사', exact: true }).click();
 
   await expect(page.getByTestId('score')).toBeVisible();
@@ -61,6 +62,14 @@ test('검사, 원문 수정 시 결과 잠금, 다시 검사, 프롬프트 복�
   await expect(page.getByTestId('compare-result')).toHaveCount(0);
   await expect(page.getByText('검사한 뒤 글이 바뀌었습니다.')).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/11-check-05-compare-cleared.png`, fullPage: true });
+});
+
+test('Ctrl+Enter로 검사를 실행한다', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('검사할 글').fill(TEXT);
+  await page.getByLabel('검사할 글').press('Control+Enter');
+  await expect(page.getByTestId('score')).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/11-check-07-shortcut.png`, fullPage: true });
 });
 
 test('클립보드가 거절하면 직접 복사하라고 알린다', async ({ page }) => {

@@ -1,4 +1,5 @@
 import { GENRES, type Genre } from '../engine/types';
+import { MAX_TEXT_LENGTH } from '../history/checkModel';
 import { useAnalysisState, useStore } from '../state/useAnalysisStore';
 import { ComparePanel } from './ComparePanel';
 import { Highlighter } from './Highlighter';
@@ -17,7 +18,22 @@ export function CheckPage() {
     <>
       <section className="card">
         <p className="muted">한국어 글의 AI 티를 규칙으로 찾고, 고쳐 쓰기 프롬프트를 만듭니다. 검사는 브라우저 안에서만 돕니다.</p>
-        <textarea value={state.text} onChange={(e) => store.setText(e.target.value)} rows={10} placeholder="검사할 글을 붙여 넣으세요." aria-label="검사할 글" />
+        <textarea
+          value={state.text}
+          onChange={(e) => store.setText(e.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+              event.preventDefault();
+              if (state.text.trim()) store.check();
+            }
+          }}
+          rows={10}
+          placeholder="검사할 글을 붙여 넣으세요."
+          aria-label="검사할 글"
+        />
+        <p className={`muted char-count${state.text.length > MAX_TEXT_LENGTH ? ' warn' : ''}`} aria-live="polite">
+          {state.text.length.toLocaleString('en-US')}자 · 저장 한도 {MAX_TEXT_LENGTH.toLocaleString('en-US')}자
+        </p>
         <div className="row">
           <label>
             장르{' '}
@@ -30,6 +46,7 @@ export function CheckPage() {
           <button type="button" className="primary" onClick={() => store.check()} disabled={!state.text.trim()}>
             검사
           </button>
+          <span className="muted hint">Ctrl+Enter</span>
           <button type="button" onClick={() => store.history.undo()} disabled={!state.canUndo}>
             되돌리기
           </button>
