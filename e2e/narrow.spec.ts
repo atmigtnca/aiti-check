@@ -18,9 +18,10 @@ async function expectNoSideScroll(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 }
 
-test('360px 화면에서 검사·목록·상세가 가로로 넘치지 않는다', async ({ page, context }) => {
+test('360px 화면에서 검사·비교·목록·상세·규칙이 가로로 넘치지 않는다', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://127.0.0.1:4179' });
   await page.goto('/login');
+  await expectNoSideScroll(page);
   await page.getByRole('button', { name: '처음이신가요? 가입하기' }).click();
   await page.getByLabel('이메일').fill(EMAIL);
   await page.getByLabel('비밀번호').fill(PASSWORD);
@@ -35,6 +36,14 @@ test('360px 화면에서 검사·목록·상세가 가로로 넘치지 않는다
   await expect(page.locator('.highlight')).toContainText(LONG_WORD);
   await expectNoSideScroll(page);
   await page.screenshot({ path: `${SHOTS}/12-narrow-01-checked.png`, fullPage: true });
+
+  await page.getByLabel('고친 글').fill('이 문제에 있어 중요하다. 설계에 있어서 핵심이다. 운영에 있어 필요하다.');
+  await page.getByRole('button', { name: '비교', exact: true }).click();
+  await expect(page.getByTestId('compare-result')).toBeVisible();
+  await page.locator('.compare-highlight summary').click();
+  await expect(page.locator('.compare-highlight mark').first()).toBeVisible();
+  await expectNoSideScroll(page);
+  await page.screenshot({ path: `${SHOTS}/12-narrow-01b-compared.png`, fullPage: true });
 
   await page.getByLabel('저장할 제목').fill('좁은 화면 기록');
   await page.getByLabel('저장할 메모').fill('긴 주소가 든 기록');
@@ -54,4 +63,13 @@ test('360px 화면에서 검사·목록·상세가 가로로 넘치지 않는다
   await expect(page.locator('.stored-highlight mark').first()).toBeVisible();
   await expectNoSideScroll(page);
   await page.screenshot({ path: `${SHOTS}/12-narrow-03-detail.png`, fullPage: true });
+
+  await page.goto('/rules');
+  await expect(page.getByRole('heading', { name: '검사 규칙' })).toBeVisible();
+  await expect(page.getByText('보이는 규칙 209개')).toBeVisible();
+  await expectNoSideScroll(page);
+  await page.getByLabel('규칙 찾기').fill('A-3');
+  await expect(page.locator('.rule-list li')).toHaveCount(1);
+  await expectNoSideScroll(page);
+  await page.screenshot({ path: `${SHOTS}/12-narrow-04-rules.png`, fullPage: true });
 });
