@@ -101,6 +101,7 @@ export function HitList({ result, ignored }: { result: AnalysisResult; ignored: 
                 key={entry.key}
                 anchorId={hitId(entry.span)}
                 sentence={entry.sentence}
+                sentenceText={entry.sentenceText}
                 span={entry.span}
                 ignored={off}
                 onJump={() => jump(entry.span, entry.sentence)}
