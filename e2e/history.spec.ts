@@ -197,6 +197,30 @@ test('없는 기록은 안내와 목록 링크를 보여 준다', async ({ page 
   await page.screenshot({ path: `${SHOTS}/10-history-11-missing.png`, fullPage: true });
 });
 
+test('비교한 고친 글을 새 기록으로 저장한다', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByLabel('이메일').fill(EMAIL);
+  await page.getByLabel('비밀번호').fill(PASSWORD);
+  await page.getByRole('button', { name: '로그인' }).click();
+  await expect(page).toHaveURL(/\/$/);
+
+  const revised = '이 문제에서 중요하다. 설계에서 핵심이다.';
+  await page.getByLabel('검사할 글').fill(TEXT);
+  await page.getByRole('button', { name: '검사', exact: true }).click();
+  await page.getByLabel('고친 글').fill(revised);
+  await page.getByRole('button', { name: '비교', exact: true }).click();
+  await expect(page.getByTestId('compare-result')).toBeVisible();
+
+  await page.getByRole('button', { name: '고친 글 저장' }).click();
+  await expect(page.getByRole('link', { name: '고친 글 기록에서 보기' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '고친 글 저장' })).toBeDisabled();
+  await page.screenshot({ path: `${SHOTS}/10-history-13-compare-saved.png`, fullPage: true });
+
+  await page.getByRole('link', { name: '고친 글 기록에서 보기' }).click();
+  await expect(page).toHaveURL(/\/me\/[^/]+$/);
+  await expect(page.locator('.original')).toHaveText(revised);
+});
+
 test('목록에서 확인을 거쳐 바로 삭제한다', async ({ page }) => {
   await page.goto('/login');
   await page.getByLabel('이메일').fill(EMAIL);

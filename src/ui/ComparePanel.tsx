@@ -1,5 +1,11 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useAuthState } from '../auth/useAuth';
 import { compareDigest } from '../compare/compareDigest';
 import { remainingRules } from '../compare/remaining';
+import { draftOf } from '../history/draft';
+import { describeCheckError } from '../history/checkRepository';
+import { useCheckRepository } from '../history/useChecks';
 import { rewritePrompt } from '../prompt/rewritePrompt';
 import type { AnalysisState } from '../state/analysisStore';
 import { useStore } from '../state/useAnalysisStore';
@@ -13,6 +19,25 @@ export function ComparePanel({ state }: { state: AnalysisState }) {
   const c = state.comparison;
   const remaining = c ? remainingRules(c.after) : [];
   const { status: copyStatus, copy } = useClipboard();
+  const { status, user } = useAuthState();
+  const repository = useCheckRepository();
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState<{ id: string; after: AnalysisState['result'] } | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const savedThis = saved !== null && saved.after === c?.after;
+  const saveRevised = async (): Promise<void> => {
+    if (!user || !c || saving) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const record = await repository.create(user.uid, draftOf(c.after, c.after.text));
+      setSaved({ id: record.id, after: c.after });
+    } catch (caught) {
+      setSaveError(describeCheckError(caught));
+    } finally {
+      setSaving(false);
+    }
+  };
   return (
     <section className="card">
       <h2>전후 비교</h2>
@@ -84,6 +109,19 @@ export function ComparePanel({ state }: { state: AnalysisState }) {
               <summary>고친 글에서 남은 곳 보기</summary>
               <Highlighter result={c.after} ignored={NO_IGNORED} />
             </details>
+          )}
+          {status === 'signedIn' && (
+            <div className="row">
+              <button type="button" onClick={() => void saveRevised()} disabled={saving || savedThis}>
+                {saving ? '저장 중…' : '고친 글 저장'}
+              </button>
+              {savedThis && saved && <Link to={`/me/${saved.id}`}>고친 글 기록에서 보기</Link>}
+              {saveError && (
+                <p role="alert" className="warn">
+                  {saveError}
+                </p>
+              )}
+            </div>
           )}
         </div>
       )}
