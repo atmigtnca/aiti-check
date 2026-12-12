@@ -14,6 +14,7 @@ export function rewritePrompt(result: AnalysisResult, options: RewritePromptOpti
     .withIntensity(options.intensity ?? '보통')
     .inGenre(result.genre)
     .preserving()
+    .withWarnings(result.warnings)
     .withItems(fixItemsFrom(result, options.ignored))
     .withOriginal(result.text)
     .build();
