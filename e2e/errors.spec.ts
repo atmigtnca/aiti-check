@@ -57,3 +57,21 @@ test('다시 불러오기를 누르면 화면을 새로 연다', async ({ page }
   await expect(page.getByLabel('검사할 글')).toBeVisible();
   await expect(page.getByTestId('crash-notice')).toHaveCount(0);
 });
+
+test('초안 지우고 새로 시작은 브라우저 초안을 비우고 처음 화면으로 간다', async ({ page }) => {
+  await page.route('**/assets/TrustPage-*.js', (route) => route.abort());
+  await page.goto('/');
+  await page.getByLabel('검사할 글').fill('초안에 남아 있던 글입니다.');
+  await page.waitForTimeout(600);
+  await page.goto('/about');
+
+  const card = page.getByTestId('crash-card');
+  await expect(card).toBeVisible();
+  await expect(card).toContainText('다시 불러와도 같은 화면에서 멈추면');
+  await card.getByRole('button', { name: '초안 지우고 새로 시작' }).click();
+
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByLabel('검사할 글')).toHaveValue('');
+  await expect(page.getByText('이전에 쓰던 글을 이어서 불러왔습니다')).toHaveCount(0);
+  expect(await page.evaluate(() => window.localStorage.getItem('aiti-check.draft'))).toBeNull();
+});
