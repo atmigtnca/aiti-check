@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from 'react';
+import { clearDraftAndRestart } from './crashRecovery';
 
 interface CrashBoundaryProps {
   children: ReactNode;
@@ -23,6 +24,10 @@ export class CrashBoundary extends Component<CrashBoundaryProps, CrashBoundarySt
         <p className="muted">
           잠시 뒤 다시 불러오면 대부분 이어서 쓸 수 있습니다. 저장한 기록과 쓰던 글은 그대로 있습니다.
         </p>
+        <p className="muted">
+          다시 불러와도 같은 화면에서 멈추면, 이 브라우저에 남은 초안을 지우고 처음 화면으로 돌아가세요. 저장한 기록은 지우지
+          않습니다.
+        </p>
         <div className="row">
           <button type="button" onClick={() => window.location.reload()}>
             다시 불러오기
@@ -30,6 +35,9 @@ export class CrashBoundary extends Component<CrashBoundaryProps, CrashBoundarySt
           <a className="button" href="/">
             글 검사로 돌아가기
           </a>
+          <button type="button" onClick={clearDraftAndRestart}>
+            초안 지우고 새로 시작
+          </button>
         </div>
       </section>
     );
