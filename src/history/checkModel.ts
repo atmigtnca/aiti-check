@@ -54,6 +54,7 @@ export interface CheckRecord extends CheckStored {
 export interface CheckSummary {
   id: string;
   title: string;
+  memo: string;
   genre: Genre;
   score: number;
   grade: Grade;
@@ -203,6 +204,7 @@ export function summaryOf(record: CheckRecord): CheckSummary {
   return {
     id: record.id,
     title: record.title,
+    memo: record.memo,
     genre: record.genre,
     score: record.score,
     grade: record.grade,
@@ -216,6 +218,7 @@ export function summarize(id: string, createdAt: number, data: unknown): CheckSu
   return {
     id,
     title: asText(stored.title).trim() || UNTITLED,
+    memo: asText(stored.memo).trim(),
     genre: asGenre(stored.genre),
     score: asNumber(stored.score),
     grade: asGrade(stored.grade),

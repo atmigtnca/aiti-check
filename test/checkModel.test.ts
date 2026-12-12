@@ -115,6 +115,7 @@ describe('저장 데이터와 화면 모델 변환', () => {
     expect(summaryOf(record())).toEqual({
       id: 'abc',
       title: '표본 기록',
+      memo: '메모',
       genre: '논문',
       score: 2.5,
       grade: '보통',
@@ -123,6 +124,7 @@ describe('저장 데이터와 화면 모델 변환', () => {
     expect(summarize('id1', 42, { title: '제목', genre: '메일', score: 1, grade: '낮음' })).toEqual({
       id: 'id1',
       title: '제목',
+      memo: '',
       genre: '메일',
       score: 1,
       grade: '낮음',

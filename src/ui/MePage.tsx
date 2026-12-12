@@ -60,6 +60,7 @@ export function MePage() {
             <li key={record.id}>
               <Link to={`/me/${record.id}`} className="record">
                 <span className="record-title">{record.title}</span>
+                {record.memo !== '' && <span className="record-memo">{record.memo}</span>}
                 <span className="muted">
                   {record.genre} · {record.score}점 · {record.grade} · {formatDay(record.createdAt)}
                 </span>
