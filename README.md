@@ -5,7 +5,7 @@ AI 티 검사기: 한국어 글의 AI 티를 찾고 고쳐 쓰기 프롬프트�
 
 ## 실행 · 빌드 · 테스트
 
-Node 18 이상(CI는 Node 20).
+Node 22 이상(CI는 Node 22). 에뮬레이터는 Java 21이 필요하다.
 
 ```sh
 npm ci              # 의존성 설치
@@ -13,17 +13,24 @@ npm run dev         # 개발 서버 (http://localhost:5173)
 npm test -- --run   # 테스트 한 번 실행 (Vitest)
 npm run build       # 타입 검사 + 정적 빌드 → dist/
 npm run preview     # 빌드 결과 미리 보기
+npm run test:emu    # Auth·Firestore 에뮬레이터에서 인증 테스트
+npm run e2e         # 에뮬레이터 + 빌드 화면으로 브라우저 시나리오
 ```
 
-GitHub Actions(`.github/workflows/ci.yml`)가 push·PR마다 `npm ci`, `npm test -- --run`, `npm run build`를 돈다.
+GitHub Actions(`.github/workflows/ci.yml`)가 push·PR마다 `npm ci`, `npm test -- --run`, `npm run build`, `npm run test:emu`, `npm run e2e`를 돈다. 에뮬레이터만 쓰므로 실제 Firebase 값은 필요 없다.
 
 ## 구조
 
 - `src/engine`: 텍스트 위생, 문서/문단/문장 구조, 어휘·패턴·지표 탐지기, 장르 키트, 점수, 검사 사슬
 - `src/prompt`: 고쳐 쓰기 프롬프트 빌더와 내보내기 템플릿
 - `src/compare`: 전후 비교(변경률, 의미 변경 의심, 새로 생긴 AI 티)
-- `src/state`, `src/ui`: 상태 저장소와 한 페이지 화면
+- `src/firebase`, `src/auth`: Firebase Facade와 로그인 상태 저장소
+- `src/state`, `src/ui`: 상태 저장소와 화면(검사·로그인·내 기록)
 - `docs/patterns.md`: 디자인 패턴 위치 표
+
+## 로그인
+
+이메일/비밀번호 로그인은 Firebase Authentication을 쓴다. `/`(검사)는 로그인 없이 쓰고, `/me`는 로그인이 필요하다. 에뮬레이터 설정은 `firebase.json`·`.firebaserc`에 있고, 값은 `.env.local`에 둔다(키 이름은 `.env.example`). `VITE_USE_EMULATOR=1`이면 Auth(19099)·Firestore(18080) 에뮬레이터에 붙는다.
 
 ## 가져온 것 / 직접 만든 것
 
