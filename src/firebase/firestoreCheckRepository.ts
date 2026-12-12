@@ -43,7 +43,6 @@ function withMillis(data: DocumentData): DocumentData {
   return { ...data, createdAt: millisOf(data.createdAt), updatedAt: millisOf(data.updatedAt) };
 }
 
-/** `users/{uid}/checks/{id}` 저장소. Firestore 호출과 오류 번역은 이 클래스 안에서 끝난다. */
 export class FirestoreCheckRepository implements CheckRepository {
   private readonly db: Firestore;
 

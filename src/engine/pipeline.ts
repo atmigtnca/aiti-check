@@ -10,7 +10,6 @@ import { TAXONOMY_PATTERNS } from './rules/taxonomy';
 import { type Score, computeScore } from './score';
 import type { DocumentWarning, Genre, Rule, Span } from './types';
 
-/** 사슬을 따라 채워지는 검사 상태. */
 export interface CheckContext {
   input: string;
   kit: GenreKit;
@@ -68,7 +67,6 @@ export class DetectHandler extends CheckHandler {
 
 const QUOTE = /"[^"\n]{1,200}"|“[^”\n]{1,200}”|‘[^’\n]{1,200}’|「[^」\n]{1,200}」|『[^』\n]{1,200}』|(?<![A-Za-z0-9])'[^'\n]{1,200}'(?![A-Za-z0-9])/g;
 
-/** 제외 규칙: 직접 인용 안의 어휘는 세지 않는다(인용 원형 보존). */
 export class QuoteExclusionHandler extends CheckHandler {
   protected process(ctx: CheckContext): CheckContext {
     const text = ctx.text ?? '';
@@ -78,7 +76,6 @@ export class QuoteExclusionHandler extends CheckHandler {
   }
 }
 
-/** 장르 제외: 장르 키트의 제외 규칙에 걸린 규칙의 구간을 뺀다. */
 export class GenreExclusionHandler extends CheckHandler {
   protected process(ctx: CheckContext): CheckContext {
     const policy = ctx.kit.createExclusionPolicy();
@@ -90,7 +87,6 @@ export class GenreExclusionHandler extends CheckHandler {
   }
 }
 
-/** 중복 병합: 같은 규칙의 같은 구간은 하나로, 결과를 위치순으로 문장에 붙인다. */
 export class MergeHandler extends CheckHandler {
   protected process(ctx: CheckContext): CheckContext {
     const seen = new Set<string>();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changeRate, changeRateInfo, compare, editDistance, meaningChanges, newRestoreTells } from '../src/compare/compare';
+import { changeRate, compare, detectMeaningLoss, editDistance, measureChangeRate, newRestoreTells } from '../src/compare/compare';
 
 describe('전후 비교', () => {
   it('줄어든 항목과 점수 변화를 보여 주고, 의미 변경이 없으면 개선으로 친다', () => {
@@ -17,9 +17,9 @@ describe('전후 비교', () => {
   });
 
   it('따옴표 안 문장이 바뀌거나 사라지면 의미 변경 의심이다', () => {
-    expect(meaningChanges('그는 "내일 간다"고 했다.', '그는 "모레 간다"고 했다.')).toEqual([{ kind: '인용', original: '내일 간다' }]);
-    expect(meaningChanges('그는 “내일 간다”고 했다.', '그는 간다고 했다.')).toHaveLength(1);
-    expect(meaningChanges('그는 "내일 간다"고 했다.', '그가 "내일 간다"고 말했다.')).toEqual([]);
+    expect(detectMeaningLoss('그는 "내일 간다"고 했다.', '그는 "모레 간다"고 했다.')).toEqual([{ kind: '인용', original: '내일 간다' }]);
+    expect(detectMeaningLoss('그는 “내일 간다”고 했다.', '그는 간다고 했다.')).toHaveLength(1);
+    expect(detectMeaningLoss('그는 "내일 간다"고 했다.', '그가 "내일 간다"고 말했다.')).toEqual([]);
   });
 
   it('변경률은 글자 단위 편집 거리 비율이고 30% 초과 경고, 50% 초과 과윤문', () => {
@@ -34,7 +34,7 @@ describe('전후 비교', () => {
   it('앞뒤가 같은 긴 글은 그 구간을 잘라 정확한 변경률을 낸다', () => {
     const head = '가'.repeat(5_000);
     const tail = '나'.repeat(5_000);
-    const info = changeRateInfo(`${head}X${tail}`, `${head}Y${tail}`);
+    const info = measureChangeRate(`${head}X${tail}`, `${head}Y${tail}`);
     expect(info.estimated).toBe(false);
     expect(info.rate).toBeLessThan(0.01);
   });
@@ -42,7 +42,7 @@ describe('전후 비교', () => {
   it('완전히 다른 20,000자 두 글은 선형 시간 추정으로 과윤문을 알린다', () => {
     const before = '가'.repeat(20_000);
     const after = '나'.repeat(20_000);
-    const info = changeRateInfo(before, after);
+    const info = measureChangeRate(before, after);
     expect(info.estimated).toBe(true);
     expect(info.rate).toBe(1);
     const c = compare(before, after);
@@ -51,7 +51,7 @@ describe('전후 비교', () => {
   });
 
   it('짧은 글은 추정 없이 정확한 편집 거리를 쓴다', () => {
-    const info = changeRateInfo('가나다라마바사아자차', '가나다라마바XY');
+    const info = measureChangeRate('가나다라마바사아자차', '가나다라마바XY');
     expect(info.estimated).toBe(false);
     expect(info.rate).toBe(changeRate('가나다라마바사아자차', '가나다라마바XY'));
     expect(compare('결론적으로 좋다.', '좋다.').changeRateEstimated).toBe(false);

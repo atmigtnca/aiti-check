@@ -40,7 +40,7 @@ describe('AnalysisStore', () => {
     store.setText('결론적으로 좋다.');
     store.check();
     expect(store.getState().stale).toBe(false);
-    expect(store.getState().analyzedText).toBe('결론적으로 좋다.');
+    expect(store.getState().resultSourceText).toBe('결론적으로 좋다.');
 
     store.setText('결론적으로 좋다. 문장을 더했다.');
     expect(store.getState().stale).toBe(true);

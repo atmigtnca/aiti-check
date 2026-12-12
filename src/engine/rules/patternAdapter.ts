@@ -1,5 +1,5 @@
 import type { MatchRange, Rule } from '../types';
-import { compileRegex } from './regex';
+import { compileRegexWithUnicodeFallback } from './regex';
 import type { TaxonomyPattern } from './taxonomy';
 
 export class TaxonomyRuleAdapter {
@@ -7,7 +7,7 @@ export class TaxonomyRuleAdapter {
 
   toRule(): Rule {
     const p = this.pattern;
-    const rx = compileRegex(p.regex, 'g');
+    const rx = compileRegexWithUnicodeFallback(p.regex, 'g');
     return {
       id: p.id,
       source: 'pattern',

@@ -10,8 +10,7 @@ export interface AnalysisState {
   target: Target;
   intensity: Intensity;
   result: AnalysisResult | null;
-  /** 결과를 만든 원문. 지금 원문과 다르면 결과는 낡았다. */
-  analyzedText: string | null;
+  resultSourceText: string | null;
   stale: boolean;
   ignored: ReadonlySet<string>;
   revised: string;
@@ -33,7 +32,7 @@ export class AnalysisStore {
       target: 'ChatGPT',
       intensity: '보통',
       result: null,
-      analyzedText: null,
+      resultSourceText: null,
       stale: false,
       ignored: new Set(),
       revised: '',
@@ -56,7 +55,7 @@ export class AnalysisStore {
   }
 
   setText(text: string): void {
-    this.set({ text, stale: this.state.result !== null && text !== this.state.analyzedText, comparison: null });
+    this.set({ text, stale: this.state.result !== null && text !== this.state.resultSourceText, comparison: null });
   }
 
   setGenre(genre: Genre): void {
@@ -86,7 +85,7 @@ export class AnalysisStore {
       text,
       genre,
       result: analyze(text, genre),
-      analyzedText: text,
+      resultSourceText: text,
       stale: false,
       ignored: new Set(),
       comparison: null,

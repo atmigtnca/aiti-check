@@ -29,7 +29,6 @@ function draft(overrides: Partial<CheckDraft> = {}): CheckDraft {
   };
 }
 
-/** 저장소를 거치지 않고 규칙만 시험하기 위해 Firestore에 직접 쓴다. */
 function rawFields(overrides: DocumentData = {}): DocumentData {
   return {
     title: '규칙 표본',
