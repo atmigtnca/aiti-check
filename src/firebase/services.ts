@@ -4,6 +4,8 @@ import {
   createUserWithEmailAndPassword,
   getAuth,
   onAuthStateChanged,
+  reload,
+  sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut,
@@ -18,10 +20,11 @@ import { AuthError } from './errors';
 export interface AuthUser {
   readonly uid: string;
   readonly email: string | null;
+  readonly emailVerified: boolean;
 }
 
 function toAuthUser(user: User | null): AuthUser | null {
-  return user ? { uid: user.uid, email: user.email } : null;
+  return user ? { uid: user.uid, email: user.email, emailVerified: user.emailVerified } : null;
 }
 
 function translate(error: unknown): unknown {
@@ -67,6 +70,29 @@ export class FirebaseServices {
     } catch (error) {
       throw translate(error);
     }
+  }
+
+  async sendEmailVerification(): Promise<void> {
+    const user = this.auth.currentUser;
+    if (!user) throw new AuthError('auth/user-not-found');
+    try {
+      await sendEmailVerification(user);
+    } catch (error) {
+      throw translate(error);
+    }
+  }
+
+  async reloadCurrentUser(): Promise<AuthUser> {
+    const user = this.auth.currentUser;
+    if (!user) throw new AuthError('auth/user-not-found');
+    try {
+      await reload(user);
+    } catch (error) {
+      throw translate(error);
+    }
+    const refreshed = toAuthUser(user);
+    if (!refreshed) throw new AuthError('auth/user-not-found');
+    return refreshed;
   }
 
   async sendPasswordReset(email: string): Promise<void> {

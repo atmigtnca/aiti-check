@@ -8,6 +8,7 @@ import { MePage } from './MePage';
 import { RequireAuth } from './RequireAuth';
 import { RulesPage } from './RulesPage';
 import { TopBar } from './TopBar';
+import { VerifyEmailNotice } from './VerifyEmailNotice';
 
 export function App() {
   useDraftAutosave(useStore());
@@ -17,6 +18,7 @@ export function App() {
         본문으로 건너뛰기
       </a>
       <TopBar />
+      <VerifyEmailNotice />
       <Routes>
         <Route path="/" element={<CheckPage />} />
         <Route path="/login" element={<LoginPage />} />

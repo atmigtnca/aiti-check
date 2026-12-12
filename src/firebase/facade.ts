@@ -27,6 +27,14 @@ export class FirebaseFacade {
     await (await this.services()).signOut();
   }
 
+  async sendEmailVerification(): Promise<void> {
+    await (await this.services()).sendEmailVerification();
+  }
+
+  async reloadCurrentUser(): Promise<AuthUser> {
+    return (await this.services()).reloadCurrentUser();
+  }
+
   async sendPasswordReset(email: string): Promise<void> {
     await (await this.services()).sendPasswordReset(email);
   }

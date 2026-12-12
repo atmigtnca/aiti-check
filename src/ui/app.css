@@ -148,6 +148,11 @@ mark.flash { outline: 2px solid var(--accent); outline-offset: 2px; }
 .reset-sent { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
 .reset-sent p { margin: 0; }
 
+.verify-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; border-left: 3px solid var(--accent); padding-left: 16px; }
+.verify-notice h2 { font-size: 1.02rem; margin-bottom: 4px; }
+.verify-notice p { margin: 0; }
+.verify-notice .row { flex-wrap: wrap; }
+
 .save-panel { display: flex; flex-direction: column; gap: 8px; }
 .save-fields { display: flex; flex-direction: column; gap: 4px; }
 .save-fields label,
