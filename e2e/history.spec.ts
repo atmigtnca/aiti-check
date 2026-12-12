@@ -60,6 +60,9 @@ test('글 검사, 저장, 목록·새로고침 유지, 제목 수정, 삭제', a
   await expect(page).toHaveTitle(`${DEFAULT_TITLE} · AI 티 검사기`);
   await expect(page.getByRole('heading', { name: '걸린 항목' })).toBeVisible();
   await expect(page.locator('.hits li').first()).toBeVisible();
+  await page.getByText('원문에서 걸린 곳 보기').click();
+  await expect(page.locator('.stored-highlight mark').first()).toBeVisible();
+  await expect(page.locator('.stored-highlight mark .sr-only').first()).toHaveText(/\([A-Z]+-\d+ .+\)/);
   await page.getByRole('button', { name: '원문 복사' }).click();
   await expect(page.getByText('원문을 복사했습니다.')).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(TEXT);
