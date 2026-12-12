@@ -7,11 +7,13 @@ export const TARGETS: Target[] = ['ChatGPT', 'Claude', 'Gemini', '기타'];
 export const INTENSITIES: Intensity[] = ['가볍게', '보통'];
 
 export interface FixItem {
+  ruleId: string;
   sentence: number;
   sentenceText: string;
   expression: string;
   ruleName: string;
   prescription: string;
+  points: number;
 }
 
 export interface FixGroup {
@@ -119,14 +121,17 @@ export function fixItemsFrom(result: AnalysisResult, ignored: ReadonlySet<string
       const key = `${sentence.index}:${span.ruleId}`;
       const prev = items.get(key);
       if (prev) {
+        prev.points += span.weight;
         if (!prev.expression.split(' / ').includes(span.text)) prev.expression += ` / ${span.text}`;
       } else {
         items.set(key, {
           sentence: sentence.index,
           sentenceText: sentence.text,
           expression: span.text,
+          ruleId: span.ruleId,
           ruleName: `${span.ruleId} ${span.name}`,
           prescription: span.prescription,
+          points: span.weight,
         });
       }
     }
