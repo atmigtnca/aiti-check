@@ -38,11 +38,32 @@ describe('AnalysisStore', () => {
     expect(store.getState().ignoredSourceText).toBe('결론적으로 좋다.');
   });
 
-  it('글을 고쳐 다시 검사하면 무시는 사라진다', () => {
-    const store = new AnalysisStore({ text: '결론적으로 좋다.' });
+  it('무시한 문장을 그대로 두고 다른 문장을 고치면 무시는 남는다', () => {
+    const store = new AnalysisStore({ text: '결론적으로 좋다. 결과적으로 나쁘다.' });
+    store.check();
+    const keptKey = spanKey(store.getState().result!.spans[0]);
+    store.setIgnored(new Set([keptKey]));
+    store.setText('결론적으로 좋다. 결과적으로 아주 나쁘다.');
+    store.check();
+    expect([...store.getState().ignored]).toEqual([keptKey]);
+    expect(store.getState().ignoredSourceText).toBe('결론적으로 좋다. 결과적으로 아주 나쁘다.');
+  });
+
+  it('같은 표현이 다른 문장에 있어도 무시한 문장만 남는다', () => {
+    const store = new AnalysisStore({ text: '결론적으로 좋다. 결론적으로 나쁘다.' });
+    store.check();
+    const keptKey = spanKey(store.getState().result!.spans[0]);
+    store.setIgnored(new Set([keptKey]));
+    store.setText('결론적으로 좋다. 결론적으로 아주 나쁘다.');
+    store.check();
+    expect([...store.getState().ignored]).toEqual([keptKey]);
+  });
+
+  it('무시한 문장 자체를 고치면 무시는 사라진다', () => {
+    const store = new AnalysisStore({ text: '결론적으로 좋다. 결과적으로 나쁘다.' });
     store.check();
     store.setIgnored(new Set([spanKey(store.getState().result!.spans[0])]));
-    store.setText('결론적으로 좋다. 더 쓴다.');
+    store.setText('결론적으로 좋은 글이다. 결과적으로 나쁘다.');
     store.check();
     expect(store.getState().ignored.size).toBe(0);
     expect(store.getState().ignoredSourceText).toBeNull();

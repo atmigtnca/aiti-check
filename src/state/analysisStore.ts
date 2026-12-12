@@ -4,6 +4,7 @@ import type { Rule } from '../engine/types';
 import type { Genre } from '../engine/types';
 import { type Intensity, type Target } from '../prompt/promptBuilder';
 import { CommandHistory } from './commands';
+import { carryIgnored } from './ignoredCarryOver';
 
 export interface AnalysisState {
   text: string;
@@ -103,15 +104,19 @@ export class AnalysisStore {
 
   private runAnalysis(text: string, genre: Genre): void {
     this.history.clear();
-    const keepsIgnored = this.state.ignoredSourceText === text;
+    const result = analyze(text, genre, undefined, this.state.customRules);
+    const ignored =
+      this.state.ignoredSourceText === text
+        ? this.state.ignored
+        : carryIgnored(this.state.result, result, this.state.ignored);
     this.set({
       text,
       genre,
-      result: analyze(text, genre, undefined, this.state.customRules),
+      result,
       resultSourceText: text,
       stale: false,
-      ignored: keepsIgnored ? this.state.ignored : new Set(),
-      ignoredSourceText: keepsIgnored ? text : null,
+      ignored,
+      ignoredSourceText: ignored.size ? text : null,
       comparison: null,
       restoredDraft: false,
     });
