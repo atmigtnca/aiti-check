@@ -62,6 +62,9 @@ export function MePage() {
       )}
       {state.status === 'ready' && state.records.length > 0 && (
         <>
+          <p className="muted" aria-live="polite">
+            기록 {state.records.length}개{query.trim() !== '' && ` · 찾은 기록 ${visible.length}개`}
+          </p>
           <div className="row">
             <label htmlFor="record-search">기록 찾기</label>
             <input
@@ -90,7 +93,7 @@ export function MePage() {
                     <span className="record-title">{record.title}</span>
                     {record.memo !== '' && <span className="record-memo">{record.memo}</span>}
                     <span className="muted">
-                      {record.genre} · {record.score}점 · {record.grade} · {formatDay(record.createdAt)}
+                      {record.genre} · {record.score}점 · {record.grade} · 걸린 곳 {record.hitCount}개 · {formatDay(record.createdAt)}
                     </span>
                   </Link>
                 </li>

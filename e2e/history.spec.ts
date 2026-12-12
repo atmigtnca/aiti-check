@@ -34,6 +34,8 @@ test('글 검사, 저장, 목록·새로고침 유지, 제목 수정, 삭제', a
   await page.getByRole('link', { name: EMAIL }).click();
   await expect(page).toHaveURL(/\/me$/);
   await expect(page.locator('.record-title')).toHaveText(DEFAULT_TITLE);
+  await expect(page.locator('.record').first()).toContainText('걸린 곳 6개');
+  await expect(page.getByText('기록 1개')).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/10-history-03-list.png`, fullPage: true });
 
   await page.reload();
@@ -43,6 +45,7 @@ test('글 검사, 저장, 목록·새로고침 유지, 제목 수정, 삭제', a
   await page.getByLabel('기록 찾기').fill('없는말');
   await expect(page.getByText('맞는 기록이 없습니다')).toBeVisible();
   await expect(page.locator('.record')).toHaveCount(0);
+  await expect(page.getByText('찾은 기록 0개')).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/10-history-04b-search-empty.png`, fullPage: true });
   await page.getByLabel('기록 찾기').fill(DEFAULT_TITLE.slice(0, 5));
   await expect(page.locator('.record')).toHaveCount(1);

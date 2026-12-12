@@ -3,7 +3,7 @@ import type { CheckSummary } from '../src/history/checkModel';
 import { sortChecks } from '../src/history/sortChecks';
 
 function summary(id: string, title: string, score: number, createdAt: number): CheckSummary {
-  return { id, title, memo: '', genre: '일반', score, grade: '보통', createdAt };
+  return { id, title, memo: '', genre: '일반', score, grade: '보통', hitCount: 0, createdAt };
 }
 
 const records = [
