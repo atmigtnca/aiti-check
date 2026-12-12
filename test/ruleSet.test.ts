@@ -3,10 +3,14 @@ import { analyze } from '../src/engine/pipeline';
 import { CUSTOM_RULE_PREFIX, toCustomRule } from '../src/engine/rules/customRule';
 import {
   compilePattern,
+  draftFromRule,
+  editFromRule,
   normalizeMemberIds,
   normalizeRuleSetDraft,
+  normalizeRuleSetEdit,
   RuleSetValidationError,
   type RuleSetDraft,
+  type RuleSetRecord,
 } from '../src/rules/ruleSetModel';
 
 function draft(overrides: Partial<RuleSetDraft> = {}): RuleSetDraft {
@@ -77,6 +81,38 @@ describe('사용자 규칙 검증', () => {
       'b@example.com',
     ]);
     expect(messageOf(() => normalizeMemberIds(['not-an-email']))).toContain('이메일 형식이 아닙니다');
+  });
+});
+
+describe('사용자 규칙 고치기', () => {
+  const record: RuleSetRecord = {
+    ...draft(),
+    id: 'rule-1',
+    ownerId: 'owner-1',
+    shared: true,
+    memberIds: ['member@example.com'],
+    createdAt: 1,
+    updatedAt: 2,
+  };
+
+  it('저장된 규칙을 폼 값으로 그대로 되돌린다', () => {
+    expect(draftFromRule(record)).toEqual(draft());
+  });
+
+  it('고친 내용을 저장해도 공유 설정은 그대로 남는다', () => {
+    const edit = editFromRule(record, draft({ name: '접속 부사', prescription: '접속 부사를 지웁니다.' }));
+    expect(edit).toEqual({
+      ...draft({ name: '접속 부사', prescription: '접속 부사를 지웁니다.' }),
+      shared: true,
+      memberIds: ['member@example.com'],
+    });
+    expect(normalizeRuleSetEdit(edit)).toMatchObject({ name: '접속 부사', shared: true, memberIds: ['member@example.com'] });
+  });
+
+  it('고친 내용도 저장과 같은 검증을 받는다', () => {
+    expect(messageOf(() => normalizeRuleSetEdit(editFromRule(record, draft({ badExample: '또한, 걸리는 문장' }))))).toContain(
+      '오답 예문이 이 정규식과 맞습니다',
+    );
   });
 });
 
