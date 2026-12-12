@@ -33,7 +33,6 @@ import type { FirebaseFacade } from './facade';
 const USERS = 'users';
 const CHECKS = 'checks';
 
-/** Firestore 시각·숫자를 epoch 밀리초로 맞춘다. */
 function millisOf(value: unknown): number {
   const candidate = value as { toMillis?: () => number } | null;
   if (candidate && typeof candidate.toMillis === 'function') return candidate.toMillis();

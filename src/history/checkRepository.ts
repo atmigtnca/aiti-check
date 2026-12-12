@@ -9,7 +9,6 @@ export interface CheckRepository {
   remove(uid: string, id: string): Promise<void>;
 }
 
-/** 저장소 오류를 화면 문구로 바꾼다. */
 export function describeCheckError(error: unknown): string {
   if (error instanceof CheckValidationError) return error.message;
   if (error instanceof CheckStoreError) return error.message;

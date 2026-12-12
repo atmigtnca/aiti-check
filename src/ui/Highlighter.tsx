@@ -7,7 +7,6 @@ function level(span: Span): string {
   return span.severity?.toLowerCase() ?? 's3';
 }
 
-/** 문장마다 걸린 구간을 심각도별 색으로 칠한다. 겹치는 구간은 먼저 시작한 것을 쓴다. */
 export function Highlighter({ result, ignored }: { result: AnalysisResult; ignored: ReadonlySet<string> }) {
   return (
     <div className="highlight">

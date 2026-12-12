@@ -8,7 +8,6 @@ import { draftOf } from '../history/draft';
 import { useCheckRepository } from '../history/useChecks';
 import { useAnalysisState } from '../state/useAnalysisStore';
 
-/** 검사 결과를 내 기록에 저장하는 버튼. 로그인 상태에서만 보인다. */
 export function SavePanel({ result }: { result: AnalysisResult | null }) {
   const { status, user } = useAuthState();
   const state = useAnalysisState();

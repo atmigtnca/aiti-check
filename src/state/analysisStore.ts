@@ -76,7 +76,6 @@ export class AnalysisStore {
     this.runAnalysis(this.state.text, this.state.genre);
   }
 
-  /** 기록 상세처럼 글과 장르를 함께 받아 바로 검사한다. */
   recheck(text: string, genre: Genre): void {
     this.runAnalysis(text, genre);
   }
