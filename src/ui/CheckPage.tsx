@@ -4,6 +4,7 @@ import { ComparePanel } from './ComparePanel';
 import { Highlighter } from './Highlighter';
 import { HitList } from './HitList';
 import { PromptPanel } from './PromptPanel';
+import { ReportDownload } from './ReportDownload';
 import { SavePanel } from './SavePanel';
 
 export function CheckPage() {
@@ -47,7 +48,12 @@ export function CheckPage() {
       {live && (
         <>
           <section className="card score" data-testid="score">
-            점수 <strong>{live.score.per100}</strong> / 100자 · 등급 <strong className={`grade-${live.score.grade}`}>{live.score.grade}</strong> · 걸린 곳 {live.spans.length}개
+            <div className="row spread score-row">
+              <p className="score-line">
+                점수 <strong>{live.score.per100}</strong> / 100자 · 등급 <strong className={`grade-${live.score.grade}`}>{live.score.grade}</strong> · 걸린 곳 {live.spans.length}개
+              </p>
+              <ReportDownload result={live} />
+            </div>
             {live.warnings.length > 0 && (
               <ul className="warnings">
                 {live.warnings.map((w) => (
