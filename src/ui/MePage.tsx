@@ -4,6 +4,7 @@ import { useAuthState } from '../auth/useAuth';
 import { type CheckSummary, formatDay } from '../history/checkModel';
 import { describeCheckError } from '../history/checkRepository';
 import { filterChecks } from '../history/filterChecks';
+import { paginate } from '../history/paginate';
 import { CHECK_SORTS, type CheckSort, sortChecks } from '../history/sortChecks';
 import { useCheckRepository } from '../history/useChecks';
 import { useDocumentTitle } from './documentTitle';
@@ -21,6 +22,7 @@ export function MePage() {
   const [attempt, setAttempt] = useState(0);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<CheckSort>('newest');
+  const [page, setPage] = useState(1);
 
   useEffect(() => {
     if (!user) return;
@@ -40,6 +42,7 @@ export function MePage() {
   }, [repository, user, attempt]);
 
   const visible = state.status === 'ready' ? sortChecks(filterChecks(state.records, query), sort) : [];
+  const shown = paginate(visible, page);
 
   return (
     <section className="card">
@@ -72,10 +75,20 @@ export function MePage() {
               type="search"
               value={query}
               placeholder="제목이나 메모로 찾기"
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setPage(1);
+              }}
             />
             <label htmlFor="record-sort">정렬</label>
-            <select id="record-sort" value={sort} onChange={(event) => setSort(event.target.value as CheckSort)}>
+            <select
+              id="record-sort"
+              value={sort}
+              onChange={(event) => {
+                setSort(event.target.value as CheckSort);
+                setPage(1);
+              }}
+            >
               {CHECK_SORTS.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
@@ -87,7 +100,7 @@ export function MePage() {
             <p className="muted">“{query.trim()}”와 맞는 기록이 없습니다.</p>
           ) : (
             <ul className="records">
-              {visible.map((record) => (
+              {shown.items.map((record) => (
                 <li key={record.id}>
                   <Link to={`/me/${record.id}`} className="record">
                     <span className="record-title">{record.title}</span>
@@ -99,6 +112,19 @@ export function MePage() {
                 </li>
               ))}
             </ul>
+          )}
+          {shown.pageCount > 1 && (
+            <nav className="row pager" aria-label="기록 쪽">
+              <button type="button" onClick={() => setPage(shown.page - 1)} disabled={shown.page === 1}>
+                이전 쪽
+              </button>
+              <span className="muted" aria-live="polite">
+                {shown.page} / {shown.pageCount}쪽 · {shown.total}건
+              </span>
+              <button type="button" onClick={() => setPage(shown.page + 1)} disabled={shown.page === shown.pageCount}>
+                다음 쪽
+              </button>
+            </nav>
           )}
         </>
       )}
