@@ -1,10 +1,11 @@
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { errorAction, passwordBlocksSubmit, passwordRuleNote, trimmedEmail, type LoginMode } from '../auth/loginForm';
 import { useAuthStore } from '../auth/useAuth';
-import { authErrorMessage } from '../firebase/errors';
+import { authErrorMessage, translateAuthError } from '../firebase/errors';
 import { useDocumentTitle } from './documentTitle';
 
-type Mode = 'signin' | 'signup' | 'reset';
+type Mode = LoginMode;
 
 interface LoginLocationState {
   readonly from?: { readonly pathname?: string };
@@ -33,12 +34,14 @@ export function LoginPage() {
   const store = useAuthStore();
   const navigate = useNavigate();
   const location = useLocation();
+  const passwordInput = useRef<HTMLInputElement>(null);
   const [mode, setMode] = useState<Mode>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState<unknown>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
 
   useDocumentTitle(HEADINGS[mode]);
@@ -46,33 +49,48 @@ export function LoginPage() {
   const state = location.state as LoginLocationState | null;
   const destination = state?.from?.pathname ?? '/';
   const notice = state?.notice ?? null;
+  const rule = passwordRuleNote(mode, password);
+  const blocked = passwordBlocksSubmit(mode, password);
+  const next = failed === null ? null : errorAction(failed);
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    if (pending) return;
+    if (pending || blocked) return;
+    const address = trimmedEmail(email);
+    if (address === '') {
+      setError(translateAuthError('auth/missing-email'));
+      setFailed(null);
+      return;
+    }
     setPending(true);
     setError(null);
+    setFailed(null);
     try {
       if (mode === 'reset') {
-        await store.sendPasswordReset(email);
-        setSentTo(email.trim());
+        await store.sendPasswordReset(address);
+        setSentTo(address);
         return;
       }
-      if (mode === 'signup') await store.signUp(email, password);
-      else await store.signIn(email, password);
+      if (mode === 'signup') await store.signUp(address, password);
+      else await store.signIn(address, password);
       navigate(destination, { replace: true });
     } catch (caught) {
       setError(authErrorMessage(caught));
+      setFailed(caught);
+      if (mode === 'reset') return;
+      setPassword('');
+      if (mode === 'signin') passwordInput.current?.focus();
     } finally {
       setPending(false);
     }
   }
 
-  function switchMode(next: Mode): void {
-    setMode(next);
+  function switchMode(nextMode: Mode): void {
+    setMode(nextMode);
     setShowPassword(false);
     setPassword('');
     setError(null);
+    setFailed(null);
     setSentTo(null);
   }
 
@@ -107,12 +125,19 @@ export function LoginPage() {
             <label htmlFor="password">비밀번호</label>
             <input
               id="password"
+              ref={passwordInput}
               type={showPassword ? 'text' : 'password'}
               autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
+              aria-describedby={rule === null ? undefined : 'password-rule'}
               required
             />
+            {rule !== null && (
+              <p id="password-rule" className={blocked ? 'warn' : 'muted'} aria-live="polite">
+                {rule}
+              </p>
+            )}
             <button
               type="button"
               className="link password-toggle"
@@ -128,6 +153,11 @@ export function LoginPage() {
             {error}
           </p>
         )}
+        {next !== null && (
+          <button type="button" className="link" onClick={() => switchMode(next.mode)}>
+            {next.label}
+          </button>
+        )}
         {sentTo !== null && (
           <div role="status" className="reset-sent">
             <p>
@@ -136,7 +166,7 @@ export function LoginPage() {
             <p className="muted">메일이 보이지 않으면 스팸함을 확인하고, 몇 분 뒤에도 없으면 다시 요청해 주세요.</p>
           </div>
         )}
-        <button type="submit" className="primary" disabled={pending}>
+        <button type="submit" className="primary" disabled={pending || blocked}>
           {pending ? PENDING[mode] : sentTo === null ? SUBMITS[mode] : '다시 보내기'}
         </button>
       </form>
