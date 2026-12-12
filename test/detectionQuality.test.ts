@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { analyze } from '../src/engine/pipeline';
-import { AI_PROSE, HUMAN_PROSE } from './qualityCorpus';
+import { AI_BLOG_PROSE, AI_PROSE, HUMAN_PROSE } from './qualityCorpus';
 
 const results = HUMAN_PROSE.map((text) => analyze(text));
 
@@ -32,6 +32,14 @@ describe('검사 정확도 표본', () => {
       return result.spans.length > 0 || result.warnings.length > 0;
     });
     expect(found).toHaveLength(17);
+  });
+
+  it('인사말로 시작하거나 끝나는 AI 블로그 표본 여섯 편을 모두 짚는다', () => {
+    const found = AI_BLOG_PROSE.filter((text) => {
+      const result = analyze(text);
+      return result.spans.length > 0 || result.warnings.length > 0;
+    });
+    expect(found).toHaveLength(6);
   });
 
   it('대구·빈 반론·범위 상승·결말 시간어·반복 표현·열거 형식을 모두 잡는다', () => {
