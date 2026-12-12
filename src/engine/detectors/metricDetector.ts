@@ -4,6 +4,7 @@ import type { DetectContext, Detector, DetectorOutput } from './detector';
 const CONNECTIVE_COMMA = /[가-힣](?:고|며|지만|면서|아서|어서|는데),/g;
 const CONNECTIVE = /[가-힣](?:고|며|지만|면서|아서|어서|는데)(?=[,\s])/g;
 const ENDING = /([가-힣]{1,2})[.?!…]*["'”’)]*$/;
+const DUTY_ENDING = /(?:야\s?(?:한다|합니다|해(?:요)?)|필요가\s?있(?:다|습니다)|요구된(?:다|습니다))\s*[.?!…]*["'”’)\]]*$/;
 
 export class MetricDetector implements Detector {
   readonly name = 'metric';
@@ -48,6 +49,19 @@ export class MetricDetector implements Detector {
       if (cv < t.lengthUniformityCv) {
         warnings.push({ id: 'M-UNIFORM', name: '문장 길이 균일성', value: round(cv), message: `문장 길이가 고릅니다(변동계수 ${round(cv)}).` });
       }
+    }
+
+    const dutyParagraphs = ctx.doc.paragraphs.filter((paragraph) => {
+      const last = paragraph.sentences[paragraph.sentences.length - 1];
+      return last !== undefined && DUTY_ENDING.test(last.text);
+    }).length;
+    if (dutyParagraphs >= 2) {
+      warnings.push({
+        id: 'M-DUTY-ENDING',
+        name: '당위로 끝나는 문단',
+        value: dutyParagraphs,
+        message: `당위로 끝나는 문단이 ${dutyParagraphs}개입니다. 첫 문단만 남기고 나머지는 당위 문장을 문단 앞·중간으로 옮깁니다.`,
+      });
     }
     return { spans: [], warnings };
   }
