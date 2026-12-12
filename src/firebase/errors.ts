@@ -32,6 +32,14 @@ export function authErrorMessage(error: unknown): string {
   return error instanceof AuthError ? error.message : GENERIC_AUTH_MESSAGE;
 }
 
+export type StoreAction = 'load' | 'save' | 'delete';
+
+const STORE_ACTION_VERB: Readonly<Record<StoreAction, string>> = {
+  load: '불러오지',
+  save: '저장하지',
+  delete: '삭제하지',
+};
+
 export const GENERIC_STORE_MESSAGE = '기록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.';
 
 const STORE_MESSAGES: Readonly<Record<string, string>> = {
@@ -43,16 +51,20 @@ const STORE_MESSAGES: Readonly<Record<string, string>> = {
   'resource-exhausted': '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.',
 };
 
-export function translateStoreError(code: string | undefined): string {
-  return code === undefined ? GENERIC_STORE_MESSAGE : (STORE_MESSAGES[code] ?? GENERIC_STORE_MESSAGE);
+export function translateStoreError(code: string | undefined, action: StoreAction = 'load'): string {
+  const known = code === undefined ? undefined : STORE_MESSAGES[code];
+  if (known !== undefined) return known;
+  return `기록을 ${STORE_ACTION_VERB[action]} 못했습니다. 잠시 후 다시 시도해 주세요.`;
 }
 
 export class CheckStoreError extends Error {
   readonly code: string;
+  readonly action: StoreAction;
 
-  constructor(code: string | undefined) {
-    super(translateStoreError(code));
+  constructor(code: string | undefined, action: StoreAction = 'load') {
+    super(translateStoreError(code, action));
     this.name = 'CheckStoreError';
     this.code = code ?? 'unknown';
+    this.action = action;
   }
 }
