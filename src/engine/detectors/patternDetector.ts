@@ -1,16 +1,19 @@
 import { spanWeight } from '../score';
 import type { TaxonomyPattern } from '../rules/taxonomy';
 import { TaxonomyRuleAdapter } from '../rules/patternAdapter';
-import type { MatchRange, Severity } from '../types';
+import type { MatchRange, Rule, Severity } from '../types';
 import { type DetectContext, type Detector, type DetectorOutput, toSpan } from './detector';
 
 export class PatternDetector implements Detector {
   readonly name = 'pattern';
-  constructor(private readonly patterns: TaxonomyPattern[]) {}
+  private readonly compiled: { pattern: TaxonomyPattern; rule: Rule }[];
+
+  constructor(patterns: TaxonomyPattern[]) {
+    this.compiled = patterns.map((pattern) => ({ pattern, rule: new TaxonomyRuleAdapter(pattern).toRule() }));
+  }
 
   detect(ctx: DetectContext): DetectorOutput {
-    const spans = this.patterns.flatMap((p) => {
-      const rule = new TaxonomyRuleAdapter(p).toRule();
+    const spans = this.compiled.flatMap(({ pattern: p, rule }) => {
       const min = ctx.thresholds.patternMinCount[p.id] ?? p.minCount;
       const all = rule.find(ctx.doc.text).filter((m) => withinPatternScope(p, ctx.doc.text, m.start));
       let hits: MatchRange[];
