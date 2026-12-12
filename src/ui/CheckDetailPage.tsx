@@ -6,6 +6,7 @@ import { describeCheckError } from '../history/checkRepository';
 import { useCheckRepository } from '../history/useChecks';
 import { useStore } from '../state/useAnalysisStore';
 import { useDocumentTitle } from './documentTitle';
+import { useClipboard } from './useClipboard';
 
 type LoadState =
   | { status: 'loading' }
@@ -78,17 +79,7 @@ export function CheckDetailPage() {
 function RecordView({ record, uid, onSaved }: { record: CheckRecord; uid: string; onSaved: (next: CheckRecord) => void }) {
   const navigate = useNavigate();
   const store = useStore();
-  const [copyStatus, setCopyStatus] = useState<{ tone: 'good' | 'warn'; text: string } | null>(null);
-
-  async function copyOriginal(): Promise<void> {
-    try {
-      if (!navigator.clipboard) throw new Error('클립보드를 쓸 수 없습니다.');
-      await navigator.clipboard.writeText(record.text);
-      setCopyStatus({ tone: 'good', text: '원문을 복사했습니다.' });
-    } catch {
-      setCopyStatus({ tone: 'warn', text: '복사하지 못했습니다. 원문을 직접 선택해 복사해 주세요.' });
-    }
-  }
+  const { status: copyStatus, copy } = useClipboard();
 
   return (
     <>
@@ -103,7 +94,12 @@ function RecordView({ record, uid, onSaved }: { record: CheckRecord; uid: string
       <h3>원문</h3>
       <p className="original">{record.text}</p>
       <div className="row">
-        <button type="button" onClick={() => void copyOriginal()}>
+        <button type="button" onClick={() =>
+            void copy(record.text, {
+              done: '원문을 복사했습니다.',
+              failed: '복사하지 못했습니다. 원문을 직접 선택해 복사해 주세요.',
+            })
+          }>
           원문 복사
         </button>
         {copyStatus && (

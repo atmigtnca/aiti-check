@@ -1,0 +1,29 @@
+import { describe, expect, it } from 'vitest';
+import { analyze } from '../src/engine/pipeline';
+import { spanKey } from '../src/prompt/promptBuilder';
+import { hitDigest } from '../src/prompt/hitDigest';
+
+describe('걸린 항목 복사문', () => {
+  it('점수·등급·건수를 머리에 두고 규칙마다 표현과 처방을 적는다', () => {
+    const result = analyze('이 문제에 있어 중요하다. 결론적으로 좋다.', '일반');
+    const digest = hitDigest(result);
+    expect(digest.split('\n')[0]).toBe(`AI 티 검사: ${result.score.per100}점/100자 · 등급 ${result.score.grade} · 걸린 곳 ${result.spans.length}개`);
+    expect(digest).toContain('문장 ');
+    expect(digest).toContain('처방: ');
+    expect(digest).toContain('"결론적으로"');
+  });
+
+  it('무시한 항목은 복사문과 건수에서 빠진다', () => {
+    const result = analyze('결론적으로 좋다.', '일반');
+    const span = result.spans[0];
+    const digest = hitDigest(result, new Set([spanKey(span)]));
+    expect(digest).not.toContain(span.text);
+    expect(digest).toContain('걸린 곳 0개');
+    expect(digest).toContain('걸린 항목이 없습니다.');
+  });
+
+  it('걸린 곳이 없는 글도 머리와 안내를 준다', () => {
+    const result = analyze('오늘은 비가 온다.', '일반');
+    expect(hitDigest(result)).toBe(`AI 티 검사: ${result.score.per100}점/100자 · 등급 ${result.score.grade} · 걸린 곳 0개\n\n걸린 항목이 없습니다.`);
+  });
+});
