@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { analyze } from '../src/engine/pipeline';
-import { AI_BLOG_PROSE, AI_PROSE, HUMAN_PROSE } from './qualityCorpus';
+import { AI_BLOG_PROSE, AI_HEDGE_PROSE, AI_PROSE, HUMAN_PROSE } from './qualityCorpus';
 
 const results = HUMAN_PROSE.map((text) => analyze(text));
 
@@ -45,5 +45,12 @@ describe('검사 정확도 표본', () => {
   it('대구·빈 반론·범위 상승·결말 시간어·반복 표현·열거 형식을 모두 잡는다', () => {
     const ids = AI_PROSE.flatMap((text) => analyze(text).spans.filter((span) => span.source === 'pattern').map((span) => span.ruleId));
     expect(ids).toEqual(expect.arrayContaining(['C-8', 'D-11', 'D-12', 'A-21', 'D-2', 'A-20', 'F-5', 'G-1', 'C-1', 'C-9', 'D-3', 'A-10', 'A-22']));
+  });
+});
+
+describe('추측 종결과 범위 상승 확장 표본', () => {
+  it('전망·기대 종결과 "단순히 ~을 넘어"를 쓴 AI 표본 두 편에서 걸린 곳을 찾는다', () => {
+    const ids = AI_HEDGE_PROSE.flatMap((text) => analyze(text).spans.map((span) => span.ruleId));
+    expect(ids).toEqual(expect.arrayContaining(['G-1', 'A-21']));
   });
 });
