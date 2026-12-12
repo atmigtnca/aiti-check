@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuthState } from '../auth/useAuth';
 import { type CheckSummary, formatDay } from '../history/checkModel';
 import { describeCheckError } from '../history/checkRepository';
+import { filterChecks } from '../history/filterChecks';
 import { useCheckRepository } from '../history/useChecks';
 import { useDocumentTitle } from './documentTitle';
 
@@ -17,6 +18,7 @@ export function MePage() {
   const repository = useCheckRepository();
   const [state, setState] = useState<ListState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
+  const [query, setQuery] = useState('');
 
   useEffect(() => {
     if (!user) return;
@@ -34,6 +36,8 @@ export function MePage() {
       alive = false;
     };
   }, [repository, user, attempt]);
+
+  const visible = state.status === 'ready' ? filterChecks(state.records, query) : [];
 
   return (
     <section className="card">
@@ -55,19 +59,33 @@ export function MePage() {
         </p>
       )}
       {state.status === 'ready' && state.records.length > 0 && (
-        <ul className="records">
-          {state.records.map((record) => (
-            <li key={record.id}>
-              <Link to={`/me/${record.id}`} className="record">
-                <span className="record-title">{record.title}</span>
-                {record.memo !== '' && <span className="record-memo">{record.memo}</span>}
-                <span className="muted">
-                  {record.genre} · {record.score}점 · {record.grade} · {formatDay(record.createdAt)}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <>
+          <label htmlFor="record-search">기록 찾기</label>
+          <input
+            id="record-search"
+            type="search"
+            value={query}
+            placeholder="제목이나 메모로 찾기"
+            onChange={(event) => setQuery(event.target.value)}
+          />
+          {visible.length === 0 ? (
+            <p className="muted">“{query.trim()}”와 맞는 기록이 없습니다.</p>
+          ) : (
+            <ul className="records">
+              {visible.map((record) => (
+                <li key={record.id}>
+                  <Link to={`/me/${record.id}`} className="record">
+                    <span className="record-title">{record.title}</span>
+                    {record.memo !== '' && <span className="record-memo">{record.memo}</span>}
+                    <span className="muted">
+                      {record.genre} · {record.score}점 · {record.grade} · {formatDay(record.createdAt)}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
       )}
     </section>
   );
