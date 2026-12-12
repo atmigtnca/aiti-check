@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="AI 티 검사기">
+  <rect width="64" height="64" rx="14" fill="#1d5c4f" />
+  <path d="M14 47 L24 17 h8 l10 30 h-7 l-2-7 H23 l-2 7 Z" fill="#f6f4ef" />
+  <rect x="25" y="34" width="14" height="5" fill="#1d5c4f" />
+  <rect x="12" y="42" width="28" height="4" rx="2" fill="#ffd8a8" />
+</svg>

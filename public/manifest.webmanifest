@@ -1,0 +1,19 @@
+{
+  "name": "AI 티 검사기",
+  "short_name": "AI 티",
+  "lang": "ko",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6f4ef",
+  "theme_color": "#1d5c4f",
+  "description": "한국어 글의 AI 티를 문장별로 짚고 고쳐 쓰기 프롬프트를 만들어 주는 검사기",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
