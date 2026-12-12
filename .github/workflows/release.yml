@@ -1,0 +1,193 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+env:
+  FIREBASE_PROJECT: aiti-check-202513715
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check tag commit is on main
+        run: |
+          git fetch --no-tags origin main:refs/remotes/origin/main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "tag commit is not on main" >&2
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm test -- --run
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - run: npm run test:emu
+
+      - name: Build
+        env:
+          VITE_USE_EMULATOR: ''
+          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_STORAGE_BUCKET: ${{ vars.VITE_FIREBASE_STORAGE_BUCKET }}
+          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
+        run: npm run build
+
+      - name: Mask secrets
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          ORIGIN_CERT: ${{ secrets.ORIGIN_CERT }}
+          ORIGIN_KEY: ${{ secrets.ORIGIN_KEY }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          for value in "$FIREBASE_SERVICE_ACCOUNT" "$ORIGIN_CERT" "$ORIGIN_KEY" "$DEPLOY_SSH_KEY"; do
+            while IFS= read -r line; do
+              if [ -n "$line" ]; then
+                printf '::add-mask::%s\n' "$line"
+              fi
+            done <<< "$value"
+          done
+
+      - name: Write service account
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          umask 077
+          printf '%s\n' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-service-account.json"
+          printf 'GOOGLE_APPLICATION_CREDENTIALS=%s\n' "$RUNNER_TEMP/firebase-service-account.json" >> "$GITHUB_ENV"
+
+      - name: Deploy Firestore rules and indexes
+        run: npx firebase deploy --only firestore:rules,firestore:indexes --project "$FIREBASE_PROJECT" --non-interactive
+
+      - name: Authorize Auth domain
+        env:
+          AUTH_DOMAIN_SCRIPT: |
+            import { createSign } from 'node:crypto';
+            import { readFileSync } from 'node:fs';
+
+            const credentials = JSON.parse(readFileSync(process.env.GOOGLE_APPLICATION_CREDENTIALS, 'utf8'));
+            const project = process.env.FIREBASE_PROJECT;
+            const domain = 'aiti.atmigtnca.dev';
+            const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
+            const now = Math.floor(Date.now() / 1000);
+            const header = encode({ alg: 'RS256', typ: 'JWT' });
+            const payload = encode({
+              iss: credentials.client_email,
+              scope: 'https://www.googleapis.com/auth/identitytoolkit https://www.googleapis.com/auth/cloud-platform',
+              aud: 'https://oauth2.googleapis.com/token',
+              iat: now,
+              exp: now + 3600,
+            });
+            const signer = createSign('RSA-SHA256');
+            signer.update(`${header}.${payload}`);
+            const assertion = `${header}.${payload}.${signer.sign(credentials.private_key, 'base64url')}`;
+            const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
+              method: 'POST',
+              headers: { 'content-type': 'application/x-www-form-urlencoded' },
+              body: new URLSearchParams({
+                grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+                assertion,
+              }),
+            });
+            if (!tokenResponse.ok) {
+              throw new Error(`token request failed: ${tokenResponse.status}`);
+            }
+            const { access_token: accessToken } = await tokenResponse.json();
+            const configUrl = `https://identitytoolkit.googleapis.com/admin/v2/projects/${project}/config`;
+            const headers = {
+              authorization: `Bearer ${accessToken}`,
+              'content-type': 'application/json',
+            };
+            const configResponse = await fetch(configUrl, { headers });
+            if (!configResponse.ok) {
+              throw new Error(`config read failed: ${configResponse.status}`);
+            }
+            const config = await configResponse.json();
+            const domains = Array.isArray(config.authorizedDomains) ? config.authorizedDomains : [];
+            if (domains.includes(domain)) {
+              console.log('authorized domain already present');
+            } else {
+              const updateResponse = await fetch(`${configUrl}?updateMask=authorizedDomains`, {
+                method: 'PATCH',
+                headers,
+                body: JSON.stringify({ authorizedDomains: [...domains, domain] }),
+              });
+              if (!updateResponse.ok) {
+                throw new Error(`config update failed: ${updateResponse.status}`);
+              }
+              console.log('authorized domain added');
+            }
+        run: node --input-type=module -e "$AUTH_DOMAIN_SCRIPT"
+
+      - name: Package dist
+        run: |
+          (cd dist && zip -qr "$RUNNER_TEMP/aiti-$GITHUB_REF_NAME.zip" .)
+          printf 'RELEASE_ASSET=%s\n' "$RUNNER_TEMP/aiti-$GITHUB_REF_NAME.zip" >> "$GITHUB_ENV"
+
+      - name: Deploy to VM
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          ORIGIN_CERT: ${{ secrets.ORIGIN_CERT }}
+          ORIGIN_KEY: ${{ secrets.ORIGIN_KEY }}
+        run: |
+          port="${DEPLOY_PORT:-22}"
+          install -d -m 700 "$HOME/.ssh"
+          umask 077
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$HOME/.ssh/aiti_deploy"
+          chmod 600 "$HOME/.ssh/aiti_deploy"
+          ssh-keyscan -p "$port" -H "$DEPLOY_HOST" > "$HOME/.ssh/known_hosts"
+          staging="$RUNNER_TEMP/aiti-deploy"
+          rm -rf "$staging"
+          mkdir -p "$staging/deploy/nginx"
+          cp -a dist "$staging/dist"
+          cp deploy/setup-vm.sh deploy/publish.sh "$staging/deploy/"
+          cp deploy/nginx/aiti.conf "$staging/deploy/nginx/"
+          printf '%s\n' "$ORIGIN_CERT" > "$staging/origin.pem"
+          printf '%s\n' "$ORIGIN_KEY" > "$staging/origin.key"
+          printf '%s\n' "$GITHUB_REF_NAME" > "$staging/tag"
+          chmod 600 "$staging/origin.pem" "$staging/origin.key"
+          ssh_options=(-i "$HOME/.ssh/aiti_deploy" -p "$port" -o StrictHostKeyChecking=yes -o BatchMode=yes)
+          tar -C "$staging" -czf - . | ssh "${ssh_options[@]}" "ubuntu@$DEPLOY_HOST" "rm -rf /tmp/aiti-deploy && mkdir -p /tmp/aiti-deploy && tar -xzf - -C /tmp/aiti-deploy"
+          ssh "${ssh_options[@]}" "ubuntu@$DEPLOY_HOST" "sudo env ORIGIN_CERT_FILE=/tmp/aiti-deploy/origin.pem ORIGIN_KEY_FILE=/tmp/aiti-deploy/origin.key bash /tmp/aiti-deploy/deploy/setup-vm.sh"
+          ssh "${ssh_options[@]}" "ubuntu@$DEPLOY_HOST" 'sudo bash /tmp/aiti-deploy/deploy/publish.sh /tmp/aiti-deploy/dist "$(cat /tmp/aiti-deploy/tag)"'
+
+      - name: Remove remote staging
+        if: always()
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+        run: |
+          port="${DEPLOY_PORT:-22}"
+          install -d -m 700 "$HOME/.ssh"
+          umask 077
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$HOME/.ssh/aiti_deploy"
+          chmod 600 "$HOME/.ssh/aiti_deploy"
+          ssh -i "$HOME/.ssh/aiti_deploy" -p "$port" -o StrictHostKeyChecking=yes -o BatchMode=yes "ubuntu@$DEPLOY_HOST" "rm -rf /tmp/aiti-deploy" || true
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "$RELEASE_ASSET" --generate-notes --verify-tag

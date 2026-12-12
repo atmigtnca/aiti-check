@@ -19,6 +19,18 @@ npm run e2e         # 에뮬레이터 + 빌드 화면으로 브라우저 시나�
 
 GitHub Actions(`.github/workflows/ci.yml`)가 push·PR마다 `npm ci`, `npm test -- --run`, `npm run build`, `npm run test:emu`, `npm run e2e`를 돈다. 에뮬레이터만 쓰므로 실제 Firebase 값은 필요 없다.
 
+## 배포
+
+`main`에 들어간 커밋에 `v1.2.3` 같은 태그를 붙여 push하면 `.github/workflows/release.yml`이 돈다. 태그 커밋이 `main`의 조상이 아니면 바로 실패한다. 순서는 `npm ci`, `npm test -- --run`, `npm run test:emu`, `npm run build`, Firestore 규칙·인덱스 배포, Auth 승인 도메인 확인, VM 정적 파일 배포, GitHub Release 생성이다.
+
+빌드는 저장소 변수 `VITE_FIREBASE_*`로 실제 프로젝트 값을 넣고 `VITE_USE_EMULATOR`는 비운다. Firebase 배포는 `FIREBASE_SERVICE_ACCOUNT` 서비스 계정으로 `aiti-check-202513715` 프로젝트에 규칙(`firestore.rules`)과 인덱스(`firestore.indexes.json`)만 올린다. Auth 승인 도메인 목록에 `aiti.atmigtnca.dev`가 없으면 기존 목록을 유지한 채 더한다. Functions·Storage·Hosting·App Hosting은 쓰지 않으므로 Spark 요금제 안에서 돈다.
+
+VM 배포는 `deploy/setup-vm.sh`가 nginx와 `/etc/aiti/origin.pem`·`origin.key`를 갖추고, `deploy/publish.sh`가 `dist`를 `/var/www/aiti/releases/<태그>`에 풀어 `/var/www/aiti/current` 링크를 바꾼다. 링크를 바꾼 뒤 `nginx -t`나 reload가 실패하면 이전 릴리스로 되돌리고, 성공하면 최근 5개 릴리스만 남긴다. `https://aiti.atmigtnca.dev`는 443에서 `deploy/nginx/aiti.conf`의 인증서로, `http://aiti.atmigtnca.dev`는 같은 파일을 80에서 서빙한다. `/assets/`는 1년 immutable, `index.html`은 no-cache다.
+
+필요한 저장소 시크릿은 `FIREBASE_SERVICE_ACCOUNT`, `DEPLOY_SSH_KEY`, `DEPLOY_HOST`, `DEPLOY_PORT`(없으면 22), `ORIGIN_CERT`, `ORIGIN_KEY`이고, 저장소 변수는 `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`다. GitHub Release에는 `aiti-<태그>.zip`으로 빌드 결과를 붙인다.
+
+배포 전에 `deploy/check.sh`로 워크플로·셸·nginx 설정을 검사한다.
+
 ## 구조
 
 - `src/engine`: 텍스트 위생, 문서/문단/문장 구조, 어휘·패턴·지표 탐지기, 장르 키트, 점수, 검사 사슬
