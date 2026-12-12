@@ -302,6 +302,22 @@ mark.search-hit { background: var(--highlight-soft); padding: 0 1px; box-shadow:
     font-size: 0.85rem;
     padding: 10px 14px;
   }
+  .auth a,
+  .brand a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  label:has(input[type='checkbox']) {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+  }
+  input[type='checkbox'] {
+    width: 22px;
+    height: 22px;
+  }
   .hits {
     max-height: none;
     overflow: visible;
