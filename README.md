@@ -1,2 +1,41 @@
 # aiti-check
 AI 티 검사기: 한국어 글의 AI 티를 찾고 고쳐 쓰기 프롬프트를 만들어 주는 웹서비스 (초급프로젝트 Term Project)
+
+글을 붙여 넣으면 AI가 쓴 글에 흔한 표현을 규칙으로 찾아 문장별로 표시하고, 걸린 곳마다 이유와 처방을 보여 준다. 그 진단을 담은 고쳐 쓰기 프롬프트를 ChatGPT·Claude·Gemini에 붙여 넣고, 고쳐 온 글을 다시 넣으면 전후를 비교한다. 검사는 전부 브라우저에서 돈다(서버·LLM 호출 없음).
+
+## 실행 · 빌드 · 테스트
+
+Node 18 이상(CI는 Node 20).
+
+```sh
+npm ci              # 의존성 설치
+npm run dev         # 개발 서버 (http://localhost:5173)
+npm test -- --run   # 테스트 한 번 실행 (Vitest)
+npm run build       # 타입 검사 + 정적 빌드 → dist/
+npm run preview     # 빌드 결과 미리 보기
+```
+
+GitHub Actions(`.github/workflows/ci.yml`)가 push·PR마다 `npm ci`, `npm test -- --run`, `npm run build`를 돈다.
+
+## 구조
+
+- `src/engine`: 텍스트 위생, 문서/문단/문장 구조, 어휘·패턴·지표 탐지기, 장르 키트, 점수, 검사 사슬
+- `src/prompt`: 고쳐 쓰기 프롬프트 빌더와 내보내기 템플릿
+- `src/compare`: 전후 비교(변경률, 의미 변경 의심, 새로 생긴 AI 티)
+- `src/state`, `src/ui`: 상태 저장소와 한 페이지 화면
+- `docs/patterns.md`: 디자인 패턴 위치 표
+
+## 가져온 것 / 직접 만든 것
+
+규칙 출처: [epoko77-ai/im-not-ai](https://github.com/epoko77-ai/im-not-ai) 커밋 `06e8c3d` (MIT License, Copyright (c) 2026 epoko77-ai). 원본 LICENSE 전문은 `third_party/im-not-ai/LICENSE`에 있다.
+
+가져온 것 (`third_party/im-not-ai/`에 원본 그대로 복사)
+- `lexicon.json`: 어휘 197개(id, headword, tier, regex, regex_exclude, 장르별 change_when·keep_when·how, skip_genres, restore, 예문)
+- `ai-tell-taxonomy.md`: 패턴 id·이름·심각도·처방 문구의 출처
+- 원본 규약: 정당 용법 제외 창(매치 앞뒤 12자), 직접 인용 안 어휘 제외, 패턴별 횟수 조건
+
+직접 만든 것
+- 패턴 12종(A-2, A-3, A-8, A-9, A-19, C-11, D-1, D-2, D-8, H-4, I-3, J-1)의 정규식과 횟수 조건 표현(`src/engine/rules/taxonomy.ts`). 이름·심각도·처방은 원본 taxonomy에서 옮겼다.
+- 지표 탐지기(쉼표 문장 비율, 연결어미 뒤 쉼표 비율, 같은 종결어미 연속, 문장 길이 균일성)와 임계값
+- 장르 키트(보고서·논문·일반·메일)별 제외 규칙과 임계값, 점수 공식과 등급
+- 고쳐 쓰기 프롬프트 문구, 전후 비교, 화면, 테스트 전부
