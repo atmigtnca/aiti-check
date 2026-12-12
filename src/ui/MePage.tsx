@@ -4,6 +4,7 @@ import { useAuthState } from '../auth/useAuth';
 import { type CheckSummary, formatDay } from '../history/checkModel';
 import { describeCheckError } from '../history/checkRepository';
 import { filterChecks } from '../history/filterChecks';
+import { CHECK_SORTS, type CheckSort, sortChecks } from '../history/sortChecks';
 import { useCheckRepository } from '../history/useChecks';
 import { useDocumentTitle } from './documentTitle';
 
@@ -19,6 +20,7 @@ export function MePage() {
   const [state, setState] = useState<ListState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [query, setQuery] = useState('');
+  const [sort, setSort] = useState<CheckSort>('newest');
 
   useEffect(() => {
     if (!user) return;
@@ -37,7 +39,7 @@ export function MePage() {
     };
   }, [repository, user, attempt]);
 
-  const visible = state.status === 'ready' ? filterChecks(state.records, query) : [];
+  const visible = state.status === 'ready' ? sortChecks(filterChecks(state.records, query), sort) : [];
 
   return (
     <section className="card">
@@ -60,14 +62,24 @@ export function MePage() {
       )}
       {state.status === 'ready' && state.records.length > 0 && (
         <>
-          <label htmlFor="record-search">기록 찾기</label>
-          <input
-            id="record-search"
-            type="search"
-            value={query}
-            placeholder="제목이나 메모로 찾기"
-            onChange={(event) => setQuery(event.target.value)}
-          />
+          <div className="row">
+            <label htmlFor="record-search">기록 찾기</label>
+            <input
+              id="record-search"
+              type="search"
+              value={query}
+              placeholder="제목이나 메모로 찾기"
+              onChange={(event) => setQuery(event.target.value)}
+            />
+            <label htmlFor="record-sort">정렬</label>
+            <select id="record-sort" value={sort} onChange={(event) => setSort(event.target.value as CheckSort)}>
+              {CHECK_SORTS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
           {visible.length === 0 ? (
             <p className="muted">“{query.trim()}”와 맞는 기록이 없습니다.</p>
           ) : (
