@@ -7,6 +7,7 @@ const CONNECTIVE = /[가-힣](?:고|며|지만|면서|아서|어서|는데)(?=[,
 const ENDING = /([가-힣]{1,2})[.?!…]*["'”’)]*$/;
 const DUTY_ENDING = /(?:야\s?(?:한다|합니다|해(?:요)?)|필요가\s?있(?:다|습니다)|요구된(?:다|습니다))\s*[.?!…]*["'”’)\]]*$/;
 const NOUN_PARTICLES = ['으로서', '으로써', '에서는', '에게서', '이라고', '에서', '에게', '에는', '으로', '라도', '부터', '까지', '보다', '처럼', '만큼', '조차', '마저', '이나', '라면', '라고', '은', '는', '이', '가', '을', '를', '의', '에', '도', '와', '과', '로', '만', '나', '든'];
+const SENTENCE_OPENERS = ['또한', '따라서', '그러나', '하지만', '이를 통해', '결론적으로', '첫째', '둘째', '셋째', '넷째', '먼저', '이처럼', '아울러', '나아가', '그런데', '그래서', '다시 말해', '예를 들어'];
 
 export class MetricDetector implements Detector {
   readonly name = 'metric';
@@ -63,6 +64,19 @@ export class MetricDetector implements Detector {
         name: '당위로 끝나는 문단',
         value: dutyParagraphs,
         message: `당위로 끝나는 문단이 ${dutyParagraphs}개입니다. 첫 문단만 남기고 나머지는 당위 문장을 문단 앞·중간으로 옮깁니다.`,
+      });
+    }
+
+    const openerCount = sentences.filter((sentence) =>
+      SENTENCE_OPENERS.some((opener) => sentence.trimStart().startsWith(opener)),
+    ).length;
+    const openerRatio = openerCount / sentences.length;
+    if (openerCount >= 2 && openerRatio > t.openerSentenceRatio) {
+      warnings.push({
+        id: 'M-OPENER',
+        name: '접속사로 시작하는 문장',
+        value: round(openerRatio),
+        message: `문장 ${sentences.length}개 중 ${openerCount}개가 "또한", "따라서" 같은 접속사로 시작합니다. 접속사를 지우고 앞 문장과 이어 붙이거나 순서를 바꿉니다.`,
       });
     }
 
