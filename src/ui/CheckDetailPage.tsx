@@ -6,7 +6,7 @@ import { describeCheckError } from '../history/checkRepository';
 import { useCheckRepository } from '../history/useChecks';
 import type { Rule, Span } from '../engine/types';
 import { reanalyzeRecord } from '../history/recordAnalysis';
-import { detailHits, hitCountNotice } from '../history/detailHits';
+import { detailHits, hitCountNotice, ruleGroups } from '../history/detailHits';
 import { describeRoundTrend, formatDelta, formatRate, roundDraftOf, roundRemaining, roundTrend } from '../history/rounds';
 import { useUserRules } from '../rules/useUserRules';
 import { hasDigestItems, hitDigest } from '../prompt/hitDigest';
@@ -69,6 +69,7 @@ function RecordView({ record, uid, onSaved }: { record: CheckRecord; uid: string
   const { status: copyStatus, copy } = useClipboard();
   const analysis = useMemo(() => reanalyzeRecord(record, userRules), [record, userRules]);
   const hits = detailHits(record, analysis.doc.sentences());
+  const groups = useMemo(() => (hits.source === 'current' ? ruleGroups(hits.hits) : []), [hits]);
   const prompt = useMemo(() => rewritePrompt(analysis), [analysis]);
   const [showMarks, setShowMarks] = useState(false);
   const [pendingJump, setPendingJump] = useState<{ span: Span; sentence: number } | null>(null);
@@ -148,6 +149,31 @@ function RecordView({ record, uid, onSaved }: { record: CheckRecord; uid: string
       <p className="muted" data-testid="detail-hit-notice">
         {hitCountNotice(hits)}
       </p>
+      {groups.length > 1 && (
+        <details className="rule-groups">
+          <summary>
+            규칙 {groups.length}가지 {hits.currentCount}곳을 묶어 보기
+          </summary>
+          <ul>
+            {groups.map((group) => (
+              <li key={group.ruleId}>
+                <button
+                  type="button"
+                  className="link"
+                  data-testid={`detail-group-${group.ruleId}`}
+                  onClick={() => {
+                    setShowMarks(true);
+                    setPendingJump({ span: group.first.span, sentence: group.first.sentence });
+                  }}
+                >
+                  {group.ruleId} {group.name} {group.count}곳
+                </button>
+                <div className="rx">{group.first.span.prescription}</div>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       {hits.source === 'stored' && hits.hits.length > 0 && (
         <ol className="hits">
           {hits.hits.map((hit, index) => (

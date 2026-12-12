@@ -35,3 +35,26 @@ export function hitCountNotice(hits: DetailHits): string {
   if (hits.storedCount === hits.currentCount) return `지금 규칙으로 ${hits.currentCount}곳이 걸렸습니다.`;
   return `저장할 때는 ${hits.storedCount}곳, 지금 규칙으로는 ${hits.currentCount}곳입니다. 규칙이 바뀌었을 수 있습니다.`;
 }
+
+export interface RuleGroup {
+  ruleId: string;
+  name: string;
+  count: number;
+  first: LocatedSpan;
+}
+
+export function ruleGroups(hits: readonly LocatedSpan[]): RuleGroup[] {
+  const groups = new Map<string, RuleGroup>();
+  for (const hit of hits) {
+    const current = groups.get(hit.span.ruleId);
+    if (current) current.count += 1;
+    else groups.set(hit.span.ruleId, { ruleId: hit.span.ruleId, name: hit.span.name, count: 1, first: hit });
+  }
+  return [...groups.values()].sort(
+    (left, right) =>
+      right.count - left.count ||
+      left.first.sentence - right.first.sentence ||
+      left.first.span.start - right.first.span.start ||
+      left.ruleId.localeCompare(right.ruleId),
+  );
+}
