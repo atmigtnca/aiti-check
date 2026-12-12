@@ -12,6 +12,7 @@ import { AnalysisStore } from './state/analysisStore';
 import { readDraft } from './state/draftStorage';
 import { StoreContext } from './state/useAnalysisStore';
 import { App } from './ui/App';
+import { OfflineNotice } from './ui/OfflineNotice';
 import './ui/app.css';
 
 const draft = readDraft(window.localStorage);
@@ -30,6 +31,7 @@ createRoot(document.getElementById('root')!).render(
         <RuleSetRepositoryContext.Provider value={ruleSets}>
           <StoreContext.Provider value={store}>
             <BrowserRouter>
+              <OfflineNotice />
               <App />
             </BrowserRouter>
           </StoreContext.Provider>
