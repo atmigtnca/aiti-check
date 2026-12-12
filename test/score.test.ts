@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { WEIGHTS, computeScore, spanWeight } from '../src/engine/score';
+import { WEIGHTS, computeScore, gradeGap, spanWeight } from '../src/engine/score';
 
 describe('점수 공식', () => {
   it('가중치는 S1 3, S2 2, S3 1, change 2, conditional 1', () => {
@@ -21,5 +21,16 @@ describe('점수 공식', () => {
     expect(computeScore([{ weight: 2.99 }], text).grade).toBe('보통');
     expect(computeScore([{ weight: 3 }], text).grade).toBe('높음');
     expect(computeScore([], '').per100).toBe(0);
+  });
+
+  it('다음 등급까지 넘게 줄여야 하는 점수를 등급별로 알려 준다', () => {
+    expect(gradeGap({ total: 7, per100: 4.9, grade: '높음' })).toEqual({ grade: '보통', points: 1.9 });
+    expect(gradeGap({ total: 5, per100: 2, grade: '보통' })).toEqual({ grade: '낮음', points: 1 });
+    expect(gradeGap({ total: 0, per100: 0, grade: '낮음' })).toBeNull();
+  });
+
+  it('경계에 딱 걸린 점수는 0.01점 넘게 줄여야 등급이 바뀐다고 본다', () => {
+    expect(gradeGap({ total: 3, per100: 3, grade: '높음' })?.points).toBe(0.01);
+    expect(gradeGap({ total: 1, per100: 1, grade: '보통' })?.points).toBe(0.01);
   });
 });

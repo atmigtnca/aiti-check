@@ -10,6 +10,7 @@ import { HitList } from './HitList';
 import { PromptPanel } from './PromptPanel';
 import { ReportDownload } from './ReportDownload';
 import { SavePanel } from './SavePanel';
+import { ScoreExplainer } from './ScoreExplainer';
 import { useDocumentTitle } from './documentTitle';
 
 const EXAMPLE_TEXT = '이 문제에 있어 가장 중요한 것은 효율성이다. 또한, 이를 통해 우리는 결론적으로 더 나은 결과를 얻을 수 있다.';
@@ -96,6 +97,7 @@ export function CheckPage() {
               </p>
               <ReportDownload result={live} />
             </div>
+            <ScoreExplainer score={live.score} text={live.text} />
             {live.warnings.length > 0 && (
               <ul className="warnings">
                 {live.warnings.map((w) => (
