@@ -18,6 +18,7 @@ import { markdownList } from '../history/listExport';
 import { paginate } from '../history/paginate';
 import { recordStats } from '../history/recordStats';
 import { useLoadable } from '../history/useLoadable';
+import { LoadFailure } from './LoadFailure';
 import { SearchText } from './SearchText';
 import { CHECK_SORTS, type CheckSort, sortChecks } from '../history/sortChecks';
 import { useCheckRepository } from '../history/useChecks';
@@ -138,16 +139,7 @@ export function MePage() {
     <section className="card">
       <h2>내 기록</h2>
       {state.status === 'loading' && <p className="muted">기록을 불러오는 중…</p>}
-      {state.status === 'error' && (
-        <>
-          <p role="alert" className="warn">
-            {state.message}
-          </p>
-          <button type="button" onClick={retry}>
-            다시 시도
-          </button>
-        </>
-      )}
+      {state.status === 'error' && <LoadFailure message={state.message} code={state.code} onRetry={retry} />}
       {state.status === 'ready' && records.length === 0 && (
         <p className="muted">
           아직 저장한 기록이 없습니다. <Link to="/">검사 화면</Link>에서 글을 검사하고 저장해 보세요.

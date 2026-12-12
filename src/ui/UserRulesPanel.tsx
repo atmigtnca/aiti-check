@@ -12,6 +12,7 @@ import {
 } from '../rules/ruleSetModel';
 import { describeRuleSetError } from '../rules/ruleSetRepository';
 import { useRuleSetRepository } from '../rules/useRuleSets';
+import { LoadFailure } from './LoadFailure';
 import { RulePreview } from './RulePreview';
 
 const EMPTY_DRAFT: RuleSetDraft = {
@@ -120,16 +121,7 @@ export function UserRulesPanel() {
         정규식을 직접 만들어 검사에 더합니다. 정답 예문은 걸리고 오답 예문은 걸리지 않아야 저장됩니다. 저장한 규칙은 기본 규칙과 함께 형광펜과 걸린 항목에 표시됩니다.
       </p>
       {state.status === 'loading' && <p className="muted">규칙을 불러오는 중…</p>}
-      {state.status === 'error' && (
-        <>
-          <p role="alert" className="warn">
-            {state.message}
-          </p>
-          <button type="button" onClick={retry}>
-            다시 시도
-          </button>
-        </>
-      )}
+      {state.status === 'error' && <LoadFailure message={state.message} code={state.code} onRetry={retry} />}
       {state.status === 'ready' && saved.length === 0 && <p className="muted">아직 만든 규칙이 없습니다.</p>}
       {saved.length > 0 && (
         <ul className="rule-list">
