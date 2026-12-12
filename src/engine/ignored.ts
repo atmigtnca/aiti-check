@@ -8,6 +8,12 @@ export function hiddenSpans(result: Pick<AnalysisResult, 'spans'>, ignored: Read
   return result.spans.filter((span) => ignored.has(spanKey(span)));
 }
 
+export function ignoringRule(ignored: ReadonlySet<string>, spans: readonly Span[], ruleId: string): ReadonlySet<string> {
+  const next = new Set(ignored);
+  for (const span of spans) if (span.ruleId === ruleId) next.add(spanKey(span));
+  return next;
+}
+
 export function visibleResult(result: AnalysisResult, ignored: ReadonlySet<string>): AnalysisResult {
   if (ignored.size === 0) return result;
   const spans = result.spans.filter((span) => !ignored.has(spanKey(span)));

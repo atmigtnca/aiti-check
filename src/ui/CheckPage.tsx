@@ -1,7 +1,7 @@
 import { prioritySentences } from '../engine/priority';
 import { repeatedRules } from '../engine/ruleFrequency';
 import { GENRES, type Genre, type Span } from '../engine/types';
-import { hiddenSpans, visibleResult } from '../engine/ignored';
+import { hiddenSpans, ignoringRule, visibleResult } from '../engine/ignored';
 import { MAX_TEXT_LENGTH } from '../history/checkModel';
 import { clearDraft } from '../state/draftStorage';
 import { useEffect, useMemo, useState } from 'react';
@@ -35,7 +35,7 @@ export function CheckPage() {
   const live = state.result && !state.stale ? state.result : null;
   const counted = useMemo(() => (live ? visibleResult(live, state.ignored) : null), [live, state.ignored]);
   const ignoredCount = live && counted ? live.spans.length - counted.spans.length : 0;
-  const repeated = live ? repeatedRules(live.spans) : [];
+  const repeated = counted ? repeatedRules(counted.spans) : [];
   const priorities = live ? prioritySentences(live, state.ignored) : [];
   const spansBySentence = new Map<number, Span[]>();
   if (live) {
@@ -168,7 +168,21 @@ export function CheckPage() {
               </div>
               {repeated.length > 0 && (
                 <p className="muted" data-testid="repeated-rules">
-                  반복된 규칙: {repeated.map((rule) => `${rule.ruleId} ${rule.name} ${rule.count}회`).join(' · ')}
+                  반복된 규칙:{' '}
+                  {repeated.map((rule, index) => (
+                    <span key={rule.ruleId}>
+                      {index > 0 ? ' · ' : ''}
+                      {rule.ruleId} {rule.name} {rule.count}회{' '}
+                      <button
+                        type="button"
+                        className="link"
+                        aria-label={`${rule.ruleId} ${rule.name} 모두 무시`}
+                        onClick={() => store.setIgnored(ignoringRule(state.ignored, live.spans, rule.ruleId))}
+                      >
+                        모두 무시
+                      </button>
+                    </span>
+                  ))}
                 </p>
               )}
               <HitList result={live} ignored={state.ignored} />
