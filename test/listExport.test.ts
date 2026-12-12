@@ -43,6 +43,13 @@ describe('내 기록 Markdown 목록', () => {
     expect(md).not.toContain('- 보관된 기록');
   });
 
+  it('거른 조건을 머리에 한 줄로 적고, 조건이 없으면 줄을 만들지 않는다', () => {
+    const md = markdownList([record()], DAY, '장르 논문 · 정렬 제목순');
+    expect(md).toContain('- 조건: 장르 논문 · 정렬 제목순');
+    expect(md.indexOf('- 조건:')).toBeLessThan(md.indexOf('- 평균 '));
+    expect(markdownList([record()], DAY)).not.toContain('- 조건:');
+  });
+
   it('보관된 기록이 있으면 요약에 그 수를 적는다', () => {
     const md = markdownList([record({ archived: true }), record({ id: 'b' }), record({ id: 'c', archived: true })], DAY);
     expect(md).toContain('- 보관된 기록 2개');

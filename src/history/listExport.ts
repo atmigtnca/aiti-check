@@ -14,8 +14,15 @@ function summaryLines(records: readonly CheckSummary[]): string[] {
   ];
 }
 
-export function markdownList(records: readonly CheckSummary[], generatedAt: number = Date.now()): string {
-  const lines = ['# 내 검사 기록', '', `- 기록 ${records.length}개 · ${formatDay(generatedAt)} 기준`, ...summaryLines(records), ''];
+export function markdownList(records: readonly CheckSummary[], generatedAt: number = Date.now(), criteria = ''): string {
+  const lines = [
+    '# 내 검사 기록',
+    '',
+    `- 기록 ${records.length}개 · ${formatDay(generatedAt)} 기준`,
+    ...(criteria === '' ? [] : [`- 조건: ${criteria}`]),
+    ...summaryLines(records),
+    '',
+  ];
   if (records.length === 0) {
     lines.push('저장한 기록이 없습니다.');
     return lines.join('\n');

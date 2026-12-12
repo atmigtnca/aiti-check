@@ -14,6 +14,7 @@ import {
   hasRecordFilter,
   narrowChecks,
 } from '../history/recordFilters';
+import { listCriteria } from '../history/exportCriteria';
 import { markdownList } from '../history/listExport';
 import { paginate } from '../history/paginate';
 import { recordStats } from '../history/recordStats';
@@ -68,7 +69,8 @@ export function MePage() {
 
   const downloadList = (): void => {
     try {
-      downloadText(`ai-ti-records-${dayStamp()}.md`, markdownList(visible), 'text/markdown;charset=utf-8');
+      const criteria = listCriteria({ query, genre: genreFilter, grade: gradeFilter, sort });
+      downloadText(`ai-ti-records-${dayStamp()}.md`, markdownList(visible, Date.now(), criteria), 'text/markdown;charset=utf-8');
       setListStatus({ tone: 'good', text: '기록 목록을 내려받았습니다.' });
     } catch {
       setListStatus({ tone: 'warn', text: '기록 목록을 만들지 못했습니다. 잠시 후 다시 시도해 주세요.' });
