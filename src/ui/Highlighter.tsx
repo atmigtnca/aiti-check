@@ -1,6 +1,7 @@
 import type { AnalysisResult } from '../engine/pipeline';
 import type { Span } from '../engine/types';
 import { spanKey } from '../prompt/promptBuilder';
+import { markId } from './markAnchor';
 
 function level(span: Span): string {
   if (span.source === 'lexicon') return span.tier === 'change' ? 's2' : 's3';
@@ -20,7 +21,7 @@ export function Highlighter({ result, ignored }: { result: AnalysisResult; ignor
               if (span.start > cursor) parts.push(<span key={cursor}>{result.text.slice(cursor, span.start)}</span>);
               const end = Math.min(span.end, s.end);
               parts.push(
-                <mark key={span.start} className={level(span)} title={`${span.ruleId} ${span.name}`}>
+                <mark key={span.start} id={markId(span)} className={level(span)} title={`${span.ruleId} ${span.name}`}>
                   {result.text.slice(span.start, end)}
                   <span className="sr-only"> ({span.ruleId} {span.name})</span>
                 </mark>,
