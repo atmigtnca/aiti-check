@@ -11,9 +11,11 @@ import {
   editFromRule,
 } from '../rules/ruleSetModel';
 import { describeRuleSetError } from '../rules/ruleSetRepository';
+import { filterRuleSets } from '../rules/ruleSetSearch';
 import { useRuleSetRepository } from '../rules/useRuleSets';
 import { LoadFailure } from './LoadFailure';
 import { RulePreview } from './RulePreview';
+import { SearchText } from './SearchText';
 
 const EMPTY_DRAFT: RuleSetDraft = {
   name: '',
@@ -25,6 +27,8 @@ const EMPTY_DRAFT: RuleSetDraft = {
 };
 
 const NO_RULES: RuleSetRecord[] = [];
+
+const RULE_FIND_THRESHOLD = 4;
 
 function editOf(rule: RuleSetRecord, shared: boolean, memberIds: string[]): RuleSetEdit {
   return {
@@ -53,7 +57,10 @@ export function UserRulesPanel() {
   const [message, setMessage] = useState<{ tone: 'good' | 'warn'; text: string } | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
   const saved = state.status === 'ready' ? state.value : NO_RULES;
+  const visible = filterRuleSets(saved, query);
+  const searching = query.trim() !== '';
 
   const update = (patch: Partial<RuleSetDraft>): void => setDraft({ ...draft, ...patch });
 
@@ -123,16 +130,46 @@ export function UserRulesPanel() {
       {state.status === 'loading' && <p className="muted">규칙을 불러오는 중…</p>}
       {state.status === 'error' && <LoadFailure message={state.message} code={state.code} onRetry={retry} />}
       {state.status === 'ready' && saved.length === 0 && <p className="muted">아직 만든 규칙이 없습니다.</p>}
-      {saved.length > 0 && (
-        <ul className="rule-list">
-          {saved.map((rule) => (
+      {saved.length > RULE_FIND_THRESHOLD && (
+        <div className="row">
+          <label htmlFor="user-rule-search">내 규칙 찾기</label>
+          <input
+            id="user-rule-search"
+            type="search"
+            value={query}
+            placeholder="이름·정규식·처방에 있는 말"
+            onChange={(event) => setQuery(event.target.value)}
+          />
+          {searching && (
+            <button type="button" onClick={() => setQuery('')}>
+              찾기 지우기
+            </button>
+          )}
+        </div>
+      )}
+      {saved.length > 0 && visible.length < saved.length && (
+        <p className="muted" aria-live="polite">
+          규칙 {saved.length}개 중 {visible.length}개
+        </p>
+      )}
+      {saved.length > 0 && visible.length === 0 && (
+        <p className="muted">‘{query.trim()}’에 맞는 규칙이 없습니다. 이름·정규식·처방에 있는 말로 찾아보세요.</p>
+      )}
+      {visible.length > 0 && (
+        <ul className="rule-list" aria-label="내 규칙 목록">
+          {visible.map((rule) => (
             <li key={rule.id}>
               <p>
-                <strong>{rule.name}</strong> <span className="muted">{rule.genre}</span>
+                <strong>
+                  <SearchText text={rule.name} query={query} />
+                </strong>{' '}
+                <span className="muted">{rule.genre}</span>
                 {rule.ownerId !== user?.uid && <span className="badge"> 공유받음</span>}
               </p>
               <p className="rx">
-                <code>{rule.pattern}</code>
+                <code>
+                  <SearchText text={rule.pattern} query={query} />
+                </code>
               </p>
               <p className="rule-prescription">{rule.prescription}</p>
               <p className="muted">
