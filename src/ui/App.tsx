@@ -8,7 +8,10 @@ import { TopBar } from './TopBar';
 
 export function App() {
   return (
-    <main>
+    <main id="main" tabIndex={-1}>
+      <a className="skip-link" href="#main">
+        본문으로 건너뛰기
+      </a>
       <TopBar />
       <Routes>
         <Route path="/" element={<CheckPage />} />
