@@ -28,6 +28,12 @@ test('글 검사, 저장, 목록·새로고침 유지, 제목 수정, 삭제', a
 
   await page.getByRole('button', { name: '기록 저장' }).click();
   await expect(page.getByText('저장됨')).toBeVisible();
+  await expect(page.getByLabel('저장할 제목')).toHaveValue('');
+  await page.getByLabel('저장할 제목').fill('가'.repeat(81));
+  await expect(page.getByRole('alert')).toContainText('제목은 80자까지 쓸 수 있습니다.');
+  await expect(page.getByRole('button', { name: '기록 저장' })).toBeDisabled();
+  await page.getByLabel('저장할 제목').fill('');
+  await expect(page.getByLabel('저장할 제목')).toHaveValue('');
   await expect(page.getByRole('link', { name: '내 기록에서 보기' })).toBeVisible();
   await expect(page.getByRole('button', { name: '기록 저장' })).toBeDisabled();
   await page.screenshot({ path: `${SHOTS}/10-history-02-saved.png`, fullPage: true });
