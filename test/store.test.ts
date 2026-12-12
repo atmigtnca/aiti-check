@@ -28,6 +28,39 @@ describe('AnalysisStore', () => {
     expect(store.getState().ignored.has(key)).toBe(false);
   });
 
+  it('무시한 지적은 같은 글을 다시 검사해도 남는다', () => {
+    const store = new AnalysisStore({ text: '결론적으로 좋다.' });
+    store.check();
+    const key = spanKey(store.getState().result!.spans[0]);
+    store.setIgnored(new Set([key]));
+    store.check();
+    expect(store.getState().ignored.has(key)).toBe(true);
+    expect(store.getState().ignoredSourceText).toBe('결론적으로 좋다.');
+  });
+
+  it('글을 고쳐 다시 검사하면 무시는 사라진다', () => {
+    const store = new AnalysisStore({ text: '결론적으로 좋다.' });
+    store.check();
+    store.setIgnored(new Set([spanKey(store.getState().result!.spans[0])]));
+    store.setText('결론적으로 좋다. 더 쓴다.');
+    store.check();
+    expect(store.getState().ignored.size).toBe(0);
+    expect(store.getState().ignoredSourceText).toBeNull();
+  });
+
+  it('초안에서 복원한 무시는 첫 검사에도 남는다', () => {
+    const first = new AnalysisStore({ text: '결론적으로 좋다.' });
+    first.check();
+    const key = spanKey(first.getState().result!.spans[0]);
+    const restored = new AnalysisStore({
+      text: '결론적으로 좋다.',
+      ignored: new Set([key]),
+      ignoredSourceText: '결론적으로 좋다.',
+    });
+    restored.check();
+    expect(restored.getState().ignored.has(key)).toBe(true);
+  });
+
   it('고친 글을 비교한다', () => {
     const store = new AnalysisStore({ text: '결론적으로 좋다.' });
     store.setRevised('좋다.');

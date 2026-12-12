@@ -20,7 +20,16 @@ import './ui/app.css';
 
 const draft = readDraft(window.localStorage);
 const store = new AnalysisStore(
-  draft ? { text: draft.text, genre: draft.genre, revised: draft.revised, restoredDraft: true } : {},
+  draft
+    ? {
+        text: draft.text,
+        genre: draft.genre,
+        revised: draft.revised,
+        ignored: new Set(draft.ignored),
+        ignoredSourceText: draft.ignored?.length ? draft.text : null,
+        restoredDraft: true,
+      }
+    : {},
 );
 const facade = new FirebaseFacade();
 const auth = new AuthStore(facade);

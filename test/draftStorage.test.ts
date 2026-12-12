@@ -54,6 +54,28 @@ describe('초안 저장', () => {
     expect(() => clearDraft(storage)).not.toThrow();
   });
 
+  it('무시한 지적 키도 초안에 담아 되읽는다', () => {
+    const storage = new MemoryStorage();
+    writeDraft(storage, { ...SNAPSHOT, ignored: ['D-1:0:6', 'A-3:8:12'] });
+    expect(readDraft(storage)).toEqual({ ...SNAPSHOT, ignored: ['D-1:0:6', 'A-3:8:12'] });
+  });
+
+  it('무시 목록에서 문자열이 아닌 값과 빈 키를 걸러 내고 500개까지만 담는다', () => {
+    const storage = new MemoryStorage();
+    storage.setItem(
+      DRAFT_STORAGE_KEY,
+      JSON.stringify({ text: '글', genre: '일반', revised: '', ignored: [3, '', 'A-1:0:1', null] }),
+    );
+    expect(readDraft(storage)?.ignored).toEqual(['A-1:0:1']);
+    writeDraft(storage, {
+      text: '글',
+      genre: '일반',
+      revised: '',
+      ignored: Array.from({ length: 600 }, (_, i) => `A-1:${i}:${i + 1}`),
+    });
+    expect(readDraft(storage)?.ignored).toHaveLength(500);
+  });
+
   it('20만 자를 넘는 글은 앞부분만 남겨 브라우저 저장 공간을 지킨다', () => {
     const storage = new MemoryStorage();
     writeDraft(storage, { text: '가'.repeat(200_005), genre: '일반', revised: '' });

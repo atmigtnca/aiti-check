@@ -9,7 +9,8 @@ export function useDraftAutosave(store: AnalysisStore): void {
     let timer: number | undefined;
     const persist = () => {
       const state = store.getState();
-      writeDraft(window.localStorage, { text: state.text, genre: state.genre, revised: state.revised });
+      const ignored = state.ignoredSourceText === state.text ? [...state.ignored] : [];
+      writeDraft(window.localStorage, { text: state.text, genre: state.genre, revised: state.revised, ignored });
     };
     const unsubscribe = store.subscribe(() => {
       window.clearTimeout(timer);
