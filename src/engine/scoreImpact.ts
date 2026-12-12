@@ -1,5 +1,6 @@
 import type { AnalysisResult } from './pipeline';
-import { computeScore, type Score } from './score';
+import { GRADE_LIMITS, type Grade, type Score, computeScore, gradeGap } from './score';
+import type { Span } from './types';
 
 export interface RuleImpact {
   ruleId: string;
@@ -11,6 +12,46 @@ export interface RuleImpact {
 }
 
 export const IMPACT_LIMIT = 3;
+export const PLAN_RULE_LIMIT = 3;
+
+export interface GradePlanRule {
+  ruleId: string;
+  name: string;
+  hits: number;
+}
+
+export interface GradePlan {
+  grade: Grade;
+  points: number;
+  hits: number;
+  weight: number;
+  rules: GradePlanRule[];
+}
+
+export function nextGradePlan(result: {
+  spans: readonly Pick<Span, 'ruleId' | 'name' | 'weight'>[];
+  bodyChars: number;
+  score: Score;
+}): GradePlan | null {
+  const gap = gradeGap(result.score);
+  if (gap === null) return null;
+  const limit = gap.grade === '보통' ? GRADE_LIMITS.mid : GRADE_LIMITS.low;
+  const ordered = [...result.spans].sort((left, right) => right.weight - left.weight);
+  let removed = 0;
+  for (let count = 1; count <= ordered.length; count += 1) {
+    removed += ordered[count - 1].weight;
+    const per100 = Math.round(((result.score.total - removed) / result.bodyChars) * 10000) / 100;
+    if (per100 >= limit) continue;
+    const rules = new Map<string, GradePlanRule>();
+    for (const span of ordered.slice(0, count)) {
+      const current = rules.get(span.ruleId);
+      if (current) current.hits += 1;
+      else rules.set(span.ruleId, { ruleId: span.ruleId, name: span.name, hits: 1 });
+    }
+    return { grade: gap.grade, points: gap.points, hits: count, weight: removed, rules: [...rules.values()].slice(0, PLAN_RULE_LIMIT) };
+  }
+  return null;
+}
 
 interface RuleTotal {
   name: string;
