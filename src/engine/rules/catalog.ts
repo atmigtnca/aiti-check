@@ -42,6 +42,18 @@ export function ruleCatalog(genre: Genre): CatalogRule[] {
   ];
 }
 
+export const RULE_WINDOW_SIZE = 30;
+
+export interface RuleWindow {
+  visible: CatalogRule[];
+  remaining: number;
+}
+
+export function ruleWindow(rules: readonly CatalogRule[], limit: number): RuleWindow {
+  const bounded = Number.isFinite(limit) ? Math.max(0, Math.min(rules.length, Math.trunc(limit))) : 0;
+  return { visible: rules.slice(0, bounded), remaining: rules.length - bounded };
+}
+
 export function searchRules(rules: readonly CatalogRule[], query: string, kind: RuleKindFilter): CatalogRule[] {
   const needle = query.trim().toLowerCase();
   return rules.filter(
