@@ -21,6 +21,9 @@ test('검사, 원문 수정 시 결과 잠금, 다시 검사, 프롬프트 복�
   await expect(page.getByRole('status')).toContainText('걸린 곳');
   await expect(page.getByTestId('repeated-rules')).toContainText('A-3');
   await expect(page.getByTestId('repeated-rules')).toContainText('3회');
+  await expect(page.getByTestId('priority-sentences')).toContainText('먼저 고칠 문장');
+  await page.getByTestId('priority-sentences').locator('button').first().click();
+  await expect(page.locator('mark.flash, .sentence.flash')).toHaveCount(1);
   await page.locator('.score-detail summary').click();
   await expect(page.locator('.score-detail')).toContainText('등급 경계');
   await expect(page.locator('.score-detail')).toContainText('가중치');

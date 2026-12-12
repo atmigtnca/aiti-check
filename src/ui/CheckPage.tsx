@@ -1,5 +1,6 @@
+import { prioritySentences } from '../engine/priority';
 import { repeatedRules } from '../engine/ruleFrequency';
-import { GENRES, type Genre } from '../engine/types';
+import { GENRES, type Genre, type Span } from '../engine/types';
 import { MAX_TEXT_LENGTH } from '../history/checkModel';
 import { clearDraft } from '../state/draftStorage';
 import { useAnalysisState, useStore } from '../state/useAnalysisStore';
@@ -7,6 +8,7 @@ import { ComparePanel } from './ComparePanel';
 import { Highlighter } from './Highlighter';
 import { HitDigestCopy } from './HitDigestCopy';
 import { HitList } from './HitList';
+import { PriorityList } from './PriorityList';
 import { PromptPanel } from './PromptPanel';
 import { ReportDownload } from './ReportDownload';
 import { SavePanel } from './SavePanel';
@@ -21,6 +23,11 @@ export function CheckPage() {
   const state = useAnalysisState();
   const live = state.result && !state.stale ? state.result : null;
   const repeated = live ? repeatedRules(live.spans) : [];
+  const priorities = live ? prioritySentences(live, state.ignored) : [];
+  const spansBySentence = new Map<number, Span[]>();
+  if (live) {
+    for (const sentence of live.doc.sentences()) spansBySentence.set(sentence.index, sentence.spans());
+  }
   const startFresh = () => {
     clearDraft(window.localStorage);
     store.clearAll();
@@ -98,6 +105,7 @@ export function CheckPage() {
               <ReportDownload result={live} />
             </div>
             <ScoreExplainer score={live.score} text={live.text} />
+            <PriorityList sentences={priorities} spansBySentence={spansBySentence} />
             {live.warnings.length > 0 && (
               <ul className="warnings">
                 {live.warnings.map((w) => (
