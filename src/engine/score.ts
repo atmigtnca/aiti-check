@@ -38,9 +38,8 @@ export function gradeGap(score: Score): GradeGap | null {
   return { grade: target, points: points <= 0 ? 0.01 : points };
 }
 
-export function computeScore(spans: Pick<Span, 'weight'>[], text: string): Score {
+export function computeScore(spans: Pick<Span, 'weight'>[], chars: number): Score {
   const total = spans.reduce((n, s) => n + s.weight, 0);
-  const chars = text.replace(/\s/g, '').length;
   const per100 = chars === 0 ? 0 : Math.round((total / chars) * 10000) / 100;
   const grade: Grade = per100 < GRADE_LIMITS.low ? '낮음' : per100 < GRADE_LIMITS.mid ? '보통' : '높음';
   return { total, per100, grade };

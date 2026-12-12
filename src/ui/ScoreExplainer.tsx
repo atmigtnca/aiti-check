@@ -4,8 +4,8 @@ import { GRADE_LIMITS, WEIGHTS, gradeGap } from '../engine/score';
 import { ruleScoreImpacts } from '../engine/scoreImpact';
 
 export function ScoreExplainer({ result, ignoredCount }: { result: AnalysisResult; ignoredCount: number }) {
-  const { score, text } = result;
-  const chars = text.replace(/\s/g, '').length;
+  const { score, bodyChars } = result;
+  const scope = result.hasMarkup ? '코드·표·링크 주소를 뺀 본문' : '공백을 뺀';
   const gap = gradeGap(score);
   const impacts = useMemo(() => ruleScoreImpacts(result), [result]);
   return (
@@ -17,10 +17,14 @@ export function ScoreExplainer({ result, ignoredCount }: { result: AnalysisResul
             무시한 지적 {ignoredCount}곳은 점수·등급·걸린 곳 수에서 빼고 셉니다. 무시를 풀면 다시 들어갑니다.
           </li>
         )}
-        <li>
-          공백을 뺀 {chars.toLocaleString('en-US')}자에 걸린 항목 가중치 합 {score.total}을 비율로 환산합니다: {score.total} ÷ {chars.toLocaleString('en-US')} × 100 ={' '}
-          {score.per100}점
-        </li>
+        {bodyChars === 0 ? (
+          <li>검사할 본문 글자가 없어 걸린 항목을 더해도 점수는 0점입니다.</li>
+        ) : (
+          <li>
+            {scope} {bodyChars.toLocaleString('en-US')}자에 걸린 항목 가중치 합 {score.total}을 비율로 환산합니다: {score.total} ÷{' '}
+            {bodyChars.toLocaleString('en-US')} × 100 = {score.per100}점
+          </li>
+        )}
         <li>
           가중치: 패턴 {['S1', 'S2', 'S3'].map((key) => `${key} ${WEIGHTS[key as 'S1' | 'S2' | 'S3']}`).join(' · ')} · 어휘 우선 {WEIGHTS.change} · 조건부{' '}
           {WEIGHTS.conditional}
