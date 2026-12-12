@@ -68,3 +68,34 @@ test('가입, 새로고침 유지, 로그아웃, 보호 화면, 로그인 복귀
   await expect(page.getByRole('link', { name: EMAIL })).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/09-back-to-me.png`, fullPage: true });
 });
+
+test('비밀번호 재설정 메일을 요청하고 로그인으로 돌아온다', async ({ page }) => {
+  const email = `reset-${Date.now()}@example.com`;
+  await page.goto('/login');
+  await page.getByRole('button', { name: '처음이신가요? 가입하기' }).click();
+  await page.getByLabel('이메일').fill(email);
+  await page.getByLabel('비밀번호').fill(PASSWORD);
+  await page.getByRole('button', { name: '가입하기' }).click();
+  await expect(page.getByRole('link', { name: email })).toBeVisible();
+  await page.getByRole('button', { name: '로그아웃' }).click();
+  await page.goto('/login');
+
+  await page.getByRole('button', { name: '비밀번호를 잊으셨나요?' }).click();
+  await expect(page.getByRole('heading', { name: '비밀번호 재설정' })).toBeVisible();
+  await expect(page).toHaveTitle('비밀번호 재설정 · AI 티 검사기');
+  await page.getByLabel('이메일').fill(email);
+  await page.getByRole('button', { name: '재설정 메일 받기' }).click();
+  await expect(page.getByRole('status')).toContainText(`${email}로 재설정 메일을 보냈습니다`);
+  await expect(page.getByRole('button', { name: '다시 보내기' })).toBeEnabled();
+  await page.screenshot({ path: `${SHOTS}/10-reset-sent.png`, fullPage: true });
+
+  const unknown = `nobody-${Date.now()}@example.com`;
+  await page.getByLabel('이메일').fill(unknown);
+  await expect(page.getByRole('button', { name: '재설정 메일 받기' })).toBeVisible();
+  await page.getByRole('button', { name: '재설정 메일 받기' }).click();
+  await expect(page.getByRole('status')).toContainText('로 재설정 메일을 보냈습니다');
+
+  await page.getByRole('button', { name: '로그인으로 돌아가기' }).click();
+  await expect(page.getByRole('heading', { name: '로그인' })).toBeVisible();
+  await expect(page.getByLabel('이메일')).toHaveValue(unknown);
+});
