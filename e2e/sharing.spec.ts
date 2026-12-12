@@ -15,7 +15,7 @@ test.beforeAll(() => {
 async function signUp(page: import('@playwright/test').Page, email: string): Promise<void> {
   await page.goto('/login');
   await page.getByRole('button', { name: '처음이신가요? 가입하기' }).click();
-  await page.getByLabel('이메일').fill(email);
+  await page.getByRole('textbox', { name: '이메일' }).fill(email);
   await page.getByLabel('비밀번호').fill(PASSWORD);
   await page.getByRole('button', { name: '가입하기' }).click();
   await expect(page).toHaveURL(/\/$/);
@@ -23,7 +23,7 @@ async function signUp(page: import('@playwright/test').Page, email: string): Pro
 
 async function signIn(page: import('@playwright/test').Page, email: string): Promise<void> {
   await page.goto('/login');
-  await page.getByLabel('이메일').fill(email);
+  await page.getByRole('textbox', { name: '이메일' }).fill(email);
   await page.getByLabel('비밀번호').fill(PASSWORD);
   await page.getByRole('button', { name: '로그인' }).click();
   await expect(page).toHaveURL(/\/$/);
