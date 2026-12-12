@@ -1,7 +1,9 @@
+import { compareDigest } from '../compare/compareDigest';
 import { remainingRules } from '../compare/remaining';
 import type { AnalysisState } from '../state/analysisStore';
 import { useStore } from '../state/useAnalysisStore';
 import { Highlighter } from './Highlighter';
+import { useClipboard } from './useClipboard';
 
 const NO_IGNORED: ReadonlySet<string> = new Set();
 
@@ -9,6 +11,7 @@ export function ComparePanel({ state }: { state: AnalysisState }) {
   const store = useStore();
   const c = state.comparison;
   const remaining = c ? remainingRules(c.after) : [];
+  const { status: copyStatus, copy } = useClipboard();
   return (
     <section className="card">
       <h2>전후 비교</h2>
@@ -39,6 +42,24 @@ export function ComparePanel({ state }: { state: AnalysisState }) {
           )}
           <p>줄어든 항목: {c.reduced.map((d) => `${d.ruleId} ${d.before}→${d.after}`).join(', ') || '없음'}</p>
           <p>새로 생긴 항목: {c.added.map((d) => `${d.ruleId} ${d.before}→${d.after}`).join(', ') || '없음'}</p>
+          <div className="row">
+            <button
+              type="button"
+              onClick={() =>
+                void copy(compareDigest(c), {
+                  done: '비교 결과를 복사했습니다.',
+                  failed: '복사하지 못했습니다. 비교 결과를 직접 선택해 복사해 주세요.',
+                })
+              }
+            >
+              비교 결과 복사
+            </button>
+            {copyStatus && (
+              <p role={copyStatus.tone === 'warn' ? 'alert' : 'status'} className={copyStatus.tone}>
+                {copyStatus.text}
+              </p>
+            )}
+          </div>
           <p data-testid="compare-remaining">
             {c.after.spans.length === 0
               ? '고친 글에 남은 AI 티가 없습니다.'
