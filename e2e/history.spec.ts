@@ -109,6 +109,20 @@ test('글 검사, 저장, 목록·새로고침 유지, 제목 수정, 삭제', a
   await expect(page.locator('.record-title')).toHaveText('직접 붙인 제목');
   await expect(page.locator('.record-memo')).toHaveText('직접 쓴 메모');
   await page.screenshot({ path: `${SHOTS}/10-history-09b-custom-title.png`, fullPage: true });
+
+  await page.goto('/');
+  await page.getByLabel('검사할 글').fill(`${TEXT} 결론적으로 좋다.`);
+  await page.getByRole('button', { name: '검사', exact: true }).click();
+  await page.getByLabel('저장할 제목').fill('하하하 기록');
+  await page.getByRole('button', { name: '기록 저장' }).click();
+  await expect(page.getByText('저장됨')).toBeVisible();
+  await page.getByRole('link', { name: EMAIL }).click();
+  await expect(page.locator('.record-title').first()).toHaveText('하하하 기록');
+  await page.getByLabel('정렬').selectOption('title');
+  await expect(page.locator('.record-title').first()).toHaveText('직접 붙인 제목');
+  await page.getByLabel('정렬').selectOption('newest');
+  await expect(page.locator('.record-title').first()).toHaveText('하하하 기록');
+  await page.screenshot({ path: `${SHOTS}/10-history-09c-sorted.png`, fullPage: true });
 });
 
 test('원문이 20,000자를 넘으면 저장 버튼이 잠기고 이유를 알린다', async ({ page }) => {
