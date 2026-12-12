@@ -1,4 +1,6 @@
 import type { Comparison } from '../compare/compare';
+import { analyze } from '../engine/pipeline';
+import type { Genre, Rule } from '../engine/types';
 
 export const ROUND_TEXT_MAX = 20_000;
 export const ROUND_TEXT_LABEL = ROUND_TEXT_MAX.toLocaleString('en-US');
@@ -80,6 +82,60 @@ export function fromStoredRound(id: string, data: unknown): ComparisonRound {
 export function formatDelta(delta: number): string {
   const rounded = Math.round(delta * 100) / 100;
   return `${rounded > 0 ? '+' : ''}${rounded}`;
+}
+
+export type TrendDirection = '개선' | '정체' | '악화';
+
+export interface RoundTrend {
+  count: number;
+  firstScore: number;
+  latestScore: number;
+  delta: number;
+  direction: TrendDirection;
+  bestIndex: number;
+  bestScore: number;
+  improvedCount: number;
+}
+
+export function roundTrend(rounds: readonly ComparisonRound[]): RoundTrend | null {
+  if (rounds.length === 0) return null;
+  const firstScore = rounds[0].afterScore;
+  const latestScore = rounds[rounds.length - 1].afterScore;
+  const delta = Math.round((latestScore - firstScore) * 100) / 100;
+  const bestIndex = rounds.reduce((best, round, index) => (round.afterScore < rounds[best].afterScore ? index : best), 0);
+  return {
+    count: rounds.length,
+    firstScore,
+    latestScore,
+    delta,
+    direction: delta < 0 ? '개선' : delta > 0 ? '악화' : '정체',
+    bestIndex: bestIndex + 1,
+    bestScore: rounds[bestIndex].afterScore,
+    improvedCount: rounds.filter((round) => round.improved).length,
+  };
+}
+
+export function describeRoundTrend(trend: RoundTrend): string {
+  if (trend.count === 1) return `회차 1개 · 1회차 ${trend.latestScore}점`;
+  if (trend.direction === '개선') return `회차 ${trend.count}개 · 1회차 ${trend.firstScore}점에서 마지막 ${trend.latestScore}점으로 ${Math.abs(trend.delta)}점 줄었습니다`;
+  if (trend.direction === '악화') return `회차 ${trend.count}개 · 1회차 ${trend.firstScore}점에서 마지막 ${trend.latestScore}점으로 ${trend.delta}점 늘었습니다`;
+  return `회차 ${trend.count}개 · 1회차와 마지막이 모두 ${trend.latestScore}점입니다`;
+}
+
+export interface RoundRemaining {
+  hitCount: number;
+  ruleIds: string[];
+}
+
+export function roundRemaining(text: string, genre: Genre, rules: readonly Rule[] = [], limit = 3): RoundRemaining {
+  const spans = analyze(text, genre, undefined, rules).spans;
+  const counts = new Map<string, number>();
+  for (const span of spans) counts.set(span.ruleId, (counts.get(span.ruleId) ?? 0) + 1);
+  const ruleIds = [...counts.entries()]
+    .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))
+    .slice(0, limit)
+    .map(([id]) => id);
+  return { hitCount: spans.length, ruleIds };
 }
 
 export function formatRate(rate: number, estimated: boolean): string {

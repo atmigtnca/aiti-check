@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { compare } from '../src/compare/compare';
 import {
+  type ComparisonRound,
+  describeRoundTrend,
   formatDelta,
   formatRate,
   fromStoredRound,
   normalizeRoundDraft,
   RoundValidationError,
   roundDraftOf,
+  roundRemaining,
+  roundTrend,
 } from '../src/history/rounds';
 
 function messageOf(action: () => unknown): string {
@@ -59,5 +63,67 @@ describe('2차 비교 회차', () => {
     expect(formatDelta(0)).toBe('0');
     expect(formatRate(0.3333, false)).toBe('33.3%');
     expect(formatRate(0.3333, true)).toBe('약 33.3%');
+  });
+});
+
+function roundOf(afterScore: number, options: { improved?: boolean; text?: string } = {}): ComparisonRound {
+  return {
+    id: `${afterScore}`,
+    text: options.text ?? '고친 글이다.',
+    beforeScore: 0,
+    afterScore,
+    scoreDelta: afterScore,
+    changeRate: 0,
+    changeRateEstimated: false,
+    changeLevel: '정상',
+    improved: options.improved ?? false,
+    createdAt: 0,
+  };
+}
+
+describe('회차 추세', () => {
+  it('회차가 없으면 추세도 없다', () => {
+    expect(roundTrend([])).toBeNull();
+  });
+
+  it('한 회차만 있으면 그 점수만 알린다', () => {
+    const trend = roundTrend([roundOf(74.2)])!;
+    expect(trend.count).toBe(1);
+    expect(trend.direction).toBe('정체');
+    expect(trend.bestIndex).toBe(1);
+    expect(describeRoundTrend(trend)).toBe('회차 1개 · 1회차 74.2점');
+  });
+
+  it('점수가 내려가면 개선으로 보고 가장 낮은 회차를 짚는다', () => {
+    const trend = roundTrend([roundOf(60), roundOf(55.5, { improved: true }), roundOf(48.25, { improved: true })])!;
+    expect(trend.delta).toBe(-11.75);
+    expect(trend.direction).toBe('개선');
+    expect(trend.bestIndex).toBe(3);
+    expect(trend.bestScore).toBe(48.25);
+    expect(trend.improvedCount).toBe(2);
+    expect(describeRoundTrend(trend)).toBe('회차 3개 · 1회차 60점에서 마지막 48.25점으로 11.75점 줄었습니다');
+  });
+
+  it('점수가 올라가면 악화로 보고 늘어난 점수를 적는다', () => {
+    const trend = roundTrend([roundOf(48.2), roundOf(60)])!;
+    expect(trend.delta).toBe(11.8);
+    expect(trend.direction).toBe('악화');
+    expect(trend.bestIndex).toBe(1);
+    expect(describeRoundTrend(trend)).toBe('회차 2개 · 1회차 48.2점에서 마지막 60점으로 11.8점 늘었습니다');
+  });
+
+  it('앞뒤 점수가 같으면 정체로 본다', () => {
+    const trend = roundTrend([roundOf(60), roundOf(60)])!;
+    expect(trend.direction).toBe('정체');
+    expect(describeRoundTrend(trend)).toBe('회차 2개 · 1회차와 마지막이 모두 60점입니다');
+  });
+
+  it('마지막 회차에 지금 규칙으로 남은 곳을 센다', () => {
+    const repeated = '이 문제에 있어 중요하다. 설계에 있어서 핵심이다. 운영에 있어 필요하다.';
+    const remaining = roundRemaining(repeated, '일반');
+    expect(remaining.hitCount).toBeGreaterThanOrEqual(3);
+    expect(remaining.ruleIds[0]).toBe('A-3');
+    expect(roundRemaining(repeated, '일반', [], 1).ruleIds).toHaveLength(1);
+    expect(roundRemaining('비용을 줄였다. 속도도 높였다.', '일반').hitCount).toBe(0);
   });
 });
