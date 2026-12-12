@@ -34,9 +34,34 @@ describe('걸린 항목 복사문', () => {
 
   it('문서 경고가 있으면 목록 아래에 이름과 값을 붙이고, 없으면 절을 만들지 않는다', () => {
     const warned = hitDigest(analyze('그는 갑니다. 그는 봅니다. 그는 잡니다. 그는 먹습니다.'));
-    expect(warned).toContain('\n\n문서 경고\n- 같은 종결어미 연속: 같은 종결어미가 4문장 연속됩니다.');
+    expect(warned).toContain(
+      '\n\n문서 경고\n- 같은 종결어미 연속: 같은 종결어미가 4문장 연속됩니다.\n  처방: 연속된 문장의 끝을 서로 다른 어미로 바꿉니다. 뜻과 말투는 그대로 둡니다.',
+    );
     expect(warned.indexOf('문서 경고')).toBeGreaterThan(warned.indexOf('문장 1 — '));
     expect(hitDigest(analyze('결론적으로 좋다.'))).not.toContain('문서 경고');
+  });
+
+  it('문서 경고가 둘이면 각 줄 아래에 그 경고의 처방을 붙인다', () => {
+    const digest = hitDigest(
+      analyze(
+        '그는 아침에 갑니다, 그리고 저녁에 옵니다. 그는 밥을 먹습니다, 그리고 이를 닦습니다. 그는 책을 읽습니다, 그리고 잠을 잡니다. 그는 물을 마십니다, 그리고 숨을 쉽니다.',
+      ),
+    );
+    expect(digest).toContain('- 쉼표 포함 문장 비율: ');
+    expect(digest).toContain('처방: 쉼표로 이어 붙인 문장 가운데 몇 개는 두 문장으로 끊습니다.');
+    expect(digest).toContain('- 같은 종결어미 연속: ');
+    expect(digest).toContain('처방: 연속된 문장의 끝을 서로 다른 어미로 바꿉니다.');
+    expect(digest.match(/^  처방: /gm)).toHaveLength(2);
+  });
+
+  it('처방이 정해지지 않은 경고는 문구만 남기고 처방 줄을 만들지 않는다', () => {
+    const digest = hitDigest(
+      analyze(
+        '현대 사회에서 스트레스는 피할 수 없는 문제이다. 많은 사람들이 다양한 방법으로 스트레스를 해소하고 있다. 운동은 스트레스를 줄이는 데 매우 효과적이다.',
+      ),
+    );
+    expect(digest).toContain('- 같은 말 되풀이: ');
+    expect(digest).not.toMatch(/같은 말 되풀이:[^\n]*\n {2}처방:/);
   });
 
   it('걸린 항목과 문서 경고가 모두 없으면 안내만 남는다', () => {
