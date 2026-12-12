@@ -1,6 +1,7 @@
 import type { AnalysisResult } from '../engine/pipeline';
-import type { DocumentWarning } from '../engine/types';
+import { prioritySentences } from '../engine/priority';
 import { repeatedRules } from '../engine/ruleFrequency';
+import type { DocumentWarning } from '../engine/types';
 import { type FixGroup, type RewritePrompt, type Target, fixGroups } from './promptBuilder';
 
 export abstract class ExportTemplate<T, I> {
@@ -149,8 +150,20 @@ export class MarkdownReportExport extends ExportTemplate<AnalysisResult, Analysi
   }
   protected footer(): string {
     const sections: string[] = [];
+    const priorities = prioritySentences(this.data);
+    if (priorities.length) {
+      const texts = new Map(this.data.doc.sentences().map((sentence) => [sentence.index, oneLine(sentence.text)]));
+      sections.push(
+        [
+          '## 먼저 고칠 문장',
+          ...priorities.map(
+            (sentence) => `- ${sentence.number}번 · 가중치 ${sentence.weight} · ${sentence.rules.join(', ')}: "${texts.get(sentence.number) ?? ''}"`,
+          ),
+        ].join('\n'),
+      );
+    }
     if (this.data.warnings.length) {
-      sections.push(['## 문서 경고', ...this.data.warnings.map((w) => `- ${w.name}: ${w.message}`)].join('\n'));
+      sections.push(['## 문서 경고', ...this.data.warnings.map((w) => `- ${w.name}: ${withAction(w)}`)].join('\n'));
     }
     const repeated = repeatedRules(this.data.spans);
     if (repeated.length) {
