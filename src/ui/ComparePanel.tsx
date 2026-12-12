@@ -1,5 +1,6 @@
 import { compareDigest } from '../compare/compareDigest';
 import { remainingRules } from '../compare/remaining';
+import { rewritePrompt } from '../prompt/rewritePrompt';
 import type { AnalysisState } from '../state/analysisStore';
 import { useStore } from '../state/useAnalysisStore';
 import { Highlighter } from './Highlighter';
@@ -54,6 +55,19 @@ export function ComparePanel({ state }: { state: AnalysisState }) {
             >
               비교 결과 복사
             </button>
+            {c.after.spans.length > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  void copy(rewritePrompt(c.after, { target: state.target, intensity: state.intensity }), {
+                    done: '남은 곳 프롬프트를 복사했습니다.',
+                    failed: '복사하지 못했습니다. 남은 곳 프롬프트를 직접 선택해 복사해 주세요.',
+                  })
+                }
+              >
+                남은 곳 프롬프트 복사
+              </button>
+            )}
             {copyStatus && (
               <p role={copyStatus.tone === 'warn' ? 'alert' : 'status'} className={copyStatus.tone}>
                 {copyStatus.text}

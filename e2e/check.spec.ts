@@ -70,6 +70,7 @@ test('검사, 원문 수정 시 결과 잠금, 다시 검사, 프롬프트 복�
   await expect(page.getByTestId('compare-result')).toContainText('줄어든 항목');
   await expect(page.getByTestId('compare-result')).toContainText('A-3');
   await expect(page.getByTestId('compare-remaining')).toContainText('고친 글에 남은 AI 티가 없습니다.');
+  await expect(page.getByRole('button', { name: '남은 곳 프롬프트 복사' })).toHaveCount(0);
   await page.getByRole('button', { name: '비교 결과 복사' }).click();
   await expect(page.getByText('비교 결과를 복사했습니다.')).toBeVisible();
   const compareText = await page.evaluate(() => navigator.clipboard.readText());
@@ -83,6 +84,12 @@ test('검사, 원문 수정 시 결과 잠금, 다시 검사, 프롬프트 복�
   await expect(page.getByTestId('compare-remaining')).toContainText('남은 걸린 곳 2개');
   await page.locator('.compare-highlight summary').click();
   await expect(page.locator('.compare-highlight mark')).toHaveCount(2);
+  await page.getByRole('button', { name: '남은 곳 프롬프트 복사' }).click();
+  await expect(page.getByText('남은 곳 프롬프트를 복사했습니다.')).toBeVisible();
+  const secondPrompt = await page.evaluate(() => navigator.clipboard.readText());
+  expect(secondPrompt).toContain('편집자');
+  expect(secondPrompt).toContain('이 문제에 있어 중요하다');
+  expect(secondPrompt).toContain('결론적으로');
   await page.screenshot({ path: `${SHOTS}/11-check-04b-remaining.png`, fullPage: true });
 
   await page.getByLabel('고친 글').fill(`${REVISED} 그리고.`);
