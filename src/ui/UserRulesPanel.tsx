@@ -10,6 +10,7 @@ import {
 } from '../rules/ruleSetModel';
 import { describeRuleSetError } from '../rules/ruleSetRepository';
 import { useRuleSetRepository } from '../rules/useRuleSets';
+import { RulePreview } from './RulePreview';
 
 const EMPTY_DRAFT: RuleSetDraft = {
   name: '',
@@ -187,6 +188,7 @@ export function UserRulesPanel() {
           onChange={(event) => update({ badExample: event.target.value })}
           required
         />
+        <RulePreview pattern={draft.pattern} goodExample={draft.goodExample} badExample={draft.badExample} />
         {message && (
           <p role={message.tone === 'warn' ? 'alert' : 'status'} className={message.tone}>
             {message.text}
