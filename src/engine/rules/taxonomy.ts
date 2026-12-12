@@ -210,6 +210,15 @@ export const TAXONOMY_PATTERNS: TaxonomyPattern[] = [
     minCount: 1,
   },
   {
+    id: 'A-10',
+    name: '"~할 수 있다" 남발',
+    severity: 'S2',
+    prescription: '단정으로 바꾸지 않는다. 일부만 "~할 여지가 있다", "~할 수도 있다"로 형태를 분산한다.',
+    regex: '[가-힣]{1,3}\\s?수\\s?있(?:다|습니다|는|었|던)',
+    scope: 'document',
+    minCount: 4,
+  },
+  {
     id: 'D-12',
     name: '내용 없는 반론 문패',
     severity: 'S2',
