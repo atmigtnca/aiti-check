@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { analyze } from '../src/engine/pipeline';
+import { HUMAN_BLOG_PROSE, HUMAN_PROSE } from './qualityCorpus';
 
 const ids = (text: string, genre: Parameters<typeof analyze>[1] = '일반') =>
   analyze(text, genre).spans.filter((s) => s.source === 'pattern').map((s) => s.ruleId);
@@ -13,6 +14,9 @@ const cases: { id: string; hit: string; miss: string }[] = [
   { id: 'C-11', hit: '비용이 낮아지면서, 경쟁이 늘었고, 품질은 오르지만, 가격은 내렸다.', miss: '비용이 낮아지면서 경쟁이 늘었다.' },
   { id: 'D-1', hit: '결론적으로 이 방법이 낫다.', miss: '이 방법이 낫다.' },
   { id: 'D-2', hit: '이 결과는 시사하는 바가 크다.', miss: '이 결과로 비용이 줄었다.' },
+  { id: 'D-2', hit: '이 결정은 매우 중요합니다.', miss: '이 결정은 지난주에 확정됐다.' },
+  { id: 'D-2', hit: '운동은 스트레스를 줄이는 데 매우 효과적이다.', miss: '운동은 스트레스를 줄인다.' },
+  { id: 'D-2', hit: '이 기술은 우리 사회에 매우 중요한 영향을 미친다.', miss: '이 기술로 통화 시간이 줄었다.' },
   { id: 'D-8', hit: '필요한 것은 방향이다.', miss: '방향이 필요하다.' },
   { id: 'H-4', hit: '즉 비용이다. 즉 시간이다. 즉 사람이다.', miss: '즉 비용이 문제다.' },
   { id: 'I-3', hit: '크다는 것이다. 작다는 뜻이다. 같다는 점이다.', miss: '변화가 크다는 것이다.' },
@@ -53,5 +57,29 @@ describe('패턴 탐지기', () => {
 
   it('A-2는 문서 전체가 아니라 한 문단 안 횟수를 센다', () => {
     expect(ids('교육을 통해 배운다.\n\n실습을 통해 익힌다.\n\n평가를 통해 확인한다.')).not.toContain('A-2');
+  });
+
+  it('D-2는 "매우 중요·효과적"을 서술형과 존댓말 모두 짚는다', () => {
+    const forms = [
+      '이 결정은 매우 중요합니다.',
+      '이 결정은 매우 중요하다.',
+      '운동은 스트레스 해소에 매우 효과적입니다.',
+      '그 선택이 매우 효과적이다.',
+      '기술은 사회에 매우 중요한 영향을 미친다.',
+      '가장 중요한 문제 중 하나다.',
+    ];
+    for (const text of forms) expect(ids(text)).toContain('D-2');
+  });
+
+  it('D-2는 과거형·부정문·사람 표본에서 걸리지 않는다', () => {
+    const safe = [
+      '이 결정은 매우 중요했다.',
+      '그 방법은 매우 효과적이었다.',
+      '매우 중요한 문제가 아니었다.',
+      '이 결정은 중요합니다. 그러나 대체로 무난했다.',
+      ...HUMAN_PROSE,
+      ...HUMAN_BLOG_PROSE,
+    ];
+    for (const text of safe) expect(ids(text)).not.toContain('D-2');
   });
 });
