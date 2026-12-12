@@ -8,6 +8,8 @@ const ENDING = /([가-힣]{1,2})[.?!…]*["'”’)]*$/;
 const DUTY_ENDING = /(?:야\s?(?:한다|합니다|해(?:요)?)|필요가\s?있(?:다|습니다)|요구된(?:다|습니다))\s*[.?!…]*["'”’)\]]*$/;
 const NOUN_PARTICLES = ['으로서', '으로써', '에서는', '에게서', '이라고', '에서', '에게', '에는', '으로', '라도', '부터', '까지', '보다', '처럼', '만큼', '조차', '마저', '이나', '라면', '라고', '은', '는', '이', '가', '을', '를', '의', '에', '도', '와', '과', '로', '만', '나', '든'];
 const SENTENCE_OPENERS = ['또한', '따라서', '그러나', '하지만', '이를 통해', '결론적으로', '첫째', '둘째', '셋째', '넷째', '먼저', '이처럼', '아울러', '나아가', '그런데', '그래서', '다시 말해', '예를 들어'];
+const SHORT_PARAGRAPH_RATIO = 0.75;
+const SHORT_PARAGRAPH_MIN_PARAGRAPHS = 4;
 
 export class MetricDetector implements Detector {
   readonly name = 'metric';
@@ -52,6 +54,17 @@ export class MetricDetector implements Detector {
       if (cv < t.lengthUniformityCv) {
         warnings.push({ id: 'M-UNIFORM', name: '문장 길이 균일성', value: round(cv), message: `문장 길이가 고릅니다(변동계수 ${round(cv)}).` });
       }
+    }
+
+    const oneSentence = ctx.doc.paragraphs.filter((paragraph) => paragraph.sentences.length <= 1).length;
+    const shortRatio = oneSentence / ctx.doc.paragraphs.length;
+    if (ctx.doc.paragraphs.length >= SHORT_PARAGRAPH_MIN_PARAGRAPHS && shortRatio >= SHORT_PARAGRAPH_RATIO) {
+      warnings.push({
+        id: 'M-SHORT-PARAGRAPHS',
+        name: '한 문장뿐인 문단',
+        value: oneSentence,
+        message: `문단 ${ctx.doc.paragraphs.length}개 중 ${oneSentence}개가 한 문장입니다. 이어지는 문장을 묶어 두세 문장 문단으로 만듭니다.`,
+      });
     }
 
     const dutyParagraphs = ctx.doc.paragraphs.filter((paragraph) => {
