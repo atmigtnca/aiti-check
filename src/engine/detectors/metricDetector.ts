@@ -16,7 +16,8 @@ export class MetricDetector implements Detector {
 
   detect(ctx: DetectContext): DetectorOutput {
     const t = ctx.thresholds;
-    const sentences = ctx.doc.sentences().map((s) => s.text);
+    const prose = ctx.doc.proseSentences();
+    const sentences = prose.map((s) => s.visible);
     const warnings: DocumentWarning[] = [];
     if (sentences.length === 0) return { spans: [], warnings };
 
@@ -25,7 +26,7 @@ export class MetricDetector implements Detector {
       warnings.push({ id: 'M-COMMA', name: '쉼표 포함 문장 비율', value: round(commaRatio), message: `쉼표가 든 문장이 ${pct(commaRatio)}입니다.` });
     }
 
-    const text = ctx.doc.text;
+    const text = ctx.doc.prose();
     const connectives = text.match(CONNECTIVE)?.length ?? 0;
     const withComma = text.match(CONNECTIVE_COMMA)?.length ?? 0;
     const connRatio = connectives === 0 ? 0 : withComma / connectives;
@@ -56,20 +57,21 @@ export class MetricDetector implements Detector {
       }
     }
 
-    const oneSentence = ctx.doc.paragraphs.filter((paragraph) => paragraph.sentences.length <= 1).length;
-    const shortRatio = oneSentence / ctx.doc.paragraphs.length;
-    if (ctx.doc.paragraphs.length >= SHORT_PARAGRAPH_MIN_PARAGRAPHS && shortRatio >= SHORT_PARAGRAPH_RATIO) {
+    const proseParagraphs = ctx.doc.paragraphs.filter((paragraph) => paragraph.sentences.some((sentence) => sentence.visible !== ''));
+    const oneSentence = proseParagraphs.filter((paragraph) => paragraph.sentences.filter((sentence) => sentence.visible !== '').length <= 1).length;
+    const shortRatio = proseParagraphs.length === 0 ? 0 : oneSentence / proseParagraphs.length;
+    if (proseParagraphs.length >= SHORT_PARAGRAPH_MIN_PARAGRAPHS && shortRatio >= SHORT_PARAGRAPH_RATIO) {
       warnings.push({
         id: 'M-SHORT-PARAGRAPHS',
         name: '한 문장뿐인 문단',
         value: oneSentence,
-        message: `문단 ${ctx.doc.paragraphs.length}개 중 ${oneSentence}개가 한 문장입니다. 이어지는 문장을 묶어 두세 문장 문단으로 만듭니다.`,
+        message: `문단 ${proseParagraphs.length}개 중 ${oneSentence}개가 한 문장입니다. 이어지는 문장을 묶어 두세 문장 문단으로 만듭니다.`,
       });
     }
 
     const dutyParagraphs = ctx.doc.paragraphs.filter((paragraph) => {
-      const last = paragraph.sentences[paragraph.sentences.length - 1];
-      return last !== undefined && DUTY_ENDING.test(last.text);
+      const last = paragraph.sentences.filter((sentence) => sentence.visible !== '').pop();
+      return last !== undefined && DUTY_ENDING.test(last.visible);
     }).length;
     if (dutyParagraphs >= 2) {
       warnings.push({
@@ -126,7 +128,8 @@ function repeatedNoun(paragraphs: readonly ParagraphNode[], minSentences: number
   for (const paragraph of paragraphs) {
     const hits = new Map<string, Set<number>>();
     paragraph.sentences.forEach((sentence, index) => {
-      for (const stem of nounStems(sentence.text)) {
+      if (sentence.visible === '') return;
+      for (const stem of nounStems(sentence.visible)) {
         const seen = hits.get(stem) ?? new Set<number>();
         seen.add(index);
         hits.set(stem, seen);

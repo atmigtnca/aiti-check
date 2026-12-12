@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+import { analyze } from '../src/engine/pipeline';
+import { rewritePrompt } from '../src/prompt/rewritePrompt';
+
+const flagged = '이 기술은 긍정적인 영향을 만들었습니다.';
+const fenced = '```ts\nconst note = "' + flagged + '";\n```';
+
+describe('마크다운 본문 경계', () => {
+  it('코드 블록 안의 표현을 지적으로 세지 않는다', () => {
+    expect(analyze(flagged).spans.map((span) => span.ruleId)).toContain('AST-35');
+    expect(analyze(fenced).spans).toEqual([]);
+  });
+
+  it('인라인 코드와 HTML 주석 안의 말을 지적으로 세지 않는다', () => {
+    expect(analyze('`' + flagged + '`').spans).toEqual([]);
+    expect(analyze('<!-- ' + flagged + ' -->\n\n안내입니다.').spans).toEqual([]);
+  });
+
+  it('코드 블록 문장은 같은 종결어미 연속 지표에서 뺀다', () => {
+    const prose = '첫 문단입니다.\n\n둘째 문단입니다.';
+    const code = '```\n처리되었습니다.\n검토되었습니다.\n확인되었습니다.\n살펴보았습니다.\n```';
+    const repeated = '처리되었습니다.\n\n검토되었습니다.\n\n확인되었습니다.\n\n살펴보았습니다.';
+    expect(analyze(prose).warnings.map((warning) => warning.id)).not.toContain('M-SAME-ENDING');
+    expect(analyze(prose + '\n\n' + code).warnings.map((warning) => warning.id)).not.toContain('M-SAME-ENDING');
+    expect(analyze(repeated).warnings.find((warning) => warning.id === 'M-SAME-ENDING')?.value).toBe(4);
+  });
+
+  it('굵게·기울임 표시가 있어도 문장 끝을 알아본다', () => {
+    const result = analyze('**중요합니다.**\n\n**핵심입니다.**\n\n**필요합니다.**\n\n**충분합니다.**');
+    const warning = result.warnings.find((item) => item.id === 'M-SAME-ENDING');
+    expect(warning?.value).toBe(4);
+    expect(analyze('**중요합니다.**\n\n**핵심입니다.**\n\n**필요합니다.**').doc.sentences()[0].visible).toBe('중요합니다.');
+  });
+
+  it('링크 주소와 그림 주소는 본문 글자로 세지 않는다', () => {
+    const result = analyze('자세한 내용은 [공식 문서](https://example.com/docs/important-guide)를 참고하십시오.');
+    expect(result.doc.sentences()[0].visible).toBe('자세한 내용은 공식 문서를 참고하십시오.');
+    expect(analyze('![그림](https://example.com/important.png)').doc.prose()).toBe('');
+  });
+
+  it('표 행과 머리말은 본문에서 뺀다', () => {
+    const table = '| 항목 | 값 |\n| --- | --- |\n| 코드 | 10 |';
+    expect(analyze(table).doc.prose()).toBe('');
+    const front = '---\ntitle: 초안\n---\n\n본문입니다.';
+    expect(analyze(front).doc.prose()).toBe('본문입니다.');
+  });
+
+  it('코드 줄만 있는 문단을 한 문장 문단 지표에서 뺀다', () => {
+    const prose = '첫 문단은 두 문장입니다. 이어지는 문장입니다.\n\n둘째 문단은 두 문장입니다. 마지막 문장입니다.';
+    const code = '```\nconst a = 1;\n```\n\n```\nconst b = 2;\n```\n\n```\nconst c = 3;\n```\n\n```\nconst d = 4;\n```';
+    expect(analyze(code).warnings.map((warning) => warning.id)).not.toContain('M-SHORT-PARAGRAPHS');
+    expect(analyze(prose).warnings.map((warning) => warning.id)).not.toContain('M-SHORT-PARAGRAPHS');
+  });
+
+  it('화면에 보이는 문장 목록에는 코드 줄도 남는다', () => {
+    const result = analyze(fenced);
+    expect(result.doc.sentences().map((sentence) => sentence.text)).toContain('const note = "' + flagged + '";');
+    expect(result.doc.proseSentences()).toEqual([]);
+  });
+
+  it('마크다운이 든 글에만 코드·표 보존 규칙을 프롬프트에 넣는다', () => {
+    expect(rewritePrompt(analyze('## 정리\n\n본문입니다.'))).toContain('코드 블록·표·링크 주소·HTML 태그는 손대지 않고 그대로 둔다.');
+    expect(rewritePrompt(analyze('본문입니다.'))).not.toContain('코드 블록·표·링크 주소');
+  });
+});

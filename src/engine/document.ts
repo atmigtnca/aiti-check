@@ -1,3 +1,4 @@
+import { type MarkupRange, scanMarkup, visibleSlice } from './markdown';
 import type { Span } from './types';
 
 export interface AnalysisNode {
@@ -33,6 +34,7 @@ export class SentenceNode implements AnalysisNode {
     readonly start: number,
     readonly end: number,
     readonly text: string,
+    readonly visible: string,
   ) {}
   children(): AnalysisNode[] {
     return [];
@@ -66,9 +68,13 @@ export class ParagraphNode extends CompositeNode {
 
 export class DocumentNode extends CompositeNode {
   private ordered?: SentenceNode[];
+  private proseOrdered?: SentenceNode[];
+  private proseText?: string;
   constructor(
     readonly text: string,
     readonly paragraphs: ParagraphNode[],
+    readonly hidden: readonly MarkupRange[],
+    readonly hasMarkup: boolean,
   ) {
     super(0, text.length);
   }
@@ -78,6 +84,16 @@ export class DocumentNode extends CompositeNode {
   sentences(): SentenceNode[] {
     this.ordered ??= this.paragraphs.flatMap((p) => p.sentences);
     return this.ordered;
+  }
+  proseSentences(): SentenceNode[] {
+    this.proseOrdered ??= this.sentences().filter((sentence) => sentence.visible !== '');
+    return this.proseOrdered;
+  }
+  prose(): string {
+    this.proseText ??= this.proseSentences()
+      .map((sentence) => sentence.visible)
+      .join('\n');
+    return this.proseText;
   }
   sentenceAt(offset: number): SentenceNode | undefined {
     const list = this.sentences();
@@ -104,6 +120,7 @@ function trimRange(text: string, start: number, end: number): [number, number] {
 }
 
 export function buildDocument(text: string): DocumentNode {
+  const { hidden, hasMarkup } = scanMarkup(text);
   const paragraphs: ParagraphNode[] = [];
   let index = 1;
   let cursor = 0;
@@ -121,7 +138,7 @@ export function buildDocument(text: string): DocumentNode {
     let s = 0;
     const pushSentence = (from: number, to: number) => {
       const [a, b] = trimRange(text, pStart + from, pStart + to);
-      if (a < b) sentences.push(new SentenceNode(index++, a, b, text.slice(a, b)));
+      if (a < b) sentences.push(new SentenceNode(index++, a, b, text.slice(a, b), visibleSlice(text, a, b, hidden)));
     };
     for (const m of body.matchAll(SENTENCE_BREAK)) {
       pushSentence(s, m.index + m[0].length);
@@ -130,5 +147,5 @@ export function buildDocument(text: string): DocumentNode {
     pushSentence(s, body.length);
     paragraphs.push(new ParagraphNode(pStart, pEnd, sentences));
   }
-  return new DocumentNode(text, paragraphs);
+  return new DocumentNode(text, paragraphs, hidden, hasMarkup);
 }
