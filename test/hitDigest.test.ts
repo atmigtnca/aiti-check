@@ -13,6 +13,16 @@ describe('걸린 항목 복사문', () => {
     expect(digest).toContain('"결론적으로"');
   });
 
+  it('한 문장에 걸린 표현은 문장 원문 아래 묶고, 문장이 바뀌면 빈 줄로 나눈다', () => {
+    const result = analyze('결론적으로 이 교육은 직원의 잠재력을 잠금 해제한다. 이 문제에 있어 중요하다.', '일반');
+    const digest = hitDigest(result);
+    const groups = digest.split('\n\n').slice(1);
+    expect(groups[0].startsWith('문장 1 — "결론적으로 이 교육은 직원의 잠재력을 잠금 해제한다."')).toBe(true);
+    expect(groups[0].match(/^  - /gm)).toHaveLength(2);
+    expect(groups[1].startsWith('문장 2 — "이 문제에 있어 중요하다."')).toBe(true);
+    expect(digest.match(/문장 1 — /g)).toHaveLength(1);
+  });
+
   it('무시한 항목은 복사문과 건수에서 빠진다', () => {
     const result = analyze('결론적으로 좋다.', '일반');
     const span = result.spans[0];
