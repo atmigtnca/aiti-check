@@ -100,4 +100,13 @@ describe('지표 탐지기', () => {
     const r = analyze('비가 오고, 바람이 분다. 해가 지며, 어둡다. 춥지만, 괜찮다. 그래, 좋다.');
     expect(r.warnings.map((w) => w.id)).toEqual(expect.arrayContaining(['M-COMMA', 'M-CONN-COMMA']));
   });
+
+  it('당위로 끝나는 문단이 둘 이상이면 경고하고 하나면 넘긴다', () => {
+    const repeated = analyze('비용을 줄여야 한다.\n\n속도를 높여야 한다.\n\n품질을 지켜야 한다.');
+    expect(repeated.warnings.find((warning) => warning.id === 'M-DUTY-ENDING')?.value).toBe(3);
+    const single = analyze('비용을 줄여야 한다.\n\n품질은 그대로다.');
+    expect(single.warnings.map((warning) => warning.id)).not.toContain('M-DUTY-ENDING');
+    const hedged = analyze('비용은 줄일 필요가 있다.\n\n속도는 높일 필요가 있다.');
+    expect(hedged.warnings.find((warning) => warning.id === 'M-DUTY-ENDING')?.value).toBe(2);
+  });
 });

@@ -12,7 +12,7 @@ describe('검사 정확도 표본', () => {
 
   it('사람이 쓴 산문의 걸린 곳은 한 곳 이하이고 같은 종결어미 경고가 없다', () => {
     expect(results.flatMap((result) => result.spans)).toHaveLength(1);
-    expect(results.flatMap((result) => result.warnings).filter((warning) => warning.id === 'M-SAME-ENDING')).toEqual([]);
+    expect(results.flatMap((result) => result.warnings).filter((warning) => warning.id === 'M-SAME-ENDING' || warning.id === 'M-DUTY-ENDING')).toEqual([]);
   });
 
   it('같은 종결어미가 네 문장 이어질 때만 경고한다', () => {
