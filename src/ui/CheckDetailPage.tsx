@@ -14,6 +14,7 @@ import { useLoadable } from '../history/useLoadable';
 import { useStore } from '../state/useAnalysisStore';
 import { compare } from '../compare/compare';
 import { Highlighter } from './Highlighter';
+import { LoadFailure } from './LoadFailure';
 import { ReportDownload } from './ReportDownload';
 import { useDocumentTitle } from './documentTitle';
 import { useClipboard } from './useClipboard';
@@ -43,16 +44,7 @@ export function CheckDetailPage() {
         <Link to="/me">목록으로</Link>
       </div>
       {state.status === 'loading' && <p className="muted">기록을 불러오는 중…</p>}
-      {state.status === 'error' && (
-        <>
-          <p role="alert" className="warn">
-            {state.message}
-          </p>
-          <button type="button" onClick={retry}>
-            다시 시도
-          </button>
-        </>
-      )}
+      {state.status === 'error' && <LoadFailure message={state.message} code={state.code} onRetry={retry} />}
       {state.status === 'ready' && record === null && (
         <>
           <p className="muted">기록을 찾을 수 없습니다. 이미 삭제되었을 수 있습니다.</p>
@@ -261,16 +253,7 @@ function RoundPanel({ record, uid, rules }: { record: CheckRecord; uid: string; 
       <h3>2차 비교 회차</h3>
       <p className="muted">고친 글을 이 기록의 원문과 비교해 점수 변화·변경률·판정을 회차로 남깁니다. 회차는 이 기록 아래에 쌓입니다.</p>
       {state.status === 'loading' && <p className="muted">회차를 불러오는 중…</p>}
-      {state.status === 'error' && (
-        <>
-          <p role="alert" className="warn">
-            {state.message}
-          </p>
-          <button type="button" onClick={retry}>
-            다시 시도
-          </button>
-        </>
-      )}
+      {state.status === 'error' && <LoadFailure message={state.message} code={state.code} onRetry={retry} />}
       {state.status === 'ready' && rounds.length === 0 && <p className="muted">아직 저장한 회차가 없습니다.</p>}
       {rounds.length > 0 && (
         <ol className="rounds">
