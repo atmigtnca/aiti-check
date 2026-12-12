@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { analyze } from '../src/engine/pipeline';
 import { spanKey } from '../src/prompt/promptBuilder';
-import { hitDigest } from '../src/prompt/hitDigest';
+import { hasDigestItems, hitDigest } from '../src/prompt/hitDigest';
 
 describe('걸린 항목 복사문', () => {
   it('점수·등급·건수를 머리에 두고 규칙마다 표현과 처방을 적는다', () => {
@@ -73,5 +73,22 @@ describe('걸린 항목 복사문', () => {
   it('걸린 곳이 없는 글도 머리와 안내를 준다', () => {
     const result = analyze('오늘은 비가 온다.', '일반');
     expect(hitDigest(result)).toBe(`AI 티 검사: ${result.score.per100}점/100자 · 등급 ${result.score.grade} · 걸린 곳 0개\n\n걸린 항목이 없습니다.`);
+  });
+
+  it('걸린 곳이 없어도 문서 경고가 있으면 복사할 내용이 있다', () => {
+    const result = analyze('첫 번째로 본다. 두 번째로 본다. 세 번째로 본다. 네 번째로 본다. 다섯 번째로 본다. 여섯 번째로 본다.');
+    expect(result.spans).toHaveLength(0);
+    expect(result.warnings.length).toBeGreaterThan(0);
+    expect(hasDigestItems(result)).toBe(true);
+  });
+
+  it('걸린 곳과 문서 경고가 모두 없으면 복사할 내용이 없다', () => {
+    expect(hasDigestItems(analyze('오늘은 비가 온다. 바람도 분다.'))).toBe(false);
+  });
+
+  it('걸린 곳을 모두 무시해도 문서 경고가 남으면 복사할 내용이 있다', () => {
+    const result = analyze('그는 갑니다. 그는 봅니다. 그는 잡니다. 그는 먹습니다.');
+    const ignored = new Set(result.spans.map(spanKey));
+    expect(hasDigestItems(result, ignored)).toBe(true);
   });
 });

@@ -23,6 +23,13 @@ describe('저장된 기록을 지금 규칙으로 다시 분석', () => {
     expect(withRule.spans.length).toBeGreaterThan(without.spans.length);
   });
 
+  it('저장된 원문의 문서 경고를 지금 규칙으로 다시 낸다', () => {
+    const text = '그는 갑니다. 그는 봅니다. 그는 잡니다. 그는 먹습니다.';
+    const result = reanalyzeRecord({ text, genre: '일반' });
+    expect(result.warnings.map((warning) => warning.id)).toContain('M-SAME-ENDING');
+    expect(result.warnings[0]?.message).toContain('같은 종결어미');
+  });
+
   it('장르에 따라 걸린 곳 수가 달라질 수 있음을 그대로 반영한다', () => {
     const text = '이 결과는 매우 중요하다. 또한, 우리는 이를 통해 알 수 있다.';
     expect(reanalyzeRecord({ text, genre: '일반' }).genre).toBe('일반');
