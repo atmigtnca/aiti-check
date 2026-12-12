@@ -62,7 +62,7 @@ VM 배포는 `deploy/setup-vm.sh`가 nginx와 `/etc/aiti/origin.pem`·`origin.ke
 
 ## 검색과 공유
 
-`index.html`이 검색 결과와 공유 카드에 쓰는 설명·표준 주소·OG/Twitter 정보·theme-color를 담고, `public/`의 `favicon.svg`·`manifest.webmanifest`·`robots.txt`·`sitemap.xml`이 빌드 결과에 함께 복사된다. 표준 주소와 사이트맵은 `https://aiti.atmigtnca.dev`를 쓴다. 로그인 뒤 화면은 사이트맵에 넣지 않고 홈·규칙·로그인만 둔다.
+`index.html`이 검색 결과와 공유 카드에 쓰는 설명·표준 주소·OG/Twitter 정보·theme-color를 담고, `public/`의 `favicon.svg`·`og-image.png`(공유 카드 1200×630)·`manifest.webmanifest`·`robots.txt`·`sitemap.xml`이 빌드 결과에 함께 복사된다. 표준 주소와 사이트맵은 `https://aiti.atmigtnca.dev`를 쓴다. 로그인 뒤 화면은 사이트맵에 넣지 않고 홈·규칙·로그인만 둔다.
 
 ## 서비스 문서
 
