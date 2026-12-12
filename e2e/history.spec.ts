@@ -70,6 +70,9 @@ test('글 검사, 저장, 목록·새로고침 유지, 제목 수정, 삭제', a
   const detailDigest = await page.evaluate(() => navigator.clipboard.readText());
   expect(detailDigest).toContain('AI 티 검사');
   expect(detailDigest).toContain('처방:');
+  await page.getByRole('button', { name: '고쳐 쓰기 프롬프트 복사' }).click();
+  await expect(page.getByText('프롬프트를 복사했습니다.')).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('편집자');
   await page.getByRole('button', { name: '원문 복사' }).click();
   await expect(page.getByText('원문을 복사했습니다.')).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(TEXT);
