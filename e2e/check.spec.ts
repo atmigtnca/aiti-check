@@ -64,6 +64,14 @@ test('검사, 원문 수정 시 결과 잠금, 다시 검사, 프롬프트 복�
   await page.screenshot({ path: `${SHOTS}/11-check-05-compare-cleared.png`, fullPage: true });
 });
 
+test('Ctrl+Enter로 검사를 실행한다', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('검사할 글').fill(TEXT);
+  await page.getByLabel('검사할 글').press('Control+Enter');
+  await expect(page.getByTestId('score')).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/11-check-07-shortcut.png`, fullPage: true });
+});
+
 test('클립보드가 거절하면 직접 복사하라고 알린다', async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'clipboard', {
