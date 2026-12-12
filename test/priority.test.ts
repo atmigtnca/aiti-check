@@ -33,6 +33,16 @@ describe('먼저 고칠 문장', () => {
     if (target) expect(target.rules).toEqual([...new Set(first.spans().map((span) => span.ruleId))]);
   });
 
+  it('문장마다 그 문장 원문과 걸린 곳 수를 그대로 들고 있다', () => {
+    const result = analyze(TEXT, '일반');
+    const texts = new Map(result.doc.sentences().map((sentence) => [sentence.index, sentence.text]));
+    for (const sentence of prioritySentences(result)) expect(sentence.text).toBe(texts.get(sentence.number));
+    const first = prioritySentences(result).find((sentence) => sentence.number === 1)!;
+    expect(first.hits).toBe(result.doc.sentences()[0].spans().length);
+    const oneIgnored = prioritySentences(result, new Set([spanKey(result.doc.sentences()[0].spans()[0])]));
+    expect(oneIgnored.find((sentence) => sentence.number === 1)?.hits).toBe(first.hits - 1);
+  });
+
   it('무시한 항목은 가중치와 규칙에서 빠진다', () => {
     const result = analyze('결론적으로 좋다.', '일반');
     const ignored = new Set([spanKey(result.spans[0])]);
