@@ -18,7 +18,6 @@ export function translateAuthError(code: string | undefined): string {
   return AUTH_MESSAGES[code] ?? GENERIC_AUTH_MESSAGE;
 }
 
-/** 화면이 Firebase SDK 오류를 직접 다루지 않도록, 사용자 문구를 가진 오류로 바꾼다. */
 export class AuthError extends Error {
   readonly code: string;
 
@@ -48,7 +47,6 @@ export function translateStoreError(code: string | undefined): string {
   return code === undefined ? GENERIC_STORE_MESSAGE : (STORE_MESSAGES[code] ?? GENERIC_STORE_MESSAGE);
 }
 
-/** 기록 저장소 오류. 화면은 `message`만 보여 준다. */
 export class CheckStoreError extends Error {
   readonly code: string;
 

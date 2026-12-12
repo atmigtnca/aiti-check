@@ -25,7 +25,6 @@ interface TargetFrame {
   tail: string;
 }
 
-/** 대상별 차이는 머리·꼬리 문구뿐이다. */
 export const TARGET_FRAMES: Record<Target, TargetFrame> = {
   ChatGPT: {
     head: '당신은 한국어 원고를 다듬는 편집자입니다.',

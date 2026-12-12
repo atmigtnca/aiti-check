@@ -79,7 +79,6 @@ export class DocumentNode extends CompositeNode {
     this.ordered ??= this.paragraphs.flatMap((p) => p.sentences);
     return this.ordered;
   }
-  /** 문장은 시작 위치순이므로 이분 탐색한다. 호출마다 전체 문장을 훑지 않는다. */
   sentenceAt(offset: number): SentenceNode | undefined {
     const list = this.sentences();
     let low = 0;
@@ -96,8 +95,7 @@ export class DocumentNode extends CompositeNode {
 }
 
 const PARAGRAPH_BREAK = /\n[ ]*\n+/g;
-// 마침표·물음표·느낌표(연속 포함, 닫는 따옴표·괄호 포함) 뒤 공백, 또는 줄바꿈
-const SENTENCE_END = /[.?!…]+["'”’)\]]*(?=\s|$)|\n/g;
+const SENTENCE_BREAK = /[.?!…]+["'”’)\]]*(?=\s|$)|\n/g;
 
 function trimRange(text: string, start: number, end: number): [number, number] {
   while (start < end && /\s/.test(text[start])) start++;
@@ -105,7 +103,6 @@ function trimRange(text: string, start: number, end: number): [number, number] {
   return [start, end];
 }
 
-/** 위생 처리된 글을 문서 → 문단(빈 줄) → 문장으로 나눈다. 문장 번호는 1부터. */
 export function buildDocument(text: string): DocumentNode {
   const paragraphs: ParagraphNode[] = [];
   let index = 1;
@@ -126,7 +123,7 @@ export function buildDocument(text: string): DocumentNode {
       const [a, b] = trimRange(text, pStart + from, pStart + to);
       if (a < b) sentences.push(new SentenceNode(index++, a, b, text.slice(a, b)));
     };
-    for (const m of body.matchAll(SENTENCE_END)) {
+    for (const m of body.matchAll(SENTENCE_BREAK)) {
       pushSentence(s, m.index + m[0].length);
       s = m.index + m[0].length;
     }

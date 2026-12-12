@@ -5,7 +5,6 @@ const CONNECTIVE_COMMA = /[가-힣](?:고|며|지만|면서|아서|어서|는데
 const CONNECTIVE = /[가-힣](?:고|며|지만|면서|아서|어서|는데)(?=[,\s])/g;
 const ENDING = /([가-힣]{1,2})[.?!…]*["'”’)]*$/;
 
-/** 문서 단위 지표. 걸린 구간이 아니라 경고만 내고 점수에는 넣지 않는다. */
 export class MetricDetector implements Detector {
   readonly name = 'metric';
 

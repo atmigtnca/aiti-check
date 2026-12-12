@@ -1,7 +1,6 @@
 import type { Grade } from '../engine/score';
 import { GENRES, type Genre } from '../engine/types';
 
-/** 저장 한도. 원문이 이 길이를 넘으면 저장하지 않는다. */
 export const MAX_TEXT_LENGTH = 20_000;
 export const MAX_TITLE_LENGTH = 80;
 export const MAX_MEMO_LENGTH = 500;
@@ -17,7 +16,6 @@ export interface TopHit {
   sentence: number;
 }
 
-/** 화면이 저장소에 넘기는 값. 제목·메모를 비우면 기본값을 채운다. */
 export interface CheckDraft {
   title?: string;
   memo?: string;
@@ -29,7 +27,6 @@ export interface CheckDraft {
   topHits: TopHit[];
 }
 
-/** 저장 형식. 시각은 저장소가 서버 시각으로 채운다. */
 export interface CheckFields {
   title: string;
   memo: string;
@@ -115,7 +112,6 @@ function asObject(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
-/** 원문 앞 30자. 앞뒤 공백은 버린다. */
 export function defaultTitle(text: string): string {
   return [...text.trim()].slice(0, DEFAULT_TITLE_LENGTH).join('') || UNTITLED;
 }
@@ -144,7 +140,6 @@ function normalizeText(raw: string): string {
   return raw;
 }
 
-/** 저장 전 검사. 화면 모델 → 저장 형식. */
 export function normalizeDraft(draft: CheckDraft): CheckFields {
   const text = normalizeText(draft.text);
   return {
@@ -180,7 +175,6 @@ export function toStored(record: CheckRecord): CheckStored {
   };
 }
 
-/** 저장 형식 → 화면 모델. 빠진 값은 화면이 쓸 수 있는 기본값으로 채운다. */
 export function fromStored(id: string, data: unknown): CheckRecord {
   const stored = asObject(data);
   const text = normalizeText(asText(stored.text));
@@ -212,7 +206,6 @@ export function summaryOf(record: CheckRecord): CheckSummary {
   };
 }
 
-/** 목록용 요약. 원문을 복사하지 않고 필요한 필드만 읽는다. */
 export function summarize(id: string, createdAt: number, data: unknown): CheckSummary {
   const stored = asObject(data);
   return {

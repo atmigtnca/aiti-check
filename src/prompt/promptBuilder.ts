@@ -20,7 +20,6 @@ export const DEFAULT_PRESERVE_RULES = [
   '전체 변경은 30% 이하로 한다.',
 ];
 
-/** 조립이 끝난 프롬프트의 내용. 글자로 만드는 일은 PromptExport가 한다. */
 export interface RewritePrompt {
   target: Target;
   intensity: Intensity;
@@ -92,7 +91,6 @@ export class PromptBuilder {
   }
 }
 
-/** 분석 결과의 걸린 구간을 프롬프트 항목으로 바꾼다. 같은 문장·같은 규칙은 한 줄로 합친다. */
 export function fixItemsFrom(result: AnalysisResult, ignored: ReadonlySet<string> = new Set()): FixItem[] {
   const items = new Map<string, FixItem>();
   for (const sentence of result.doc.sentences()) {

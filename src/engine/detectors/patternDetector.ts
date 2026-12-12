@@ -22,7 +22,7 @@ export class PatternDetector implements Detector {
       } else {
         hits = all.length >= min ? all : [];
       }
-      const severity: Severity = p.severityByCount?.find((s) => hits.length >= s.atLeast)?.severity ?? p.severity;
+      const severity: Severity = p.escalatingSeverity?.find((s) => hits.length >= s.atLeast)?.severity ?? p.severity;
       return hits.map((m) => toSpan(rule, m.start, m.end, ctx, spanWeight({ source: 'pattern', severity }), severity));
     });
     return { spans, warnings: [] };

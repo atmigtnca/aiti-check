@@ -1,18 +1,14 @@
 import type { Genre, Rule } from './types';
 
-/** 장르별 처방 선택기: 장르 키가 없으면 "일반". */
 export interface PrescriptionSelector {
   pick(map: Partial<Record<Genre, string>> | undefined): string;
 }
 
-/** 장르별 제외 규칙. */
 export interface ExclusionPolicy {
   skips(rule: Rule): boolean;
 }
 
-/** 패턴 횟수 조건·지표 경고 임계값. */
 export interface Thresholds {
-  /** 패턴 id → 최소 횟수(기본값을 덮어씀). */
   patternMinCount: Record<string, number>;
   commaSentenceRatio: number;
   connectiveCommaRatio: number;
@@ -65,14 +61,15 @@ export class ReportKit implements GenreKit {
   }
 }
 
+const PAPER_CONVENTIONAL_SKIPS = ['A-9'];
+
 export class PaperKit implements GenreKit {
   readonly genre = '논문' as const;
   createPrescriptionSelector() {
     return new KeyedSelector('논문');
   }
-  /** 논문은 행위자를 숨기는 피동이 관례인 경우가 많아 A-9를 건너뛴다. */
   createExclusionPolicy() {
-    return new SkipListPolicy('논문', ['A-9']);
+    return new SkipListPolicy('논문', PAPER_CONVENTIONAL_SKIPS);
   }
   createThresholds(): Thresholds {
     return { ...BASE_THRESHOLDS, patternMinCount: { 'A-3': 4, 'I-3': 4 }, sameEndingRun: 6 };
@@ -92,15 +89,15 @@ export class GeneralKit implements GenreKit {
   }
 }
 
+const MAIL_CONVENTIONAL_SKIPS = ['J-1'];
+
 export class MailKit implements GenreKit {
   readonly genre = '메일' as const;
-  /** lexicon에 메일 키가 없으므로 "일반" 처방으로 떨어진다. */
   createPrescriptionSelector() {
     return new KeyedSelector('메일');
   }
-  /** 메일 본문의 강조 볼드는 관례라 J-1을 건너뛴다. */
   createExclusionPolicy() {
-    return new SkipListPolicy('메일', ['J-1']);
+    return new SkipListPolicy('메일', MAIL_CONVENTIONAL_SKIPS);
   }
   createThresholds(): Thresholds {
     return { ...BASE_THRESHOLDS, commaSentenceRatio: 0.6 };

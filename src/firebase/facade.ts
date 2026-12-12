@@ -11,7 +11,7 @@ import {
   type UserCredential,
 } from 'firebase/auth';
 import { connectFirestoreEmulator, getFirestore, type Firestore } from 'firebase/firestore';
-import { EMULATOR, loadFirebaseSettings, type FirebaseSettings } from './config';
+import { EMULATOR, settingsFromEnvironment, type FirebaseSettings } from './config';
 import { AuthError } from './errors';
 
 export interface AuthUser {
@@ -29,7 +29,7 @@ export class FirebaseFacade {
   private readonly auth: Auth;
   private readonly firestore: Firestore;
 
-  constructor(settings: FirebaseSettings = loadFirebaseSettings()) {
+  constructor(settings: FirebaseSettings = settingsFromEnvironment()) {
     const app =
       getApps()[0] ??
       initializeApp({
@@ -67,7 +67,6 @@ export class FirebaseFacade {
     }
   }
 
-  /** 저장소 구현이 쓰는 Firestore 인스턴스. SDK 사용은 이 디렉터리 안에만 둔다. */
   get database(): Firestore {
     return this.firestore;
   }

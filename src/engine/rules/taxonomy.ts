@@ -1,10 +1,5 @@
 import type { Severity } from '../types';
 
-/**
- * 원본 ai-tell-taxonomy.md에서 정규식으로 잡을 수 있는 패턴.
- * id·이름·심각도·처방은 원본에서, 정규식과 횟수 조건 표현은 이 저장소에서 만들었다.
- * scope: 'each' = 나올 때마다, 'document' = 문서 전체 횟수, 'paragraph' = 한 문단 안 횟수.
- */
 export interface TaxonomyPattern {
   id: string;
   name: string;
@@ -12,10 +7,8 @@ export interface TaxonomyPattern {
   prescription: string;
   regex: string;
   scope: 'each' | 'document' | 'paragraph';
-  /** 횟수 조건의 기본값. 장르 키트가 임계값을 바꿀 수 있다. */
   minCount: number;
-  /** 횟수에 따라 심각도가 달라지는 패턴(C-11: 3~5회 S2, 6회+ S1). */
-  severityByCount?: { atLeast: number; severity: Severity }[];
+  escalatingSeverity?: { atLeast: number; severity: Severity }[];
 }
 
 export const TAXONOMY_PATTERNS: TaxonomyPattern[] = [
@@ -72,7 +65,7 @@ export const TAXONOMY_PATTERNS: TaxonomyPattern[] = [
     regex: '[가-힣](?:고|며|지만|면서|아서|어서|는데),',
     scope: 'document',
     minCount: 3,
-    severityByCount: [
+    escalatingSeverity: [
       { atLeast: 6, severity: 'S1' },
       { atLeast: 3, severity: 'S2' },
     ],
