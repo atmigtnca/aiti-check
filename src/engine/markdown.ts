@@ -11,29 +11,81 @@ export interface MarkupScan {
   hasMarkup: boolean;
 }
 
-const FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})[^\n]*\n?/gm;
 const INLINE_CODE_RUN = '`';
 const HTML_COMMENT = /<!--[\s\S]*?-->/g;
 const HTML_TAG = /<\/?[A-Za-z][^<>\n]{0,200}>/g;
 const IMAGE = /!\[[^\]\n]*\]\([^)\n]*\)/g;
 const LINK_TARGET = /\]\([^)\n]*\)/g;
 const REFERENCE_TARGET = /\]\[[^\]\n]*\]/g;
-const BARE_URL = /https?:\/\/[^\s<>()[\]"'`]+/g;
-const REFERENCE_LINE = /^ {0,3}\[[^\]\n]+\]:[ \t]*\S[^\n]*$/gm;
-const TABLE_ROW = /^ {0,3}\|.*$/gm;
-const TABLE_DELIMITER = /^ {0,3}:?-{3,}:?(?:[ \t]*\|[ \t]*:?-{3,}:?)+[ \t]*$/gm;
-const THEMATIC_BREAK = /^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$/gm;
-const SETEXT_UNDERLINE = /^ {0,3}(?:=+|-{2,})[ \t]*$/gm;
+const BARE_URL = /https?:\/\/[^\s<>()[\]\"'`]+/g;
+const REFERENCE_LINE = /^ {0,3}\[[^\]\n]+\]:[ \t]*\S[^\n]*$/;
+const TABLE_ROW = /^ {0,3}\|.*$/;
+const TABLE_DELIMITER = /^ {0,3}:?-{3,}:?(?:[ \t]*\|[ \t]*:?-{3,}:?)+[ \t]*$/;
+const THEMATIC_BREAK = /^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$/;
+const SETEXT_UNDERLINE = /^ {0,3}(?:=+|-{2,})[ \t]*$/;
 const FRONT_MATTER = /^---\n[\s\S]*?\n---(?:\n|$)/gm;
+const FENCE_HEAD = /^ {0,3}(`{3,}|~{3,})/;
+const LIST_OR_HEADING = /^(?:[-*+]\s|\d{1,9}[.)]\s|#{1,6}[ \t])/;
 
 const MARKERS = [
+  /^[ \t]*(?:>[ \t]?)+/gm,
   /^ {0,3}#{1,6}[ \t]+/gm,
   /^[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+/gm,
-  /^[ \t]*(?:>[ \t]?)+/gm,
   /\*\*|__|~~|\*/g,
   /[[\]]/g,
 ];
 const ESCAPES = /\\([\\`*_{}[\]()#+\-.!>~|])/g;
+
+interface SourceLine {
+  readonly start: number;
+  readonly end: number;
+  readonly contentStart: number;
+}
+
+function quoteContentStart(line: string): number {
+  let cursor = 0;
+  for (;;) {
+    let probe = cursor;
+    let spaces = 0;
+    while (spaces < 3 && line[probe] === ' ') {
+      probe++;
+      spaces++;
+    }
+    if (line[probe] !== '>') return cursor;
+    probe++;
+    if (line[probe] === ' ') probe++;
+    cursor = probe;
+  }
+}
+
+function sourceLines(text: string): SourceLine[] {
+  const out: SourceLine[] = [];
+  let start = 0;
+  for (let index = 0; index <= text.length; index++) {
+    if (index < text.length && text.charCodeAt(index) !== 10) continue;
+    const end = index;
+    const contentStart = Math.min(start + quoteContentStart(text.slice(start, end)), end);
+    out.push({ start, end, contentStart });
+    start = index + 1;
+  }
+  return out;
+}
+
+function indentation(content: string): { columns: number; offset: number } {
+  let columns = 0;
+  let offset = 0;
+  while (offset < content.length) {
+    const char = content[offset];
+    if (char === ' ') {
+      columns++;
+      offset++;
+    } else if (char === '\t') {
+      columns += 4 - (columns % 4);
+      offset++;
+    } else break;
+  }
+  return { columns, offset };
+}
 
 function rangesOf(text: string, pattern: RegExp, kind: MarkupKind): MarkupRange[] {
   const out: MarkupRange[] = [];
@@ -44,21 +96,34 @@ function rangesOf(text: string, pattern: RegExp, kind: MarkupKind): MarkupRange[
   return out;
 }
 
-function fencedBlocks(text: string): MarkupRange[] {
+function lineRanges(text: string, lines: readonly SourceLine[], pattern: RegExp, kind: MarkupKind): MarkupRange[] {
   const out: MarkupRange[] = [];
-  FENCE_OPEN.lastIndex = 0;
-  let open = FENCE_OPEN.exec(text);
-  while (open) {
-    const fence = open[1];
-    const bodyStart = open.index + open[0].length;
-    const close = new RegExp('^ {0,3}' + fence[0] + '{' + fence.length + ',}[ \\t]*(?:\\n|$)', 'gm');
-    close.lastIndex = bodyStart;
-    const end = close.exec(text);
-    const stop = end ? end.index + end[0].length : text.length;
-    out.push({ start: open.index, end: stop, kind: 'code' });
-    FENCE_OPEN.lastIndex = stop;
-    open = FENCE_OPEN.exec(text);
+  for (const line of lines) {
+    const content = text.slice(line.contentStart, line.end);
+    const match = pattern.exec(content);
+    if (match && match.index === 0) out.push({ start: line.contentStart, end: line.contentStart + match[0].length, kind });
   }
+  return out;
+}
+
+function fencedBlocks(text: string, lines: readonly SourceLine[]): MarkupRange[] {
+  const out: MarkupRange[] = [];
+  let open: { start: number; close: RegExp } | undefined;
+  for (const line of lines) {
+    const content = text.slice(line.contentStart, line.end);
+    if (open) {
+      if (open.close.test(content)) {
+        out.push({ start: open.start, end: line.end, kind: 'code' });
+        open = undefined;
+      }
+      continue;
+    }
+    const head = FENCE_HEAD.exec(content);
+    if (!head) continue;
+    const fence = head[1][0];
+    open = { start: line.start, close: new RegExp('^ {0,3}' + fence + '{' + head[1].length + ',}[ \\t]*$') };
+  }
+  if (open) out.push({ start: open.start, end: text.length, kind: 'code' });
   return out;
 }
 
@@ -81,25 +146,23 @@ function inlineCodeSpans(text: string): MarkupRange[] {
   return out;
 }
 
-function indentedBlocks(text: string): MarkupRange[] {
+function indentedBlocks(text: string, lines: readonly SourceLine[]): MarkupRange[] {
   const out: MarkupRange[] = [];
   let open: MarkupRange | undefined;
   let previousBlank = true;
-  let offset = 0;
-  for (const line of text.split('\n')) {
-    const start = offset;
-    const end = start + line.length;
-    offset = end + 1;
-    const indented = /^(?: {4,}|\t)/.test(line);
-    if (line.trim() === '') {
+  for (const line of lines) {
+    const content = text.slice(line.contentStart, line.end);
+    if (content.trim() === '') {
       previousBlank = true;
       continue;
     }
+    const lead = indentation(content);
+    const code = lead.columns >= 4 && !LIST_OR_HEADING.test(content.slice(lead.offset));
     if (open) {
-      if (indented) open.end = end;
+      if (lead.columns >= 4) open.end = line.end;
       else open = undefined;
-    } else if (previousBlank && indented && !/^[ \t]*(?:[-*+]\s|\d{1,9}[.)]\s|>|#{1,6}[ \t])/.test(line)) {
-      open = { start, end, kind: 'code' };
+    } else if (previousBlank && code) {
+      open = { start: line.start, end: line.end, kind: 'code' };
       out.push(open);
     }
     previousBlank = false;
@@ -122,21 +185,22 @@ function mergeRanges(ranges: readonly MarkupRange[]): MarkupRange[] {
 }
 
 export function scanMarkup(text: string): MarkupScan {
+  const lines = sourceLines(text);
   const hidden = mergeRanges([
-    ...fencedBlocks(text),
+    ...fencedBlocks(text, lines),
     ...inlineCodeSpans(text),
-    ...indentedBlocks(text),
+    ...indentedBlocks(text, lines),
     ...rangesOf(text, HTML_COMMENT, 'html'),
     ...rangesOf(text, HTML_TAG, 'html'),
     ...rangesOf(text, IMAGE, 'link'),
     ...rangesOf(text, LINK_TARGET, 'link'),
     ...rangesOf(text, REFERENCE_TARGET, 'link'),
     ...rangesOf(text, BARE_URL, 'link'),
-    ...rangesOf(text, REFERENCE_LINE, 'link'),
-    ...rangesOf(text, TABLE_ROW, 'table'),
-    ...rangesOf(text, TABLE_DELIMITER, 'table'),
-    ...rangesOf(text, THEMATIC_BREAK, 'meta'),
-    ...rangesOf(text, SETEXT_UNDERLINE, 'meta'),
+    ...lineRanges(text, lines, REFERENCE_LINE, 'link'),
+    ...lineRanges(text, lines, TABLE_ROW, 'table'),
+    ...lineRanges(text, lines, TABLE_DELIMITER, 'table'),
+    ...lineRanges(text, lines, THEMATIC_BREAK, 'meta'),
+    ...lineRanges(text, lines, SETEXT_UNDERLINE, 'meta'),
     ...rangesOf(text, FRONT_MATTER, 'meta'),
   ]);
   const markers = MARKERS.some((pattern) => new RegExp(pattern.source, pattern.flags).test(text));
