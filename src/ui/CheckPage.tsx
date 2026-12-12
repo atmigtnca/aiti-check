@@ -9,7 +9,7 @@ import { SavePanel } from './SavePanel';
 export function CheckPage() {
   const store = useStore();
   const state = useAnalysisState();
-  const r = state.result;
+  const live = state.result && !state.stale ? state.result : null;
   return (
     <>
       <section className="card">
@@ -32,17 +32,25 @@ export function CheckPage() {
           </button>
         </div>
       </section>
+      {state.result && state.stale && (
+        <section className="card stale" role="status">
+          <p>검사한 뒤 글이 바뀌었습니다. 다시 검사하면 새 글에 맞는 결과·프롬프트·비교를 보여 줍니다.</p>
+          <button type="button" className="primary" onClick={() => store.check()}>
+            다시 검사
+          </button>
+        </section>
+      )}
       <section className="card">
         <h2>기록</h2>
-        <SavePanel result={r} />
+        <SavePanel result={live} />
       </section>
-      {r && (
+      {live && (
         <>
           <section className="card score" data-testid="score">
-            점수 <strong>{r.score.per100}</strong> / 100자 · 등급 <strong className={`grade-${r.score.grade}`}>{r.score.grade}</strong> · 걸린 곳 {r.spans.length}개
-            {r.warnings.length > 0 && (
+            점수 <strong>{live.score.per100}</strong> / 100자 · 등급 <strong className={`grade-${live.score.grade}`}>{live.score.grade}</strong> · 걸린 곳 {live.spans.length}개
+            {live.warnings.length > 0 && (
               <ul className="warnings">
-                {r.warnings.map((w) => (
+                {live.warnings.map((w) => (
                   <li key={w.id}>
                     {w.name}: {w.message}
                   </li>
@@ -53,11 +61,11 @@ export function CheckPage() {
           <div className="grid">
             <section className="card">
               <h2>결과</h2>
-              <Highlighter result={r} ignored={state.ignored} />
+              <Highlighter result={live} ignored={state.ignored} />
             </section>
             <section className="card">
               <h2>걸린 항목</h2>
-              <HitList result={r} ignored={state.ignored} />
+              <HitList result={live} ignored={state.ignored} />
             </section>
           </div>
           <PromptPanel state={state} />

@@ -1,0 +1,51 @@
+import { mkdirSync } from 'node:fs';
+import { expect, test } from '@playwright/test';
+
+const SHOTS = 'e2e-artifacts';
+const TEXT = '이 문제에 있어 중요하다. 설계에 있어서 핵심이다. 운영에 있어 필요하다.';
+const REVISED = '이 문제에서 중요하다. 설계에서 핵심이다. 운영에서 필요하다.';
+
+test.beforeAll(() => {
+  mkdirSync(SHOTS, { recursive: true });
+});
+
+test('검사, 원문 수정 시 결과 잠금, 다시 검사, 프롬프트 복사, 전후 비교', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://127.0.0.1:4179' });
+  await page.goto('/');
+  await page.getByLabel('검사할 글').fill(TEXT);
+  await page.getByRole('button', { name: '검사', exact: true }).click();
+
+  await expect(page.getByTestId('score')).toBeVisible();
+  await expect(page.getByLabel('고쳐 쓰기 프롬프트')).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/11-check-01-checked.png`, fullPage: true });
+
+  await page.getByLabel('검사할 글').fill(`${TEXT} 결론적으로 좋다.`);
+  await expect(page.getByText('검사한 뒤 글이 바뀌었습니다.')).toBeVisible();
+  await expect(page.getByTestId('score')).toHaveCount(0);
+  await expect(page.getByLabel('고쳐 쓰기 프롬프트')).toHaveCount(0);
+  await page.screenshot({ path: `${SHOTS}/11-check-02-stale.png`, fullPage: true });
+
+  await page.getByRole('button', { name: '다시 검사' }).click();
+  await expect(page.getByTestId('score')).toBeVisible();
+  await expect(page.getByLabel('고쳐 쓰기 프롬프트')).toBeVisible();
+
+  await page.getByRole('button', { name: '복사', exact: true }).click();
+  await expect(page.getByRole('button', { name: '복사됨' })).toBeVisible();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain('편집자');
+  expect(copied).toContain('결론적으로');
+  await page.screenshot({ path: `${SHOTS}/11-check-03-copied.png`, fullPage: true });
+
+  await page.getByLabel('고친 글').fill(REVISED);
+  await page.getByRole('button', { name: '비교', exact: true }).click();
+  await expect(page.getByTestId('compare-result')).toBeVisible();
+  await expect(page.getByTestId('compare-result').getByText('개선', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('compare-result')).toContainText('줄어든 항목');
+  await expect(page.getByTestId('compare-result')).toContainText('A-3');
+  await page.screenshot({ path: `${SHOTS}/11-check-04-compared.png`, fullPage: true });
+
+  await page.getByLabel('검사할 글').fill(`${TEXT} 더.`);
+  await expect(page.getByTestId('compare-result')).toHaveCount(0);
+  await expect(page.getByText('검사한 뒤 글이 바뀌었습니다.')).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/11-check-05-compare-cleared.png`, fullPage: true });
+});

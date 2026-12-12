@@ -105,8 +105,7 @@ function RecordView({ record, uid, onSaved }: { record: CheckRecord; uid: string
         <button
           type="button"
           onClick={() => {
-            store.setText(record.text);
-            store.setGenre(record.genre);
+            store.recheck(record.text, record.genre);
             navigate('/');
           }}
         >
