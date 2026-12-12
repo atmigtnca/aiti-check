@@ -289,6 +289,8 @@ function RoundPanel({ record, uid, rules }: { record: CheckRecord; uid: string; 
   const [text, setText] = useState('');
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<{ tone: 'good' | 'warn'; text: string } | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [removePending, setRemovePending] = useState(false);
   const preview = useMemo(
     () => (text.trim() === '' ? null : compare(record.text, text, record.genre, rules)),
     [record.text, record.genre, text, rules],
@@ -300,6 +302,22 @@ function RoundPanel({ record, uid, rules }: { record: CheckRecord; uid: string; 
     () => (latestRound ? roundRemaining(latestRound.text, record.genre, rules) : null),
     [latestRound, record.genre, rules],
   );
+
+  async function removeRound(roundId: string): Promise<void> {
+    if (removePending) return;
+    setRemovePending(true);
+    setMessage(null);
+    try {
+      await repository.removeRound(uid, record.id, roundId);
+      change((list) => list.filter((round) => round.id !== roundId));
+      setRemoving(null);
+      setMessage({ tone: 'good', text: '회차를 지웠습니다. 추이와 개선 횟수에서 빠졌습니다.' });
+    } catch (caught) {
+      setMessage({ tone: 'warn', text: describeCheckError(caught) });
+    } finally {
+      setRemovePending(false);
+    }
+  }
 
   async function save(): Promise<void> {
     if (!preview || pending) return;
@@ -337,6 +355,21 @@ function RoundPanel({ record, uid, rules }: { record: CheckRecord; uid: string; 
                 <summary>고친 글 보기</summary>
                 <p className="original">{round.text}</p>
               </details>
+              {removing === round.id ? (
+                <div className="row" role="group" aria-label={`${index + 1}회차 삭제 확인`}>
+                  <p className="muted">이 회차를 지우면 추이와 개선 횟수에서 빠집니다. 되돌릴 수 없습니다.</p>
+                  <button type="button" onClick={() => void removeRound(round.id)} disabled={removePending}>
+                    삭제
+                  </button>
+                  <button type="button" onClick={() => setRemoving(null)} disabled={removePending}>
+                    취소
+                  </button>
+                </div>
+              ) : (
+                <button type="button" onClick={() => setRemoving(round.id)}>
+                  {index + 1}회차 삭제
+                </button>
+              )}
             </li>
           ))}
         </ol>

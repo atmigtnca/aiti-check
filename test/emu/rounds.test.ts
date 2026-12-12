@@ -81,6 +81,27 @@ describe('Firestore 보안 규칙: 2차 비교 회차', () => {
     expect(list.map((round) => round.id)).toContain(saved.id);
   });
 
+  it('주인은 회차를 지울 수 있고 지운 회차는 목록에서 빠진다', async () => {
+    await facade.signIn(ownerEmail, PASSWORD);
+    const comparison = compare(draft().text, '이 문제에서 중요하다. 설계에서 핵심이다.', '일반');
+    const saved = await repository.saveRound(ownerUid, checkId, roundDraftOf(comparison, '이 문제에서 중요하다. 설계에서 핵심이다.'));
+    await repository.removeRound(ownerUid, checkId, saved.id);
+    const list = await repository.listRounds(ownerUid, checkId);
+    expect(list.map((round) => round.id)).not.toContain(saved.id);
+  });
+
+  it('다른 사용자와 비로그인은 회차를 지우지 못한다', async () => {
+    await facade.signIn(ownerEmail, PASSWORD);
+    const saved = await repository.saveRound(ownerUid, checkId, roundDraftOf(compare(draft().text, '고친 글이다.'), '고친 글이다.'));
+    await facade.signOut();
+    await facade.signIn(otherEmail, PASSWORD);
+    await expect(repository.removeRound(ownerUid, checkId, saved.id)).rejects.toThrow('이 기록에 접근할 권한이 없습니다.');
+    await facade.signOut();
+    await expect(repository.removeRound(ownerUid, checkId, saved.id)).rejects.toThrow('이 기록에 접근할 권한이 없습니다.');
+    await facade.signIn(ownerEmail, PASSWORD);
+    expect((await repository.listRounds(ownerUid, checkId)).map((round) => round.id)).toContain(saved.id);
+  });
+
   it('다른 사용자와 비로그인은 회차를 읽거나 쓰지 못한다', async () => {
     await facade.signIn(otherEmail, PASSWORD);
     await expect(repository.listRounds(ownerUid, checkId)).rejects.toThrow('이 기록에 접근할 권한이 없습니다.');
