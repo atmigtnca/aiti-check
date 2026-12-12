@@ -4,10 +4,14 @@ import { useAuthState } from '../auth/useAuth';
 import { type CheckRecord, formatDay } from '../history/checkModel';
 import { describeCheckError } from '../history/checkRepository';
 import { useCheckRepository } from '../history/useChecks';
+import { recordAnalysis } from '../history/recordAnalysis';
 import { useLoadable } from '../history/useLoadable';
 import { useStore } from '../state/useAnalysisStore';
+import { Highlighter } from './Highlighter';
 import { useDocumentTitle } from './documentTitle';
 import { useClipboard } from './useClipboard';
+
+const NO_IGNORED: ReadonlySet<string> = new Set();
 
 export function CheckDetailPage() {
   const { id = '' } = useParams();
@@ -59,6 +63,7 @@ function RecordView({ record, uid, onSaved }: { record: CheckRecord; uid: string
   const navigate = useNavigate();
   const store = useStore();
   const { status: copyStatus, copy } = useClipboard();
+  const reanalysis = recordAnalysis(record);
 
   return (
     <>
@@ -72,6 +77,15 @@ function RecordView({ record, uid, onSaved }: { record: CheckRecord; uid: string
       </p>
       <h3>원문</h3>
       <p className="original">{record.text}</p>
+      <details className="stored-highlight">
+        <summary>원문에서 걸린 곳 보기</summary>
+        {!reanalysis.matchesStored && (
+          <p className="muted">
+            저장할 때는 {record.hitCount}곳이었고 지금 규칙으로는 {reanalysis.currentHitCount}곳입니다. 규칙이 바뀌었을 수 있습니다.
+          </p>
+        )}
+        <Highlighter result={reanalysis.result} ignored={NO_IGNORED} />
+      </details>
       <div className="row">
         <button type="button" onClick={() =>
             void copy(record.text, {
