@@ -228,6 +228,15 @@ export const TAXONOMY_PATTERNS: TaxonomyPattern[] = [
     minCount: 1,
   },
   {
+    id: 'D-13',
+    name: '긍정적 영향·중요한 역할 상투어',
+    severity: 'S2',
+    prescription: '"긍정적인 영향을 미쳤다" 대신 무엇이 얼마나 달라졌는지 수치와 사례로 쓴다. "중요한 역할을 했다"는 누가 무엇을 했는지로 쓴다.',
+    regex: '긍정적(?:인|으로)?\\s?영향(?:을|력이)?\\s?(?:미친|미쳤|미치|주었|줬|끼친|끼쳤)|중요한\\s?(?:역할|몫)(?:을|이)?\\s?(?:한|했|하|담당)',
+    scope: 'each',
+    minCount: 1,
+  },
+  {
     id: 'D-12',
     name: '내용 없는 반론 문패',
     severity: 'S2',
