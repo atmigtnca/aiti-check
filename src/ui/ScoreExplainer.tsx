@@ -1,8 +1,13 @@
+import { useMemo } from 'react';
 import { GRADE_LIMITS, WEIGHTS, gradeGap, type Score } from '../engine/score';
+import { ruleScoreImpacts } from '../engine/scoreImpact';
+import { useAnalysisState } from '../state/useAnalysisStore';
 
 export function ScoreExplainer({ score, text }: { score: Score; text: string }) {
   const chars = text.replace(/\s/g, '').length;
   const gap = gradeGap(score);
+  const result = useAnalysisState().result;
+  const impacts = useMemo(() => (result ? ruleScoreImpacts(result) : []), [result]);
   return (
     <details className="score-detail">
       <summary>점수 계산과 다음 등급</summary>
@@ -20,6 +25,19 @@ export function ScoreExplainer({ score, text }: { score: Score; text: string }) 
         </li>
         <li>{gap ? `다음 등급(${gap.grade})까지 ${gap.points}점 넘게 줄이면 됩니다.` : '이미 가장 낮은 등급입니다.'}</li>
       </ul>
+      {impacts.length > 0 && (
+        <>
+          <p className="muted">감점이 큰 규칙부터 고치면 점수가 가장 많이 줄어듭니다. 규칙을 모두 고쳤을 때의 점수입니다.</p>
+          <ul data-testid="score-impact">
+            {impacts.map((impact) => (
+              <li key={impact.ruleId}>
+                <strong>{impact.ruleId}</strong> {impact.name} {impact.count}곳 {impact.points}점 · 모두 고치면 {impact.after.per100}점({impact.after.grade}
+                {impact.after.grade !== score.grade ? `, ${score.grade}에서 ${impact.after.grade}으로` : ''})
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </details>
   );
 }
