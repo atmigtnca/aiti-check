@@ -261,8 +261,66 @@ mark.search-hit { background: var(--highlight-soft); padding: 0 1px; box-shadow:
   vertical-align: 0.15em;
 }
 
+@media (max-width: 760px) {
+  button,
+  select,
+  input:not([type='checkbox']),
+  a.button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  button {
+    padding: 10px 16px;
+  }
+  .link,
+  a.button {
+    display: inline-flex;
+    align-items: center;
+  }
+  .link {
+    padding: 10px 0;
+  }
+  select {
+    padding: 10px 12px;
+  }
+  input[type='text'],
+  input[type='search'],
+  input[type='email'],
+  input[type='password'],
+  input:not([type]) {
+    padding: 10px 12px;
+    font-size: 1rem;
+  }
+  .hits li > button:not(.link),
+  .priority button,
+  .rule-list button {
+    font-size: 0.85rem;
+    padding: 10px 14px;
+  }
+  .hits {
+    max-height: none;
+    overflow: visible;
+  }
+  .prompt {
+    font-size: 1rem;
+  }
+  .sharing label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+  }
+  .sharing input[type='checkbox'] {
+    width: 22px;
+    height: 22px;
+  }
+  main {
+    padding-bottom: calc(56px + env(safe-area-inset-bottom));
+  }
+}
+
 @media (max-width: 480px) {
-  main { padding: 18px 14px 48px; }
+  main { padding: 18px 14px calc(48px + env(safe-area-inset-bottom)); }
   .topbar { gap: 8px; }
   .brand { font-size: 1.55rem; }
   .topbar, .auth, .row { gap: 8px; }
