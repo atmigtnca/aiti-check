@@ -45,6 +45,17 @@ export class AuthStore {
     this.set({ status: 'signedOut', user: null });
   }
 
+  async reauthenticate(password: string): Promise<void> {
+    const user = this.state.user;
+    if (!user?.email) throw new AuthError('auth/user-not-found');
+    await this.facade.reauthenticate(user.email, password);
+  }
+
+  async deleteAccount(): Promise<void> {
+    await this.facade.deleteCurrentUser();
+    this.set({ status: 'signedOut', user: null });
+  }
+
   async sendVerificationEmail(): Promise<void> {
     await this.facade.sendEmailVerification();
   }

@@ -131,3 +131,39 @@ test('가입 직후 인증 안내를 보내고 인증을 확인한다', async ({
   await expect(page.getByRole('heading', { name: '이메일 인증을 마쳐 주세요' })).toHaveCount(0);
   await page.screenshot({ path: `${SHOTS}/12-verify-done.png`, fullPage: true });
 });
+
+test('계정을 지우면 기록과 로그인 자격이 함께 사라진다', async ({ page }) => {
+  const email = `delete-${Date.now()}@example.com`;
+  await page.goto('/login');
+  await page.getByRole('button', { name: '처음이신가요? 가입하기' }).click();
+  await page.getByLabel('이메일').fill(email);
+  await page.getByLabel('비밀번호').fill(PASSWORD);
+  await page.getByRole('button', { name: '가입하기' }).click();
+  await expect(page).toHaveURL(/\/$/);
+
+  await page.getByLabel('검사할 글').fill('이 문제에 있어 중요하다. 설계에 있어서 핵심이다.');
+  await page.getByRole('button', { name: '검사', exact: true }).click();
+  await page.getByLabel('저장할 제목').fill('지울 기록');
+  await page.getByRole('button', { name: '기록 저장' }).click();
+  await expect(page.getByText('저장됨')).toBeVisible();
+
+  await page.goto('/me');
+  await expect(page.locator('.record-title')).toHaveText('지울 기록');
+  await page.getByRole('button', { name: '계정 삭제' }).click();
+  await page.screenshot({ path: `${SHOTS}/13-delete-account.png`, fullPage: true });
+  await page.getByLabel('비밀번호 확인').fill('wrong-password');
+  await page.getByRole('button', { name: '계정 영구 삭제' }).click();
+  await expect(page.getByRole('alert')).toHaveText('이메일 또는 비밀번호가 올바르지 않습니다.');
+
+  await page.getByLabel('비밀번호 확인').fill(PASSWORD);
+  await page.getByRole('button', { name: '계정 영구 삭제' }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole('status')).toHaveText('계정과 저장한 기록, 내 규칙을 모두 지웠습니다.');
+
+  await page.reload();
+  await expect(page.getByRole('heading', { name: '로그인' })).toBeVisible();
+  await page.getByLabel('이메일').fill(email);
+  await page.getByLabel('비밀번호').fill(PASSWORD);
+  await page.getByRole('button', { name: '로그인' }).click();
+  await expect(page.getByRole('alert')).toHaveText('이메일 또는 비밀번호가 올바르지 않습니다.');
+});

@@ -1,9 +1,12 @@
 import { FirebaseError, getApps, initializeApp } from 'firebase/app';
 import {
+  EmailAuthProvider,
   connectAuthEmulator,
   createUserWithEmailAndPassword,
+  deleteUser,
   getAuth,
   onAuthStateChanged,
+  reauthenticateWithCredential,
   reload,
   sendEmailVerification,
   sendPasswordResetEmail,
@@ -67,6 +70,26 @@ export class FirebaseServices {
   async signOut(): Promise<void> {
     try {
       await signOut(this.auth);
+    } catch (error) {
+      throw translate(error);
+    }
+  }
+
+  async reauthenticate(email: string, password: string): Promise<void> {
+    const user = this.auth.currentUser;
+    if (!user) throw new AuthError('auth/user-not-found');
+    try {
+      await reauthenticateWithCredential(user, EmailAuthProvider.credential(email, password));
+    } catch (error) {
+      throw translate(error);
+    }
+  }
+
+  async deleteCurrentUser(): Promise<void> {
+    const user = this.auth.currentUser;
+    if (!user) throw new AuthError('auth/user-not-found');
+    try {
+      await deleteUser(user);
     } catch (error) {
       throw translate(error);
     }

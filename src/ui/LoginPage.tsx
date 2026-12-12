@@ -8,6 +8,7 @@ type Mode = 'signin' | 'signup' | 'reset';
 
 interface LoginLocationState {
   readonly from?: { readonly pathname?: string };
+  readonly notice?: string;
 }
 
 const HEADINGS: Readonly<Record<Mode, string>> = {
@@ -44,6 +45,7 @@ export function LoginPage() {
 
   const state = location.state as LoginLocationState | null;
   const destination = state?.from?.pathname ?? '/';
+  const notice = state?.notice ?? null;
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -81,6 +83,11 @@ export function LoginPage() {
         <p className="muted">가입한 이메일을 적으면 새 비밀번호를 정할 수 있는 링크를 보내 드립니다.</p>
       ) : (
         <p className="muted">검사는 로그인 없이 쓸 수 있습니다. 기록을 남기려면 로그인하세요.</p>
+      )}
+      {notice && (
+        <p role="status" className="muted">
+          {notice}
+        </p>
       )}
       <form onSubmit={submit}>
         <label htmlFor="email">이메일</label>
