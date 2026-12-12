@@ -1,4 +1,5 @@
 import type { AnalysisResult } from '../engine/pipeline';
+import { repeatedRules } from '../engine/ruleFrequency';
 import type { RewritePrompt, Target } from './promptBuilder';
 
 export abstract class ExportTemplate<T, I> {
@@ -99,7 +100,14 @@ export class MarkdownReportExport extends ExportTemplate<AnalysisResult, Analysi
     return '| - | - | - | 걸린 곳이 없습니다 |';
   }
   protected footer(): string {
-    if (!this.data.warnings.length) return '';
-    return ['## 문서 경고', ...this.data.warnings.map((w) => `- ${w.name}: ${w.message}`)].join('\n');
+    const sections: string[] = [];
+    if (this.data.warnings.length) {
+      sections.push(['## 문서 경고', ...this.data.warnings.map((w) => `- ${w.name}: ${w.message}`)].join('\n'));
+    }
+    const repeated = repeatedRules(this.data.spans);
+    if (repeated.length) {
+      sections.push(['## 반복된 규칙', ...repeated.map((rule) => `- ${rule.ruleId} ${rule.name}: ${rule.count}회`)].join('\n'));
+    }
+    return sections.join('\n\n');
   }
 }
