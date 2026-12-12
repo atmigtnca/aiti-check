@@ -27,6 +27,8 @@ const store = new AnalysisStore(
         revised: draft.revised,
         ignored: new Set(draft.ignored),
         ignoredSourceText: draft.ignored?.length ? draft.text : null,
+        ...(draft.target ? { target: draft.target } : {}),
+        ...(draft.intensity ? { intensity: draft.intensity } : {}),
         restoredDraft: true,
       }
     : {},

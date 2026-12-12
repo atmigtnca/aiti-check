@@ -54,6 +54,21 @@ describe('초안 저장', () => {
     expect(() => clearDraft(storage)).not.toThrow();
   });
 
+  it('대상 AI와 강도도 초안에 담아 되읽는다', () => {
+    const storage = new MemoryStorage();
+    writeDraft(storage, { ...SNAPSHOT, target: 'Claude', intensity: '가볍게' });
+    expect(readDraft(storage)).toEqual({ ...SNAPSHOT, target: 'Claude', intensity: '가볍게' });
+  });
+
+  it('모르는 대상 AI와 강도는 기본값으로 되돌린다', () => {
+    const storage = new MemoryStorage();
+    storage.setItem(
+      DRAFT_STORAGE_KEY,
+      JSON.stringify({ text: '글', genre: '일반', revised: '', target: '없는AI', intensity: 3 }),
+    );
+    expect(readDraft(storage)).toEqual({ text: '글', genre: '일반', revised: '' });
+  });
+
   it('무시한 지적 키도 초안에 담아 되읽는다', () => {
     const storage = new MemoryStorage();
     writeDraft(storage, { ...SNAPSHOT, ignored: ['D-1:0:6', 'A-3:8:12'] });
