@@ -13,6 +13,7 @@ import {
 import { PATTERN_SNIPPETS, insertPatternSnippet } from '../rules/patternSnippets';
 import { describeRuleSetError } from '../rules/ruleSetRepository';
 import { filterRuleSets } from '../rules/ruleSetSearch';
+import { memberEmails, RuleShareError } from '../rules/ruleSharing';
 import { useRuleSetRepository } from '../rules/useRuleSets';
 import { LoadFailure } from './LoadFailure';
 import { RulePreview } from './RulePreview';
@@ -191,6 +192,7 @@ export function UserRulesPanel() {
                 <RuleSharing
                   rule={rule}
                   uid={user.uid}
+                  ownerEmail={user.email}
                   onSaved={(next) => change((list) => list.map((item) => (item.id === next.id ? next : item)))}
                   onError={(text) => setMessage({ tone: 'warn', text })}
                 />
@@ -299,11 +301,13 @@ export function UserRulesPanel() {
 function RuleSharing({
   rule,
   uid,
+  ownerEmail,
   onSaved,
   onError,
 }: {
   rule: RuleSetRecord;
   uid: string;
+  ownerEmail: string | null;
   onSaved: (next: RuleSetRecord) => void;
   onError: (message: string) => void;
 }) {
@@ -318,15 +322,12 @@ function RuleSharing({
     setPending(true);
     setSaved(false);
     try {
-      const members = emails
-        .split(',')
-        .map((value) => value.trim())
-        .filter(Boolean);
+      const members = memberEmails(emails, ownerEmail);
       const next = await repository.update(uid, rule.id, editOf(rule, shared, members));
       onSaved(next);
       setSaved(true);
     } catch (caught) {
-      onError(describeRuleSetError(caught));
+      onError(caught instanceof RuleShareError ? caught.message : describeRuleSetError(caught));
     } finally {
       setPending(false);
     }
