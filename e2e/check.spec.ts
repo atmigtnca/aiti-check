@@ -107,7 +107,7 @@ test('검사 규칙을 종류와 장르로 찾아본다', async ({ page, context
   await page.getByRole('link', { name: '검사 규칙' }).click();
   await expect(page).toHaveURL(/\/rules$/);
   await expect(page).toHaveTitle('검사 규칙 · AI 티 검사기');
-  await expect(page.getByText('보이는 규칙 216개')).toBeVisible();
+  await expect(page.getByText('보이는 규칙 219개')).toBeVisible();
   await page.getByRole('button', { name: '처방 복사' }).first().click();
   await expect(page.getByText('규칙 처방을 복사했습니다.')).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('한 문단에 3회 이상');
@@ -117,7 +117,7 @@ test('검사 규칙을 종류와 장르로 찾아본다', async ({ page, context
   await expect(page.locator('.rule-list li')).toContainText('어휘');
   await page.getByLabel('규칙 찾기').fill('');
   await page.getByLabel('종류').selectOption('패턴');
-  await expect(page.getByText('보이는 규칙 19개')).toBeVisible();
+  await expect(page.getByText('보이는 규칙 22개')).toBeVisible();
 
   await page.getByLabel('종류').selectOption('전체');
   await page.getByLabel('장르').selectOption('논문');
