@@ -55,4 +55,31 @@ describe('먼저 고칠 문장', () => {
     const result = analyze(TEXT, '일반');
     expect(prioritySentences(result, new Set(), 1)).toHaveLength(1);
   });
+
+  it('문장마다 걸린 표현과 규칙 이름과 처방을 들고 있다', () => {
+    const result = analyze(TEXT, '일반');
+    const spans = new Map(result.doc.sentences().map((sentence) => [sentence.index, sentence.spans()]));
+    for (const sentence of prioritySentences(result)) {
+      const expected = spans.get(sentence.number) ?? [];
+      expect(sentence.items).toHaveLength(expected.length);
+      for (const [index, item] of sentence.items.entries()) {
+        expect(item.expression).toBe(expected[index].text);
+        expect(item.ruleId).toBe(expected[index].ruleId);
+        expect(item.ruleName).toBe(expected[index].name);
+        expect(item.prescription).toBe(expected[index].prescription);
+      }
+    }
+  });
+
+  it('무시한 지적은 그 문장의 고칠 곳에서도 뺀다', () => {
+    const result = analyze('이 문제에 있어 결론적으로 중요하다.', '일반');
+    const [first, second] = result.spans;
+    const [kept] = prioritySentences(result);
+    const [reduced] = prioritySentences(result, new Set([spanKey(first)]));
+    expect(kept.items).toHaveLength(2);
+    expect(reduced.items).toEqual([kept.items[1]]);
+    expect(reduced.hits).toBe(1);
+    expect(reduced.rules).not.toContain(first.ruleId);
+    expect(reduced.rules).toContain(second.ruleId);
+  });
 });
