@@ -26,7 +26,6 @@ export interface Comparison {
   added: RuleDelta[];
   scoreDelta: number;
   changeRate: number;
-  /** 글이 너무 길어 변경률을 추정했는지. */
   changeRateEstimated: boolean;
   changeLevel: '정상' | '경고' | '과윤문';
   meaningChanges: MeaningChange[];

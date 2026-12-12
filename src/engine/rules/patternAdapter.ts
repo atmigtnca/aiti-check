@@ -2,7 +2,6 @@ import type { MatchRange, Rule } from '../types';
 import { compileRegex } from './regex';
 import type { TaxonomyPattern } from './taxonomy';
 
-/** Adapter: taxonomy 패턴 정의를 내부 Rule로 바꾼다. 횟수 조건은 PatternDetector가 본다. */
 export class TaxonomyRuleAdapter {
   constructor(private readonly pattern: TaxonomyPattern) {}
 

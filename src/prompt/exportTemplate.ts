@@ -1,7 +1,6 @@
 import type { AnalysisResult } from '../engine/pipeline';
 import type { RewritePrompt, Target } from './promptBuilder';
 
-/** Template Method: 머리 → 항목 → 꼬리 순서는 고정하고 각 부분은 하위 클래스가 채운다. */
 export abstract class ExportTemplate<T, I> {
   constructor(protected readonly data: T) {}
 

@@ -13,7 +13,6 @@ export interface DetectorOutput {
   warnings: DocumentWarning[];
 }
 
-/** Strategy: 탐지 방식마다 같은 인터페이스로 교체 가능한 탐지기. */
 export interface Detector {
   readonly name: string;
   detect(ctx: DetectContext): DetectorOutput;

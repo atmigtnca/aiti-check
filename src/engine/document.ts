@@ -1,6 +1,5 @@
 import type { Span } from './types';
 
-/** Composite: 문서·문단·문장이 같은 인터페이스로 건수·가중치·하위 순회를 제공한다. */
 export interface AnalysisNode {
   readonly start: number;
   readonly end: number;

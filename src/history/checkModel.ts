@@ -43,17 +43,14 @@ export interface CheckFields {
 }
 
 export interface CheckStored extends CheckFields {
-  /** epoch 밀리초. */
   createdAt: number;
   updatedAt: number;
 }
 
-/** 화면 모델. */
 export interface CheckRecord extends CheckStored {
   id: string;
 }
 
-/** 목록에 필요한 값만 담는다. 원문은 담지 않는다. */
 export interface CheckSummary {
   id: string;
   title: string;
@@ -70,7 +67,6 @@ export interface CheckEdit {
 
 export type CheckField = 'title' | 'memo' | 'text' | 'record';
 
-/** 화면에 그대로 보여 줄 수 있는 검사 오류. */
 export class CheckValidationError extends Error {
   constructor(
     readonly field: CheckField,
@@ -163,7 +159,6 @@ export function normalizeDraft(draft: CheckDraft): CheckFields {
   };
 }
 
-/** 수정은 제목·메모만 받는다. */
 export function normalizeEdit(edit: CheckEdit): CheckEdit {
   return { title: normalizeTitle(edit.title), memo: normalizeMemo(edit.memo) };
 }
