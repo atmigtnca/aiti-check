@@ -32,6 +32,19 @@ describe('걸린 항목 복사문', () => {
     expect(digest).toContain('걸린 항목이 없습니다.');
   });
 
+  it('문서 경고가 있으면 목록 아래에 이름과 값을 붙이고, 없으면 절을 만들지 않는다', () => {
+    const warned = hitDigest(analyze('그는 갑니다. 그는 봅니다. 그는 잡니다. 그는 먹습니다.'));
+    expect(warned).toContain('\n\n문서 경고\n- 같은 종결어미 연속: 같은 종결어미가 4문장 연속됩니다.');
+    expect(warned.indexOf('문서 경고')).toBeGreaterThan(warned.indexOf('문장 1 — '));
+    expect(hitDigest(analyze('결론적으로 좋다.'))).not.toContain('문서 경고');
+  });
+
+  it('걸린 항목과 문서 경고가 모두 없으면 안내만 남는다', () => {
+    const clean = hitDigest(analyze('오늘은 비가 온다. 바람도 분다.'));
+    expect(clean).toContain('걸린 항목이 없습니다.');
+    expect(clean).not.toContain('문서 경고');
+  });
+
   it('걸린 곳이 없는 글도 머리와 안내를 준다', () => {
     const result = analyze('오늘은 비가 온다.', '일반');
     expect(hitDigest(result)).toBe(`AI 티 검사: ${result.score.per100}점/100자 · 등급 ${result.score.grade} · 걸린 곳 0개\n\n걸린 항목이 없습니다.`);
