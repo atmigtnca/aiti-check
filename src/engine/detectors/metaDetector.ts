@@ -14,7 +14,9 @@ export class MetaDiscourseDetector implements Detector {
     if (paragraphs.length === 0) return { spans: [], warnings: [] };
 
     const warnings: DocumentWarning[] = [];
-    const openers = paragraphs[0].sentences.filter((sentence) => OPENER.test(sentence.text)).length;
+    const first = paragraphs.find((paragraph) => paragraph.sentences.some((sentence) => sentence.visible !== ''));
+    const last = [...paragraphs].reverse().find((paragraph) => paragraph.sentences.some((sentence) => sentence.visible !== ''));
+    const openers = first ? first.sentences.filter((sentence) => OPENER.test(sentence.visible)).length : 0;
     if (openers > 0) {
       warnings.push({
         id: 'M-META-OPEN',
@@ -24,8 +26,8 @@ export class MetaDiscourseDetector implements Detector {
       });
     }
 
-    const closing = paragraphs[paragraphs.length - 1].sentences.slice(-2);
-    const closers = closing.filter((sentence) => CLOSER.test(sentence.text)).length;
+    const closing = last ? last.sentences.filter((sentence) => sentence.visible !== '').slice(-2) : [];
+    const closers = closing.filter((sentence) => CLOSER.test(sentence.visible)).length;
     if (closers > 0) {
       warnings.push({
         id: 'M-META-CLOSE',

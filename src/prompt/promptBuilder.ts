@@ -31,6 +31,8 @@ export const DEFAULT_PRESERVE_RULES = [
   '고친 문장에 다른 AI 티 표현을 새로 넣지 않는다.',
 ];
 
+export const MARKUP_PRESERVE_RULES = ['코드 블록·표·링크 주소·HTML 태그는 손대지 않고 그대로 둔다.'];
+
 export interface RewritePrompt {
   target: Target;
   intensity: Intensity;

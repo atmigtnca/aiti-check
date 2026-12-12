@@ -7,6 +7,7 @@ import { PatternDetector } from './detectors/patternDetector';
 import { RuleDetector } from './detectors/ruleDetector';
 import { type GenreKit, genreKit } from './genre';
 import { sanitize } from './hygiene';
+import { intersectHidden } from './markdown';
 import { loadLexiconRules } from './rules/lexiconAdapter';
 import { TAXONOMY_PATTERNS } from './rules/taxonomy';
 import { type Score, computeScore } from './score';
@@ -67,6 +68,14 @@ export class DetectHandler extends CheckHandler {
   }
 }
 
+export class MarkupExclusionHandler extends CheckHandler {
+  protected process(ctx: CheckContext): CheckContext {
+    const hidden = ctx.doc?.hidden ?? [];
+    if (hidden.length === 0) return ctx;
+    return { ...ctx, spans: ctx.spans.filter((span) => !intersectHidden(hidden, span.start, span.end)) };
+  }
+}
+
 const QUOTE = /"[^"\n]{1,200}"|“[^”\n]{1,200}”|‘[^’\n]{1,200}’|「[^」\n]{1,200}」|『[^』\n]{1,200}』|(?<![A-Za-z0-9])'[^'\n]{1,200}'(?![A-Za-z0-9])/g;
 
 export class QuoteExclusionHandler extends CheckHandler {
@@ -112,6 +121,7 @@ export interface AnalysisResult {
   spans: Span[];
   warnings: DocumentWarning[];
   score: Score;
+  hasMarkup: boolean;
 }
 
 const lexiconRules = loadLexiconRules();
@@ -121,6 +131,7 @@ export function buildChain(detectors: Detector[]): CheckHandler {
   head
     .setNext(new SplitHandler())
     .setNext(new DetectHandler(detectors))
+    .setNext(new MarkupExclusionHandler())
     .setNext(new QuoteExclusionHandler())
     .setNext(new GenreExclusionHandler())
     .setNext(new MergeHandler());
@@ -144,5 +155,14 @@ export function analyze(
   const rules = custom.length > 0 ? new Map([...ruleIndex, ...custom.map((rule) => [rule.id, rule] as const)]) : ruleIndex;
   const ctx = buildChain(all).handle({ input, kit: genreKit(genre), rules, spans: [], warnings: [] });
   const doc = ctx.doc!;
-  return { genre, text: ctx.text ?? '', doc, spans: ctx.spans, warnings: ctx.warnings, score: computeScore(ctx.spans, ctx.text ?? '') };
+  const text = ctx.text ?? '';
+  return {
+    genre,
+    text,
+    doc,
+    spans: ctx.spans,
+    warnings: ctx.warnings,
+    score: computeScore(ctx.spans, text),
+    hasMarkup: doc.hasMarkup,
+  };
 }
