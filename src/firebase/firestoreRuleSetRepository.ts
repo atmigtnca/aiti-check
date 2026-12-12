@@ -101,6 +101,22 @@ export class FirestoreRuleSetRepository implements RuleSetRepository {
     });
   }
 
+  removeOwned(uid: string): Promise<void> {
+    return this.attempt(async () => {
+      const sdk = await this.sdk();
+      const db = await this.database();
+      for (;;) {
+        const snapshot = await sdk.getDocs(
+          sdk.query(sdk.collection(db, RULE_SETS), sdk.where('ownerId', '==', uid), sdk.limit(200)),
+        );
+        if (snapshot.empty) return;
+        const batch = sdk.writeBatch(db);
+        snapshot.docs.forEach((entry) => batch.delete(entry.ref));
+        await batch.commit();
+      }
+    });
+  }
+
   private sdk(): Promise<FirestoreSdk> {
     this.sdkModule ??= import('firebase/firestore');
     return this.sdkModule;

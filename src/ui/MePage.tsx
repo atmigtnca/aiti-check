@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { useAuthState } from '../auth/useAuth';
+import { Link, useNavigate } from 'react-router-dom';
+import { purgeAndDeleteAccount } from '../auth/accountDeletion';
+import { useAuthState, useAuthStore } from '../auth/useAuth';
+import { AuthError, authErrorMessage } from '../firebase/errors';
 import { type CheckSummary, formatDay } from '../history/checkModel';
 import { describeCheckError } from '../history/checkRepository';
 import { filterChecks } from '../history/filterChecks';
@@ -11,13 +13,17 @@ import { useLoadable } from '../history/useLoadable';
 import { SearchText } from './SearchText';
 import { CHECK_SORTS, type CheckSort, sortChecks } from '../history/sortChecks';
 import { useCheckRepository } from '../history/useChecks';
+import { useRuleSetRepository } from '../rules/useRuleSets';
 import { useDocumentTitle } from './documentTitle';
 import { dayStamp, downloadText } from './download';
 
 export function MePage() {
   useDocumentTitle('내 기록');
   const { user } = useAuthState();
+  const store = useAuthStore();
+  const navigate = useNavigate();
   const repository = useCheckRepository();
+  const ruleSets = useRuleSetRepository();
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<CheckSort>('newest');
   const [page, setPage] = useState(1);
@@ -25,6 +31,10 @@ export function MePage() {
   const [removing, setRemoving] = useState<string | null>(null);
   const [removeError, setRemoveError] = useState<string | null>(null);
   const [listStatus, setListStatus] = useState<{ tone: 'good' | 'warn'; text: string } | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const { state, retry, change } = useLoadable(
     user ? () => repository.list(user.uid) : null,
@@ -42,6 +52,28 @@ export function MePage() {
       setListStatus({ tone: 'good', text: '기록 목록을 내려받았습니다.' });
     } catch {
       setListStatus({ tone: 'warn', text: '기록 목록을 만들지 못했습니다. 잠시 후 다시 시도해 주세요.' });
+    }
+  };
+
+  const removeAccount = async (): Promise<void> => {
+    if (!user || deleting || deletePassword === '') return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await purgeAndDeleteAccount({
+        uid: user.uid,
+        email: user.email ?? '',
+        password: deletePassword,
+        purgeChecks: (uid) => repository.removeAll(uid),
+        purgeRuleSets: (uid) => ruleSets.removeOwned(uid),
+        reauthenticate: (_email, password) => store.reauthenticate(password),
+        deleteUser: () => store.deleteAccount(),
+      });
+      navigate('/login', { replace: true, state: { notice: '계정과 저장한 기록, 내 규칙을 모두 지웠습니다.' } });
+    } catch (caught) {
+      setDeleteError(caught instanceof AuthError ? authErrorMessage(caught) : describeCheckError(caught));
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -184,6 +216,54 @@ export function MePage() {
             </nav>
           )}
         </>
+      )}
+      {user && (
+        <section className="account-danger" aria-labelledby="account-danger-heading">
+          <h3 id="account-danger-heading">계정 삭제</h3>
+          {deleteOpen ? (
+            <>
+              <p>
+                기록 {records.length}개와 내가 만든 규칙이 함께 지워지고, 같은 이메일로 다시 로그인할 수 없습니다. 되돌릴 수 없습니다.
+              </p>
+              <label htmlFor="delete-password">비밀번호 확인</label>
+              <input
+                id="delete-password"
+                type="password"
+                autoComplete="current-password"
+                value={deletePassword}
+                onChange={(event) => setDeletePassword(event.target.value)}
+              />
+              {deleteError && (
+                <p role="alert" className="warn">
+                  {deleteError}
+                </p>
+              )}
+              <div className="row">
+                <button type="button" className="danger" onClick={() => void removeAccount()} disabled={deleting || deletePassword === ''}>
+                  {deleting ? '지우는 중…' : '계정 영구 삭제'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDeleteOpen(false);
+                    setDeletePassword('');
+                    setDeleteError(null);
+                  }}
+                  disabled={deleting}
+                >
+                  취소
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="muted">계정을 지우면 기록과 내 규칙도 함께 지워지고 되돌릴 수 없습니다.</p>
+              <button type="button" className="danger" onClick={() => setDeleteOpen(true)}>
+                계정 삭제
+              </button>
+            </>
+          )}
+        </section>
       )}
     </section>
   );
