@@ -14,6 +14,28 @@
   color: var(--muted-ink);
 }
 
+.trust-toc {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.trust-toc h3 {
+  margin: 0 0 6px;
+  font-size: 0.92rem;
+}
+
+.trust-toc ol {
+  margin: 0;
+  padding-left: 20px;
+  line-height: 1.9;
+}
+
+.trust-toc button {
+  color: var(--accent);
+  text-align: left;
+}
+
 .trust-section {
   margin-top: 24px;
   padding-top: 16px;
@@ -22,6 +44,22 @@
 
 .trust-section h3 {
   margin: 0 0 8px;
+}
+
+.trust-section h3:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.trust-next {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin-top: 28px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  font-size: 0.9rem;
 }
 
 .trust-section p {
@@ -91,6 +129,19 @@
 
 .site-footer a:hover {
   color: var(--accent);
+}
+
+@media (max-width: 760px) {
+  .trust-toc button {
+    min-height: 44px;
+    padding: 8px 0;
+  }
+
+  .trust-next a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
 }
 
 @media (max-width: 480px) {
