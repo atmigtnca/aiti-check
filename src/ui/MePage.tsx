@@ -63,7 +63,8 @@ export function MePage() {
   const filtered = state.status === 'ready' ? narrowChecks(records, query, genreFilter, gradeFilter) : [];
   const visible = sortChecks(filtered, sort);
   const shown = paginate(visible, page);
-  const stats = recordStats(records);
+  const stats = recordStats(visible);
+  const narrowed = hasRecordFilter(query, genreFilter, gradeFilter);
 
   const downloadList = (): void => {
     try {
@@ -154,9 +155,15 @@ export function MePage() {
             기록 {records.length}개{hasRecordFilter(query, genreFilter, gradeFilter) && ` · 찾은 기록 ${visible.length}개`}
           </p>
           {stats && (
-            <p className="muted" data-testid="record-stats">
-              평균 {stats.averageScore}점 · 가장 높은 {stats.bestScore}점 · 가장 낮은 {stats.worstScore}점 · 걸린 곳 합계 {stats.totalHits}개
-            </p>
+            <>
+              <p className="muted" data-testid="record-stats">
+                {narrowed ? '고른 조건 기준 · ' : ''}평균 {stats.averageScore}점 · 가장 높은 {stats.bestScore}점 · 가장 낮은 {stats.worstScore}점 · 걸린 곳 합계{' '}
+                {stats.totalHits}개
+              </p>
+              <p className="muted" data-testid="record-grades">
+                {narrowed ? '고른 조건 기준 · ' : ''}등급 낮음 {stats.grades['낮음']}개 · 보통 {stats.grades['보통']}개 · 높음 {stats.grades['높음']}개
+              </p>
+            </>
           )}
           <div className="row">
             <label htmlFor="record-search">기록 찾기</label>
