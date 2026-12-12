@@ -26,6 +26,14 @@ test('글 검사, 저장, 목록·새로고침 유지, 제목 수정, 삭제', a
   await expect(page.getByTestId('score')).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/10-history-01-checked.png`, fullPage: true });
 
+  const offlineNote = page.getByText('연결이 끊겨 있습니다. 연결이 돌아오면 기록을 저장할 수 있습니다.');
+  await context.setOffline(true);
+  await expect(offlineNote).toBeVisible();
+  await expect(page.getByRole('button', { name: '기록 저장' })).toBeDisabled();
+  await context.setOffline(false);
+  await expect(offlineNote).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '기록 저장' })).toBeEnabled();
+
   await page.getByRole('button', { name: '기록 저장' }).click();
   await expect(page.getByText('저장됨')).toBeVisible();
   await expect(page.getByLabel('저장할 제목')).toHaveValue('');

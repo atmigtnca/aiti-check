@@ -8,6 +8,7 @@ import { draftOf } from '../history/draft';
 import { saveFieldMessage, saveFieldProblem, withSaveFields } from '../history/saveFields';
 import { useCheckRepository } from '../history/useChecks';
 import { useAnalysisState } from '../state/useAnalysisStore';
+import { useConnection } from '../state/useConnection';
 import { SaveFields } from './SaveFields';
 
 export function SavePanel({ result }: { result: AnalysisResult | null }) {
@@ -20,6 +21,7 @@ export function SavePanel({ result }: { result: AnalysisResult | null }) {
   const [error, setError] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [memo, setMemo] = useState('');
+  const offline = useConnection() === 'offline';
   const tooLong = state.text.length > MAX_TEXT_LENGTH;
   const problem = saveFieldProblem(title, memo);
   const metadataInvalid = problem !== null;
@@ -32,7 +34,7 @@ export function SavePanel({ result }: { result: AnalysisResult | null }) {
   const uid = user.uid;
 
   async function save(): Promise<void> {
-    if (pending || tooLong || metadataInvalid || !result) return;
+    if (pending || tooLong || metadataInvalid || !result || offline) return;
     setPending(true);
     setError(null);
     try {
@@ -61,7 +63,12 @@ export function SavePanel({ result }: { result: AnalysisResult | null }) {
         onMemo={setMemo}
       />
       <div className="row">
-        <button type="button" className="primary" onClick={() => void save()} disabled={pending || tooLong || metadataInvalid || !result || alreadySaved}>
+        <button
+          type="button"
+          className="primary"
+          onClick={() => void save()}
+          disabled={pending || tooLong || metadataInvalid || !result || alreadySaved || offline}
+        >
           {pending ? '저장 중…' : '기록 저장'}
         </button>
         {alreadySaved && saved && (
@@ -73,6 +80,11 @@ export function SavePanel({ result }: { result: AnalysisResult | null }) {
       {metadataMessage && (
         <p role="alert" className="warn">
           {metadataMessage}
+        </p>
+      )}
+      {offline && (
+        <p role="status" className="muted">
+          연결이 끊겨 있습니다. 연결이 돌아오면 기록을 저장할 수 있습니다.
         </p>
       )}
       {tooLong && (
