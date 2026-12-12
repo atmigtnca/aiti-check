@@ -1,10 +1,11 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Route, Routes } from 'react-router-dom';
 import { useDraftAutosave } from '../state/useDraftAutosave';
 import { useStore } from '../state/useAnalysisStore';
 import { CheckDetailPage } from './CheckDetailPage';
 import { CheckPage } from './CheckPage';
 import { LoginPage } from './LoginPage';
 import { MePage } from './MePage';
+import { NotFoundPage } from './NotFoundPage';
 import { RequireAuth } from './RequireAuth';
 import { RulesPage } from './RulesPage';
 import { TopBar } from './TopBar';
@@ -39,7 +40,7 @@ export function App() {
             </RequireAuth>
           }
         />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </main>
   );
