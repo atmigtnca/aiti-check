@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuthState } from '../auth/useAuth';
 import { type CheckRecord, formatDay } from '../history/checkModel';
@@ -167,6 +167,15 @@ function DeleteAction({ record, uid }: { record: CheckRecord; uid: string }) {
   const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  const wasConfirming = useRef(false);
+
+  useEffect(() => {
+    if (confirming) confirmRef.current?.focus();
+    else if (wasConfirming.current) triggerRef.current?.focus();
+    wasConfirming.current = confirming;
+  }, [confirming]);
 
   async function remove(): Promise<void> {
     if (pending) return;
@@ -183,16 +192,23 @@ function DeleteAction({ record, uid }: { record: CheckRecord; uid: string }) {
 
   if (!confirming) {
     return (
-      <button type="button" onClick={() => setConfirming(true)}>
+      <button ref={triggerRef} type="button" onClick={() => setConfirming(true)}>
         삭제
       </button>
     );
   }
 
   return (
-    <div className="confirm" role="group" aria-label="삭제 확인">
+    <div
+      className="confirm"
+      role="group"
+      aria-label="삭제 확인"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && !pending) setConfirming(false);
+      }}
+    >
       <p>정말 삭제할까요? 되돌릴 수 없습니다.</p>
-      <button type="button" className="danger" onClick={() => void remove()} disabled={pending}>
+      <button ref={confirmRef} type="button" className="danger" onClick={() => void remove()} disabled={pending}>
         {pending ? '삭제 중…' : '삭제'}
       </button>
       <button type="button" onClick={() => setConfirming(false)} disabled={pending}>
