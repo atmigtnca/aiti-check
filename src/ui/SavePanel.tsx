@@ -15,6 +15,7 @@ export function SavePanel({ result }: { result: AnalysisResult | null }) {
   const repository = useCheckRepository();
   const [pending, setPending] = useState(false);
   const [saved, setSaved] = useState<{ id: string; result: AnalysisResult } | null>(null);
+  const alreadySaved = saved !== null && saved.result === result;
   const [error, setError] = useState<string | null>(null);
   const tooLong = state.text.length > MAX_TEXT_LENGTH;
 
@@ -41,10 +42,10 @@ export function SavePanel({ result }: { result: AnalysisResult | null }) {
   return (
     <div className="save-panel">
       <div className="row">
-        <button type="button" className="primary" onClick={() => void save()} disabled={pending || tooLong || !result}>
+        <button type="button" className="primary" onClick={() => void save()} disabled={pending || tooLong || !result || alreadySaved}>
           {pending ? '저장 중…' : '기록 저장'}
         </button>
-        {saved && saved.result === result && (
+        {alreadySaved && saved && (
           <span>
             <span className="good">저장됨</span> · <Link to={`/me/${saved.id}`}>내 기록에서 보기</Link>
           </span>
