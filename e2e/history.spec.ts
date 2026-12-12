@@ -12,7 +12,8 @@ test.beforeAll(() => {
   mkdirSync(SHOTS, { recursive: true });
 });
 
-test('글 검사, 저장, 목록·새로고침 유지, 제목 수정, 삭제', async ({ page }) => {
+test('글 검사, 저장, 목록·새로고침 유지, 제목 수정, 삭제', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://127.0.0.1:4179' });
   await page.goto('/login');
   await page.getByRole('button', { name: '처음이신가요? 가입하기' }).click();
   await page.getByLabel('이메일').fill(EMAIL);
@@ -59,6 +60,9 @@ test('글 검사, 저장, 목록·새로고침 유지, 제목 수정, 삭제', a
   await expect(page).toHaveTitle(`${DEFAULT_TITLE} · AI 티 검사기`);
   await expect(page.getByRole('heading', { name: '걸린 항목' })).toBeVisible();
   await expect(page.locator('.hits li').first()).toBeVisible();
+  await page.getByRole('button', { name: '원문 복사' }).click();
+  await expect(page.getByText('원문을 복사했습니다.')).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(TEXT);
   await page.screenshot({ path: `${SHOTS}/10-history-05-detail.png`, fullPage: true });
 
   await page.getByRole('button', { name: '다시 검사' }).click();

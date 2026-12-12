@@ -78,6 +78,18 @@ export function CheckDetailPage() {
 function RecordView({ record, uid, onSaved }: { record: CheckRecord; uid: string; onSaved: (next: CheckRecord) => void }) {
   const navigate = useNavigate();
   const store = useStore();
+  const [copyStatus, setCopyStatus] = useState<{ tone: 'good' | 'warn'; text: string } | null>(null);
+
+  async function copyOriginal(): Promise<void> {
+    try {
+      if (!navigator.clipboard) throw new Error('클립보드를 쓸 수 없습니다.');
+      await navigator.clipboard.writeText(record.text);
+      setCopyStatus({ tone: 'good', text: '원문을 복사했습니다.' });
+    } catch {
+      setCopyStatus({ tone: 'warn', text: '복사하지 못했습니다. 원문을 직접 선택해 복사해 주세요.' });
+    }
+  }
+
   return (
     <>
       <h3>{record.title}</h3>
@@ -90,6 +102,16 @@ function RecordView({ record, uid, onSaved }: { record: CheckRecord; uid: string
       </p>
       <h3>원문</h3>
       <p className="original">{record.text}</p>
+      <div className="row">
+        <button type="button" onClick={() => void copyOriginal()}>
+          원문 복사
+        </button>
+        {copyStatus && (
+          <p role={copyStatus.tone === 'warn' ? 'alert' : 'status'} className={copyStatus.tone}>
+            {copyStatus.text}
+          </p>
+        )}
+      </div>
       <h3>걸린 항목</h3>
       {record.topHits.length === 0 ? (
         <p className="muted">걸린 항목이 없습니다.</p>
