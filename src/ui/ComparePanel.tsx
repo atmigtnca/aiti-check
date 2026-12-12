@@ -21,7 +21,8 @@ export function ComparePanel({ state }: { state: AnalysisState }) {
         <div className="compare" data-testid="compare-result">
           <p>
             점수 {c.before.score.per100} → {c.after.score.per100} ({c.scoreDelta > 0 ? '+' : ''}
-            {c.scoreDelta}) · 변경률 {Math.round(c.changeRate * 100)}%{' '}
+            {c.scoreDelta}) · 변경률 {c.changeRateEstimated ? '약 ' : ''}
+            {Math.round(c.changeRate * 100)}%{' '}
             {c.changeLevel !== '정상' && <span className="warn">{c.changeLevel === '과윤문' ? '과윤문(50% 초과)' : '변경 많음(30% 초과)'}</span>}
           </p>
           <p>{c.improved ? <span className="good">개선</span> : <span className="warn">개선으로 보지 않음</span>}</p>

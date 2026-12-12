@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changeRate, compare, editDistance, meaningChanges, newRestoreTells } from '../src/compare/compare';
+import { changeRate, changeRateInfo, compare, editDistance, meaningChanges, newRestoreTells } from '../src/compare/compare';
 
 describe('전후 비교', () => {
   it('줄어든 항목과 점수 변화를 보여 주고, 의미 변경이 없으면 개선으로 친다', () => {
@@ -29,6 +29,32 @@ describe('전후 비교', () => {
     expect(compare('가나다라마바사아자차', '가나다라마바XYZW').changeLevel).toBe('경고');
     expect(compare('가나다라마바사아자차', '가나다라마XYZWV').changeLevel).toBe('경고');
     expect(compare('가나다라마바사아자차', '가나다라XYZWVU').changeLevel).toBe('과윤문');
+  });
+
+  it('앞뒤가 같은 긴 글은 그 구간을 잘라 정확한 변경률을 낸다', () => {
+    const head = '가'.repeat(5_000);
+    const tail = '나'.repeat(5_000);
+    const info = changeRateInfo(`${head}X${tail}`, `${head}Y${tail}`);
+    expect(info.estimated).toBe(false);
+    expect(info.rate).toBeLessThan(0.01);
+  });
+
+  it('완전히 다른 20,000자 두 글은 선형 시간 추정으로 과윤문을 알린다', () => {
+    const before = '가'.repeat(20_000);
+    const after = '나'.repeat(20_000);
+    const info = changeRateInfo(before, after);
+    expect(info.estimated).toBe(true);
+    expect(info.rate).toBe(1);
+    const c = compare(before, after);
+    expect(c.changeRateEstimated).toBe(true);
+    expect(c.changeLevel).toBe('과윤문');
+  });
+
+  it('짧은 글은 추정 없이 정확한 편집 거리를 쓴다', () => {
+    const info = changeRateInfo('가나다라마바사아자차', '가나다라마바XY');
+    expect(info.estimated).toBe(false);
+    expect(info.rate).toBe(changeRate('가나다라마바사아자차', '가나다라마바XY'));
+    expect(compare('결론적으로 좋다.', '좋다.').changeRateEstimated).toBe(false);
   });
 
   it('원문에 없던 restore 표현이 생기면 새로 생긴 AI 티로 표시한다', () => {
