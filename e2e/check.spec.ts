@@ -126,3 +126,16 @@ test('새로고침해도 쓰던 글과 고친 글이 남고, 새로 시작으로
   await page.reload();
   await expect(page.getByLabel('검사할 글')).toHaveValue('');
 });
+
+test('걸린 항목을 누르면 그 형광펜으로 이동해 잠깐 강조한다', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('검사할 글').fill(TEXT);
+  await page.getByRole('button', { name: '검사', exact: true }).click();
+  const hit = page.locator('.hits button.link').first();
+  const target = await hit.getAttribute('aria-controls');
+  expect(target).toMatch(/^mark-/);
+  await expect(page.locator(`[id="${target}"]`)).toHaveCount(1);
+  await hit.click();
+  await expect(page.locator('mark.flash')).toHaveCount(1);
+  await page.screenshot({ path: `${SHOTS}/11-check-10-hit-focus.png`, fullPage: true });
+});
