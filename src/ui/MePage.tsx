@@ -4,6 +4,7 @@ import { useAuthState } from '../auth/useAuth';
 import { type CheckSummary, formatDay } from '../history/checkModel';
 import { describeCheckError } from '../history/checkRepository';
 import { useCheckRepository } from '../history/useChecks';
+import { useDocumentTitle } from './documentTitle';
 
 type ListState =
   | { status: 'loading' }
@@ -11,6 +12,7 @@ type ListState =
   | { status: 'error'; message: string };
 
 export function MePage() {
+  useDocumentTitle('내 기록');
   const { user } = useAuthState();
   const repository = useCheckRepository();
   const [state, setState] = useState<ListState>({ status: 'loading' });

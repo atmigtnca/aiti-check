@@ -2,6 +2,7 @@ import { type FormEvent, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../auth/useAuth';
 import { authErrorMessage } from '../firebase/errors';
+import { useDocumentTitle } from './documentTitle';
 
 type Mode = 'signin' | 'signup';
 
@@ -10,6 +11,7 @@ interface LoginLocationState {
 }
 
 export function LoginPage() {
+  useDocumentTitle('로그인');
   const store = useAuthStore();
   const navigate = useNavigate();
   const location = useLocation();

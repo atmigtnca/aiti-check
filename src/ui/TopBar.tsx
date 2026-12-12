@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuthState, useAuthStore } from '../auth/useAuth';
 import { authErrorMessage } from '../firebase/errors';
+import { SITE_TITLE } from './documentTitle';
 
 export function TopBar() {
   const { status, user } = useAuthState();
@@ -25,7 +26,7 @@ export function TopBar() {
   return (
     <header className="topbar">
       <h1 className="brand">
-        <Link to="/">AI 티 검사기</Link>
+        <Link to="/">{SITE_TITLE}</Link>
       </h1>
       <div className="auth">
         {status === 'restoring' && <span className="muted">로그인 확인 중…</span>}

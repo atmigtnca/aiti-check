@@ -6,8 +6,10 @@ import { HitList } from './HitList';
 import { PromptPanel } from './PromptPanel';
 import { ReportDownload } from './ReportDownload';
 import { SavePanel } from './SavePanel';
+import { useDocumentTitle } from './documentTitle';
 
 export function CheckPage() {
+  useDocumentTitle(null);
   const store = useStore();
   const state = useAnalysisState();
   const live = state.result && !state.stale ? state.result : null;
