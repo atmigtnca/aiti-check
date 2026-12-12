@@ -56,6 +56,13 @@ const INTENSITY_LINE = {
 
 type PromptItem = RewritePrompt['items'][number];
 
+export interface ReportMeta {
+  title: string;
+  memo: string;
+}
+
+const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim();
+
 export class PromptExport extends ExportTemplate<RewritePrompt, PromptItem> {
   protected header(): string {
     const p = this.data;
@@ -84,9 +91,23 @@ export class PromptExport extends ExportTemplate<RewritePrompt, PromptItem> {
 }
 
 export class MarkdownReportExport extends ExportTemplate<AnalysisResult, AnalysisResult['spans'][number]> {
+  constructor(
+    data: AnalysisResult,
+    private readonly meta: ReportMeta | null = null,
+  ) {
+    super(data);
+  }
+
   protected header(): string {
     const r = this.data;
-    return `# AI 티 검사 결과\n\n- 장르: ${r.genre}\n- 점수: 100자당 ${r.score.per100} (${r.score.grade})\n- 걸린 곳: ${r.spans.length}개\n\n| 문장 | 표현 | 규칙 | 처방 |\n| --- | --- | --- | --- |`;
+    const lines = ['# AI 티 검사 결과', ''];
+    if (this.meta) {
+      lines.push(`- 기록: ${oneLine(this.meta.title)}`);
+      if (oneLine(this.meta.memo) !== '') lines.push(`- 메모: ${oneLine(this.meta.memo)}`);
+    }
+    lines.push(`- 장르: ${r.genre}`, `- 점수: 100자당 ${r.score.per100} (${r.score.grade})`, `- 걸린 곳: ${r.spans.length}개`);
+    lines.push('', '| 문장 | 표현 | 규칙 | 처방 |', '| --- | --- | --- | --- |');
+    return lines.join('\n');
   }
   protected items(): AnalysisResult['spans'] {
     return this.data.spans;

@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import type { AnalysisResult } from '../engine/pipeline';
-import { MarkdownReportExport } from '../prompt/exportTemplate';
+import { MarkdownReportExport, type ReportMeta } from '../prompt/exportTemplate';
 
-export function ReportDownload({ result }: { result: AnalysisResult }) {
+export function ReportDownload({ result, meta = null }: { result: AnalysisResult; meta?: ReportMeta | null }) {
   const [status, setStatus] = useState<{ tone: 'good' | 'warn'; text: string } | null>(null);
 
   function save(): void {
     try {
       const now = new Date();
       const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-      const blob = new Blob([new MarkdownReportExport(result).render()], { type: 'text/markdown;charset=utf-8' });
+      const blob = new Blob([new MarkdownReportExport(result, meta).render()], { type: 'text/markdown;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
