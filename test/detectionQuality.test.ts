@@ -22,12 +22,12 @@ describe('검사 정확도 표본', () => {
     expect(varied.warnings.map((warning) => warning.id)).not.toContain('M-SAME-ENDING');
   });
 
-  it('AI가 쓴 글 열다섯 편 중 열네 편에서 걸린 곳을 찾는다', () => {
-    expect(AI_PROSE.filter((text) => analyze(text).spans.length > 0)).toHaveLength(14);
+  it('AI가 쓴 글 열여섯 편 중 열다섯 편에서 걸린 곳을 찾는다', () => {
+    expect(AI_PROSE.filter((text) => analyze(text).spans.length > 0)).toHaveLength(15);
   });
 
   it('대구·빈 반론·범위 상승·결말 시간어·반복 표현·열거 형식을 모두 잡는다', () => {
     const ids = AI_PROSE.flatMap((text) => analyze(text).spans.filter((span) => span.source === 'pattern').map((span) => span.ruleId));
-    expect(ids).toEqual(expect.arrayContaining(['C-8', 'D-11', 'D-12', 'A-21', 'D-2', 'A-20', 'F-5', 'G-1', 'C-1', 'C-9', 'D-3']));
+    expect(ids).toEqual(expect.arrayContaining(['C-8', 'D-11', 'D-12', 'A-21', 'D-2', 'A-20', 'F-5', 'G-1', 'C-1', 'C-9', 'D-3', 'A-10']));
   });
 });
