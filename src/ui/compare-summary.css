@@ -1,0 +1,36 @@
+.compare-summary {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 8px 0 12px;
+  font-size: 0.92rem;
+}
+
+.compare-summary caption {
+  text-align: left;
+  font-weight: 650;
+  padding-bottom: 4px;
+}
+
+.compare-summary th,
+.compare-summary td {
+  text-align: left;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.compare-summary thead th {
+  font-weight: 600;
+  color: var(--muted-ink);
+}
+
+.compare-summary .better {
+  color: var(--accent);
+}
+
+.compare-summary .worse {
+  color: var(--danger);
+}
+
+.compare-summary .same {
+  color: var(--muted-ink);
+}

@@ -80,6 +80,15 @@ test('검사, 원문 수정 시 결과 잠금, 다시 검사, 프롬프트 복�
   await expect(page.getByTestId('compare-result').getByText('개선', { exact: true })).toBeVisible();
   await expect(page.getByTestId('compare-result')).toContainText('줄어든 항목');
   await expect(page.getByTestId('compare-result')).toContainText('A-3');
+  const summary = page.getByTestId('compare-summary');
+  await expect(summary).toContainText('전후 요약');
+  await expect(summary.getByRole('row', { name: /등급/ })).toContainText('높음');
+  await expect(summary.getByRole('row', { name: /등급/ })).toContainText('낮음');
+  await expect(summary.getByRole('row', { name: /등급/ })).toContainText('바뀜');
+  const hitRow = summary.getByRole('row', { name: /걸린 곳/ });
+  await expect(hitRow).toContainText(/[0-9]+개/);
+  await expect(hitRow).toContainText('0개');
+  await expect(hitRow).toContainText(/-[0-9]+개/);
   await expect(page.getByTestId('compare-remaining')).toContainText('고친 글에 남은 AI 티가 없습니다.');
   await expect(page.getByRole('button', { name: '남은 곳 프롬프트 복사' })).toHaveCount(0);
   await page.getByRole('button', { name: '비교 결과 복사' }).click();

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuthState } from '../auth/useAuth';
 import { compareDigest } from '../compare/compareDigest';
+import { CompareSummary } from './CompareSummary';
 import { remainingRules } from '../compare/remaining';
 import { describeSentenceDiff, sentenceChangeLabel, sentenceDiff } from '../compare/sentenceDiff';
 import { MAX_TEXT_LENGTH } from '../history/checkModel';
@@ -81,6 +82,7 @@ export function ComparePanel({ state }: { state: AnalysisState }) {
             {c.changeLevel !== '정상' && <span className="warn">{c.changeLevel === '과윤문' ? '과윤문(50% 초과)' : '변경 많음(30% 초과)'}</span>}
           </p>
           <p>{c.improved ? <span className="good">개선</span> : <span className="warn">개선으로 보지 않음</span>}</p>
+          <CompareSummary comparison={c} />
           {c.meaningChanges.length > 0 && (
             <div className="warn">
               <p>의미 변경 의심</p>
