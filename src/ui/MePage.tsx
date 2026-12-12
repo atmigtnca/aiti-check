@@ -6,7 +6,14 @@ import { useAuthState, useAuthStore } from '../auth/useAuth';
 import { AuthError, authErrorMessage } from '../firebase/errors';
 import { type CheckSummary, formatDay } from '../history/checkModel';
 import { describeCheckError } from '../history/checkRepository';
-import { filterChecks } from '../history/filterChecks';
+import {
+  GENRE_FILTERS,
+  type GenreFilter,
+  GRADE_FILTERS,
+  type GradeFilter,
+  hasRecordFilter,
+  narrowChecks,
+} from '../history/recordFilters';
 import { markdownList } from '../history/listExport';
 import { paginate } from '../history/paginate';
 import { recordStats } from '../history/recordStats';
@@ -27,6 +34,8 @@ export function MePage() {
   const ruleSets = useRuleSetRepository();
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<CheckSort>('newest');
+  const [genreFilter, setGenreFilter] = useState<GenreFilter>('전체');
+  const [gradeFilter, setGradeFilter] = useState<GradeFilter>('전체');
   const [page, setPage] = useState(1);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
@@ -48,7 +57,8 @@ export function MePage() {
     describeCheckError,
   );
   const records: CheckSummary[] = state.status === 'ready' ? state.value : [];
-  const visible = state.status === 'ready' ? sortChecks(filterChecks(records, query), sort) : [];
+  const filtered = state.status === 'ready' ? narrowChecks(records, query, genreFilter, gradeFilter) : [];
+  const visible = sortChecks(filtered, sort);
   const shown = paginate(visible, page);
   const stats = recordStats(records);
 
@@ -146,7 +156,7 @@ export function MePage() {
       {state.status === 'ready' && records.length > 0 && (
         <>
           <p className="muted" aria-live="polite">
-            기록 {records.length}개{query.trim() !== '' && ` · 찾은 기록 ${visible.length}개`}
+            기록 {records.length}개{hasRecordFilter(query, genreFilter, gradeFilter) && ` · 찾은 기록 ${visible.length}개`}
           </p>
           {stats && (
             <p className="muted" data-testid="record-stats">
@@ -165,6 +175,32 @@ export function MePage() {
                 setPage(1);
               }}
             />
+            <label htmlFor="record-genre">장르</label>
+            <select
+              id="record-genre"
+              value={genreFilter}
+              onChange={(event) => {
+                setGenreFilter(event.target.value as GenreFilter);
+                setPage(1);
+              }}
+            >
+              {GENRE_FILTERS.map((option) => (
+                <option key={option}>{option}</option>
+              ))}
+            </select>
+            <label htmlFor="record-grade">등급</label>
+            <select
+              id="record-grade"
+              value={gradeFilter}
+              onChange={(event) => {
+                setGradeFilter(event.target.value as GradeFilter);
+                setPage(1);
+              }}
+            >
+              {GRADE_FILTERS.map((option) => (
+                <option key={option}>{option}</option>
+              ))}
+            </select>
             <label htmlFor="record-sort">정렬</label>
             <select
               id="record-sort"
@@ -190,7 +226,11 @@ export function MePage() {
             </p>
           )}
           {visible.length === 0 ? (
-            <p className="muted">“{query.trim()}”와 맞는 기록이 없습니다.</p>
+            <p className="muted">
+              {query.trim() !== ''
+                ? `“${query.trim()}”와 맞는 기록이 없습니다.`
+                : '고른 장르·등급과 맞는 기록이 없습니다. 조건을 바꿔 보세요.'}
+            </p>
           ) : (
             <ul className="records">
               {shown.items.map((record) => (
