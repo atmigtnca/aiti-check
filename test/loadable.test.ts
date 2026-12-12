@@ -55,4 +55,23 @@ describe('다시 시도할 수 있는 불러오기', () => {
     await resource.load();
     expect(calls).toBe(0);
   });
+
+  it('불러온 값을 목록에서 지우면 구독자에게 새 값으로 알린다', async () => {
+    const resource = new LoadableResource(() => Promise.resolve(['a', 'b']), () => '오류');
+    await resource.load();
+    let calls = 0;
+    resource.subscribe(() => calls++);
+    resource.change((items) => items.filter((item) => item !== 'a'));
+    expect(resource.getState()).toEqual({ status: 'ready', value: ['b'] });
+    expect(calls).toBe(1);
+  });
+
+  it('아직 불러오지 못했거나 오류인 상태에서는 값을 바꾸지 않는다', async () => {
+    const resource = new LoadableResource<string>(() => Promise.reject(new Error('x')), () => '오류');
+    resource.change((value: string) => value.toUpperCase());
+    expect(resource.getState()).toEqual({ status: 'loading' });
+    await resource.load();
+    resource.change((value: string) => value.toUpperCase());
+    expect(resource.getState()).toEqual({ status: 'error', message: '오류' });
+  });
 });

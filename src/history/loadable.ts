@@ -22,16 +22,21 @@ export class LoadableResource<T> {
 
   load = async (): Promise<void> => {
     const run = ++this.runId;
-    this.update({ status: 'loading' });
+    this.emit({ status: 'loading' });
     try {
       const value = await this.read();
-      if (run === this.runId) this.update({ status: 'ready', value });
+      if (run === this.runId) this.emit({ status: 'ready', value });
     } catch (error) {
-      if (run === this.runId) this.update({ status: 'error', message: this.toMessage(error) });
+      if (run === this.runId) this.emit({ status: 'error', message: this.toMessage(error) });
     }
   };
 
-  private update(next: LoadState<T>): void {
+  change = (mutate: (value: T) => T): void => {
+    if (this.state.status !== 'ready') return;
+    this.emit({ status: 'ready', value: mutate(this.state.value) });
+  };
+
+  private emit(next: LoadState<T>): void {
     this.state = next;
     for (const listener of this.listeners) listener();
   }

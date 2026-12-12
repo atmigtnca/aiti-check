@@ -106,3 +106,7 @@ mark.search-hit { background: #ffe58a; padding: 0 1px; }
 .swatch.s1 { background: #ffb3b3; }
 .swatch.s2 { background: #ffd89e; }
 .swatch.s3 { background: #fff2a8; }
+.record-row { display: flex; align-items: center; gap: 8px; }
+.record-row .record { flex: 1; min-width: 0; }
+.record-actions { margin-right: 8px; font-size: .85rem; }
+.record-row .row { margin: 0; flex-wrap: nowrap; }

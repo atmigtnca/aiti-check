@@ -4,6 +4,7 @@ import { type LoadState, LoadableResource } from './loadable';
 export interface LoadableView<T> {
   state: LoadState<T>;
   retry: () => void;
+  change: (mutate: (value: T) => T) => void;
 }
 
 export function useLoadable<T>(
@@ -24,5 +25,5 @@ export function useLoadable<T>(
     if (load) void resource.load();
   }, [resource, load !== null, ...deps]);
   const state = useSyncExternalStore(resource.subscribe, resource.getState);
-  return { state, retry: () => void resource.load() };
+  return { state, retry: () => void resource.load(), change: (mutate) => resource.change(mutate) };
 }

@@ -18,8 +18,11 @@ export function MePage() {
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<CheckSort>('newest');
   const [page, setPage] = useState(1);
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [removeError, setRemoveError] = useState<string | null>(null);
 
-  const { state, retry } = useLoadable(
+  const { state, retry, change } = useLoadable(
     user ? () => repository.list(user.uid) : null,
     [repository, user],
     describeCheckError,
@@ -27,6 +30,21 @@ export function MePage() {
   const records: CheckSummary[] = state.status === 'ready' ? state.value : [];
   const visible = state.status === 'ready' ? sortChecks(filterChecks(records, query), sort) : [];
   const shown = paginate(visible, page);
+
+  const remove = async (record: CheckSummary) => {
+    if (!user || removing !== null) return;
+    setRemoving(record.id);
+    setRemoveError(null);
+    try {
+      await repository.remove(user.uid, record.id);
+      change((list) => list.filter((item) => item.id !== record.id));
+      setConfirmId(null);
+    } catch (caught) {
+      setRemoveError(describeCheckError(caught));
+    } finally {
+      setRemoving(null);
+    }
+  };
 
   return (
     <section className="card">
@@ -86,22 +104,43 @@ export function MePage() {
             <ul className="records">
               {shown.items.map((record) => (
                 <li key={record.id}>
-                  <Link to={`/me/${record.id}`} className="record">
-                    <span className="record-title">
-                      <SearchText text={record.title} query={query} />
-                    </span>
-                    {record.memo !== '' && (
-                      <span className="record-memo">
-                        <SearchText text={record.memo} query={query} />
+                  <div className="record-row">
+                    <Link to={`/me/${record.id}`} className="record">
+                      <span className="record-title">
+                        <SearchText text={record.title} query={query} />
                       </span>
+                      {record.memo !== '' && (
+                        <span className="record-memo">
+                          <SearchText text={record.memo} query={query} />
+                        </span>
+                      )}
+                      <span className="muted">
+                        {record.genre} · {record.score}점 · {record.grade} · 걸린 곳 {record.hitCount}개 · {formatDay(record.createdAt)}
+                      </span>
+                    </Link>
+                    {confirmId === record.id ? (
+                      <div className="row record-actions" role="group" aria-label="기록 삭제 확인">
+                        <button type="button" className="danger" onClick={() => void remove(record)} disabled={removing === record.id}>
+                          {removing === record.id ? '삭제 중…' : '삭제'}
+                        </button>
+                        <button type="button" onClick={() => setConfirmId(null)} disabled={removing === record.id}>
+                          취소
+                        </button>
+                      </div>
+                    ) : (
+                      <button type="button" className="record-actions" onClick={() => setConfirmId(record.id)} aria-label={`${record.title} 삭제`}>
+                        삭제
+                      </button>
                     )}
-                    <span className="muted">
-                      {record.genre} · {record.score}점 · {record.grade} · 걸린 곳 {record.hitCount}개 · {formatDay(record.createdAt)}
-                    </span>
-                  </Link>
+                  </div>
                 </li>
               ))}
             </ul>
+          )}
+          {removeError && (
+            <p role="alert" className="warn">
+              {removeError}
+            </p>
           )}
           {shown.pageCount > 1 && (
             <nav className="row pager" aria-label="기록 쪽">
