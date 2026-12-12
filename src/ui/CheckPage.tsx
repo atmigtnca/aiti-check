@@ -1,7 +1,7 @@
 import { prioritySentences } from '../engine/priority';
 import { repeatedRules } from '../engine/ruleFrequency';
 import { GENRES, type Genre, type Span } from '../engine/types';
-import { visibleResult } from '../engine/ignored';
+import { hiddenSpans, visibleResult } from '../engine/ignored';
 import { MAX_TEXT_LENGTH } from '../history/checkModel';
 import { clearDraft } from '../state/draftStorage';
 import { useEffect, useMemo, useState } from 'react';
@@ -11,6 +11,7 @@ import { Highlighter } from './Highlighter';
 import { HighlightLegend } from './HighlightLegend';
 import { HitDigestCopy } from './HitDigestCopy';
 import { HitList } from './HitList';
+import { IgnoredHits } from './IgnoredHits';
 import { PriorityList } from './PriorityList';
 import { PromptPanel } from './PromptPanel';
 import { ReportDownload } from './ReportDownload';
@@ -171,6 +172,7 @@ export function CheckPage() {
                 </p>
               )}
               <HitList result={live} ignored={state.ignored} />
+              <IgnoredHits hidden={hiddenSpans(live, state.ignored)} />
             </section>
           </div>
           <PromptPanel state={state} />

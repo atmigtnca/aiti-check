@@ -247,10 +247,16 @@ test('무시한 지적은 점수·등급·걸린 곳 수에서 빼고, 풀면 �
   expect(ignoredReport).not.toContain('결론적으로');
   await page.screenshot({ path: `${SHOTS}/11-check-12-ignored.png`, fullPage: true });
 
-  await page.locator('.hits li.ignored').getByRole('button', { name: '되살리기' }).click();
+  await page.locator('.ignored-hits summary').click();
+  await expect(page.locator('.ignored-hits')).toContainText('무시한 지적 1곳');
+  await expect(page.locator('.ignored-hits')).toContainText('결론적으로');
+  await expect(page.locator('.ignored-hits')).toContainText('D-1');
+  await page.screenshot({ path: `${SHOTS}/11-check-13-ignored-list.png`, fullPage: true });
+  await page.locator('.ignored-hits').getByRole('button', { name: '모두 되살리기' }).click();
   await expect(page.locator('.score-line')).toContainText('점수 37.5');
   await expect(page.locator('.score-line')).toContainText('걸린 곳 1개');
   await expect(page.locator('.score-line')).not.toContainText('무시');
+  await expect(page.locator('.ignored-hits')).toHaveCount(0);
 });
 
 test('형광펜을 누르면 목록의 그 항목으로 이동해 강조한다', async ({ page }) => {
