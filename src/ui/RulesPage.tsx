@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { GENRES, type Genre } from '../engine/types';
 import { type RuleKindFilter, ruleCatalog, searchRules } from '../engine/rules/catalog';
 import { useDocumentTitle } from './documentTitle';
@@ -7,7 +8,8 @@ const KIND_FILTERS: RuleKindFilter[] = ['전체', '패턴', '어휘'];
 
 export function RulesPage() {
   useDocumentTitle('검사 규칙');
-  const [query, setQuery] = useState('');
+  const [params] = useSearchParams();
+  const [query, setQuery] = useState(() => params.get('rule') ?? '');
   const [kind, setKind] = useState<RuleKindFilter>('전체');
   const [genre, setGenre] = useState<Genre>('일반');
   const rules = useMemo(() => ruleCatalog(genre), [genre]);
