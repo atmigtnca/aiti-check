@@ -5,6 +5,6 @@ export default defineConfig({
   plugins: [react()],
   test: {
     globals: true,
-    include: ['test/**/*.test.ts'],
+    include: ['test/*.test.ts'],
   },
 });

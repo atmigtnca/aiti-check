@@ -11,3 +11,4 @@
 | Adapter | `src/engine/rules/lexiconAdapter.ts` · `LexiconRuleAdapter`, `src/engine/rules/patternAdapter.ts` · `TaxonomyRuleAdapter`, `src/engine/types.ts` · `Rule` | 원본 lexicon 항목·taxonomy 패턴을 내부 `Rule`로 변환 | 원본 데이터 형식이 바뀌거나 사용자 규칙이 더해져도 탐지기는 `Rule`만 안다. |
 | Observer | `src/state/analysisStore.ts` · `AnalysisStore` | 입력·결과 변경을 형광펜·점수·프롬프트 미리보기에 알림 | 화면 부품은 구독만 한다(`useSyncExternalStore`). 상태 변경 규칙이 React 밖 한 곳에 있다. |
 | Command | `src/state/commands.ts` · `Command`, `ToggleIgnoreCommand`, `CommandHistory` | 항목 무시/되살리기와 되돌리기 | 조작을 객체로 쌓아 두면 되돌리기가 `undo()` 하나로 된다. |
+| Facade | `src/firebase/facade.ts` · `FirebaseFacade`, `src/auth/authStore.ts` · `AuthStore` | 가입·로그인·로그아웃·인증 상태 구독, Firestore 연결 | 화면과 상태 저장소는 Firebase SDK 대신 `FirebaseFacade`만 부른다. SDK 호출과 오류 번역이 한곳에 모인다. |

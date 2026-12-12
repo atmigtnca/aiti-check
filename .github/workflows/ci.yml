@@ -9,12 +9,27 @@ on:
 jobs:
   build-test:
     runs-on: ubuntu-latest
+    env:
+      VITE_USE_EMULATOR: '1'
+      VITE_FIREBASE_API_KEY: demo-api-key
+      VITE_FIREBASE_AUTH_DOMAIN: demo-aiti.firebaseapp.com
+      VITE_FIREBASE_PROJECT_ID: demo-aiti
+      VITE_FIREBASE_STORAGE_BUCKET: demo-aiti.appspot.com
+      VITE_FIREBASE_MESSAGING_SENDER_ID: '000000000000'
+      VITE_FIREBASE_APP_ID: '1:000000000000:web:demo'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
       - run: npm ci
       - run: npm test -- --run
       - run: npm run build
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm run test:emu
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
