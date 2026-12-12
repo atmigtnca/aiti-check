@@ -137,6 +137,13 @@ export function changeRate(a: string, b: string): number {
 }
 
 const NUMBER = /\d+(?:[.,]\d+)*/g;
+const GROUPED_NUMBER = /^\d{1,3}(?:,\d{3})+$/;
+
+function canonicalNumber(value: string): string {
+  const [whole, ...fraction] = value.split('.');
+  const grouped = GROUPED_NUMBER.test(whole) ? whole.replace(/,/g, '') : whole;
+  return [grouped, ...fraction].join('.');
+}
 const QUOTED = /"([^"\n]+)"|“([^”\n]+)”|‘([^’\n]+)’|「([^」\n]+)」|『([^』\n]+)』/g;
 const HONORIFIC_ENDING = /(?:습니다|입니다|합니다|됩니다|니다|세요|해요|예요|이에요|어요|아요|죠|네요|지요)$/;
 const PLAIN_ENDING = /[가-힣]다$/;
@@ -207,10 +214,9 @@ function hasInvertedPair(before: string, after: string): boolean {
 
 export function detectMeaningLoss(before: string, after: string): MeaningChange[] {
   const out: MeaningChange[] = [];
-  const afterNums = after.match(NUMBER) ?? [];
-  const pool = [...afterNums];
+  const pool = (after.match(NUMBER) ?? []).map(canonicalNumber);
   for (const n of before.match(NUMBER) ?? []) {
-    const i = pool.indexOf(n);
+    const i = pool.indexOf(canonicalNumber(n));
     if (i >= 0) pool.splice(i, 1);
     else out.push({ kind: '숫자', original: n });
   }

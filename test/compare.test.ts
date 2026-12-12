@@ -18,6 +18,19 @@ describe('전후 비교', () => {
     expect(c.improved).toBe(false);
   });
 
+  it('천 단위 쉼표만 다른 같은 수는 의미 변경으로 짚지 않는다', () => {
+    expect(detectMeaningLoss('참가자는 3,000명이었습니다.', '참가자는 3000명이었습니다.')).toEqual([]);
+    expect(detectMeaningLoss('참가자는 3000명이었습니다.', '참가자는 3,000명이었습니다.')).toEqual([]);
+    expect(detectMeaningLoss('예산은 1,250,000원이었습니다.', '예산은 1250000원이었습니다.')).toEqual([]);
+    expect(detectMeaningLoss('비율은 3,000.5였습니다.', '비율은 3000.5였습니다.')).toEqual([]);
+    expect(compare('결론적으로 참가자는 3,000명이었습니다.', '참가자는 3000명이었습니다.').improved).toBe(true);
+  });
+
+  it('천 단위 쉼표가 있어도 값이 다르면 의미 변경이다', () => {
+    expect(detectMeaningLoss('참가자는 3,000명이었습니다.', '참가자는 4,000명이었습니다.')).toMatchObject([{ kind: '숫자', original: '3,000' }]);
+    expect(detectMeaningLoss('참가자는 3,000명이었습니다.', '참가자는 300명이었습니다.')).toMatchObject([{ kind: '숫자', original: '3,000' }]);
+  });
+
   it('말투가 존댓말과 반말 사이에서 바뀌면 의미 변경 의심이다', () => {
     expect(detectMeaningLoss('비용이 낮습니다. 속도도 빠릅니다.', '비용이 낮다. 속도도 빠르다.')).toContainEqual({
       kind: '말투',
