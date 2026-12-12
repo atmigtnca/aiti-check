@@ -62,6 +62,8 @@ const WARNING_ACTIONS: Record<string, string> = {
   'M-SAME-ENDING': '연속된 문장의 끝을 서로 다른 어미로 바꿉니다. 뜻과 말투는 그대로 둡니다.',
   'M-UNIFORM': '문장 길이를 섞습니다. 짧게 끊을 문장과 정보를 붙여 늘릴 문장을 고릅니다.',
   'M-DUTY-ENDING': '당위로 끝나는 문단은 첫 문단만 남기고, 나머지는 당위 문장을 문단 앞이나 중간으로 옮깁니다.',
+  'M-META-OPEN': '인사말 문장을 지우고 첫 내용부터 바로 시작합니다. 원문에 없는 시점·인물은 더하지 않습니다.',
+  'M-META-CLOSE': '마무리 인사나 댓글 부탁 문장을 지우고 마지막 내용 문장으로 끝냅니다. 원문에 없는 사실은 더하지 않습니다.',
 };
 
 const withAction = (warning: DocumentWarning): string => [warning.message, WARNING_ACTIONS[warning.id]].filter(Boolean).join(' ');

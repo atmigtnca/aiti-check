@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { analyze } from '../src/engine/pipeline';
 import { fixGroups, fixItemsFrom, spanKey } from '../src/prompt/promptBuilder';
 import { rewritePrompt } from '../src/prompt/rewritePrompt';
-import { AI_PROSE, HUMAN_PROSE } from './qualityCorpus';
+import { AI_BLOG_PROSE, AI_PROSE, HUMAN_PROSE } from './qualityCorpus';
 
 describe('고쳐 쓰기 프롬프트가 검사 결과를 빠짐없이 반영한다', () => {
   it('AI 표본마다 걸린 표현을 표현 단위 지시로 담는다', () => {
@@ -30,6 +30,14 @@ describe('고쳐 쓰기 프롬프트가 검사 결과를 빠짐없이 반영한�
     for (const result of warned) {
       const prompt = rewritePrompt(result);
       for (const warning of result.warnings) expect(prompt).toContain(`- ${warning.name}: ${warning.message}`);
+    }
+  });
+
+  it('블로그 표본의 인사말 경고도 프롬프트에 담는다', () => {
+    for (const text of AI_BLOG_PROSE) {
+      const result = analyze(text);
+      const prompt = rewritePrompt(result);
+      for (const warning of result.warnings) expect(prompt).toContain(`${warning.name}: ${warning.message}`);
     }
   });
 
