@@ -7,6 +7,7 @@ export interface RuleImpact {
   count: number;
   points: number;
   after: Score;
+  gain: number;
 }
 
 export const IMPACT_LIMIT = 3;
@@ -35,14 +36,26 @@ export function ruleScoreImpacts(
     ([leftId, left], [rightId, right]) =>
       right.points - left.points || left.count - right.count || leftId.localeCompare(rightId),
   );
-  return ranked.slice(0, limit).map(([ruleId, total]) => ({
-    ruleId,
-    name: total.name,
-    count: total.count,
-    points: total.points,
-    after: computeScore(
-      result.spans.filter((span) => span.ruleId !== ruleId),
-      result.bodyChars,
-    ),
-  }));
+  return ranked.slice(0, limit).map(([ruleId, total]) => {
+    const after = scoreAfterFixing(result, [ruleId]);
+    return {
+      ruleId,
+      name: total.name,
+      count: total.count,
+      points: total.points,
+      after,
+      gain: Math.round((computeScore(result.spans, result.bodyChars).per100 - after.per100) * 100) / 100,
+    };
+  });
+}
+
+export function scoreAfterFixing(
+  result: Pick<AnalysisResult, 'spans' | 'bodyChars'>,
+  ruleIds: Iterable<string>,
+): Score {
+  const fixed = new Set(ruleIds);
+  return computeScore(
+    result.spans.filter((span) => !fixed.has(span.ruleId)),
+    result.bodyChars,
+  );
 }

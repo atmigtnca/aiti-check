@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { computeScore } from '../src/engine/score';
-import { IMPACT_LIMIT, ruleScoreImpacts } from '../src/engine/scoreImpact';
+import { IMPACT_LIMIT, ruleScoreImpacts, scoreAfterFixing } from '../src/engine/scoreImpact';
 import type { Span } from '../src/engine/types';
 
 const bodyChars = 10;
@@ -20,7 +20,7 @@ describe('규칙별 감점 기여', () => {
   it('규칙마다 걸린 횟수와 감점을 합하고 그 규칙만 고친 점수를 낸다', () => {
     const spans = [span('A-3', 2), span('A-3', 2), span('C-1', 1)];
     const [first, second] = ruleScoreImpacts({ spans, bodyChars });
-    expect(first).toMatchObject({ ruleId: 'A-3', count: 2, points: 4 });
+    expect(first).toMatchObject({ ruleId: 'A-3', count: 2, points: 4, gain: 40 });
     expect(first.after).toEqual(computeScore([span('C-1', 1)], bodyChars));
     expect(second).toMatchObject({ ruleId: 'C-1', count: 1, points: 1 });
     expect(second.after).toEqual(computeScore([span('A-3', 2), span('A-3', 2)], bodyChars));
@@ -49,5 +49,20 @@ describe('규칙별 감점 기여', () => {
 
   it('걸린 곳이 없으면 빈 목록이다', () => {
     expect(ruleScoreImpacts({ spans: [], bodyChars })).toEqual([]);
+  });
+
+  it('규칙 하나를 고쳤을 때 보이는 점수가 얼마나 줄어드는지 감소폭으로 낸다', () => {
+    const spans = [span('A-3', 2), span('C-1', 1)];
+    const [first] = ruleScoreImpacts({ spans, bodyChars });
+    expect(first.gain).toBe(20);
+    expect(first.after.per100).toBe(10);
+  });
+
+  it('보여 주는 규칙을 한꺼번에 고친 점수는 남은 규칙만 센다', () => {
+    const spans = [span('A-3', 2), span('B-1', 2), span('C-1', 2), span('D-4', 1)];
+    const shown = ruleScoreImpacts({ spans, bodyChars });
+    expect(shown).toHaveLength(IMPACT_LIMIT);
+    expect(scoreAfterFixing({ spans, bodyChars }, shown.map((impact) => impact.ruleId))).toEqual(computeScore([span('D-4', 1)], bodyChars));
+    expect(scoreAfterFixing({ spans, bodyChars }, ['없는-규칙'])).toEqual(computeScore(spans, bodyChars));
   });
 });
