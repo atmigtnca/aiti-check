@@ -43,9 +43,9 @@ export function VerifyEmailNotice() {
   };
 
   return (
-    <section className="card verify-notice" aria-labelledby="verify-heading">
+    <section className="card verify-notice" aria-label="인증 안내">
       <div>
-        <h2 id="verify-heading">이메일 인증을 마쳐 주세요</h2>
+        <h2>이메일 인증을 마쳐 주세요</h2>
         <p className="muted">
           <strong>{user.email}</strong>로 인증 메일을 보내 드립니다. 메일의 링크를 누르면 알림이 사라집니다.
         </p>
