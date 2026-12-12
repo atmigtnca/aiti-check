@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest';
+import { analyze } from '../src/engine/pipeline';
+
+const ids = (text: string, genre: Parameters<typeof analyze>[1] = '일반') =>
+  analyze(text, genre).spans.filter((s) => s.source === 'pattern').map((s) => s.ruleId);
+
+const cases: { id: string; hit: string; miss: string }[] = [
+  { id: 'A-2', hit: '교육을 통해 배우고 실습을 통해 익히며 평가를 통해 확인한다.', miss: '교육을 통해 배우고 실습으로 익힌다.' },
+  { id: 'A-3', hit: '이 문제에 있어 중요하다. 설계에 있어서 핵심이다. 운영에 있어 필요하다.', miss: '이 문제에서 중요한 점을 본다.' },
+  { id: 'A-8', hit: '그 결과는 타당하다고 판단되어진다.', miss: '그 결과는 타당하다고 판단된다.' },
+  { id: 'A-9', hit: 'AI에 의해 생성된 이미지가 늘었다.', miss: 'AI가 만든 이미지가 늘었다.' },
+  { id: 'A-19', hit: '학교에서의 생활은 즐겁다.', miss: '학교 생활은 즐겁다.' },
+  { id: 'C-11', hit: '비용이 낮아지면서, 경쟁이 늘었고, 품질은 오르지만, 가격은 내렸다.', miss: '비용이 낮아지면서 경쟁이 늘었다.' },
+  { id: 'D-1', hit: '결론적으로 이 방법이 낫다.', miss: '이 방법이 낫다.' },
+  { id: 'D-2', hit: '이 결과는 시사하는 바가 크다.', miss: '이 결과로 비용이 줄었다.' },
+  { id: 'D-8', hit: '필요한 것은 방향이다.', miss: '방향이 필요하다.' },
+  { id: 'H-4', hit: '즉 비용이다. 즉 시간이다. 즉 사람이다.', miss: '즉 비용이 문제다.' },
+  { id: 'I-3', hit: '크다는 것이다. 작다는 뜻이다. 같다는 점이다.', miss: '변화가 크다는 것이다.' },
+  { id: 'J-1', hit: '**비용**과 **시간**, **사람**이 중요하다.', miss: '**비용**이 중요하다.' },
+];
+
+describe('패턴 탐지기', () => {
+  it('12종 이상을 다룬다', () => {
+    expect(new Set(cases.map((c) => c.id)).size).toBeGreaterThanOrEqual(12);
+  });
+
+  it.each(cases)('$id: 걸리는 글은 걸리고 안 걸리는 글은 안 걸린다', ({ id, hit, miss }) => {
+    expect(ids(hit)).toContain(id);
+    expect(ids(miss)).not.toContain(id);
+  });
+
+  it('C-11은 3~5회 S2, 6회 이상 S1이다', () => {
+    const three = analyze('하고, 먹으며, 자지만, 끝.').spans.filter((s) => s.ruleId === 'C-11');
+    expect(three.every((s) => s.severity === 'S2')).toBe(true);
+    const six = analyze('하고, 먹으며, 자지만, 놀고, 쉬며, 일하지만, 끝.').spans.filter((s) => s.ruleId === 'C-11');
+    expect(six).toHaveLength(6);
+    expect(six.every((s) => s.severity === 'S1')).toBe(true);
+  });
+
+  it('A-2는 문서 전체가 아니라 한 문단 안 횟수를 센다', () => {
+    expect(ids('교육을 통해 배운다.\n\n실습을 통해 익힌다.\n\n평가를 통해 확인한다.')).not.toContain('A-2');
+  });
+});
