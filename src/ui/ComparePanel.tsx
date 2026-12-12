@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuthState } from '../auth/useAuth';
 import { compareDigest } from '../compare/compareDigest';
 import { remainingRules } from '../compare/remaining';
+import { describeSentenceDiff, sentenceChangeLabel, sentenceDiff } from '../compare/sentenceDiff';
 import { MAX_TEXT_LENGTH } from '../history/checkModel';
 import { draftOf } from '../history/draft';
 import { describeCheckError } from '../history/checkRepository';
@@ -21,6 +22,16 @@ export function ComparePanel({ state }: { state: AnalysisState }) {
   const store = useStore();
   const c = state.comparison;
   const remaining = c ? remainingRules(c.after) : [];
+  const diff = useMemo(
+    () =>
+      c
+        ? sentenceDiff(
+            c.before.doc.sentences().map((sentence) => sentence.text),
+            c.after.doc.sentences().map((sentence) => sentence.text),
+          )
+        : null,
+    [c],
+  );
   const { status: copyStatus, copy } = useClipboard();
   const { status, user } = useAuthState();
   const repository = useCheckRepository();
@@ -102,6 +113,24 @@ export function ComparePanel({ state }: { state: AnalysisState }) {
                 </span>
               ))}
             </p>
+          )}
+          {diff && diff.changedCount + diff.removedCount + diff.addedCount > 0 && (
+            <details className="compare-sentences" data-testid="compare-sentences">
+              <summary>문장별로 바뀐 곳 보기 ({describeSentenceDiff(diff)})</summary>
+              <ol>
+                {diff.pairs
+                  .filter((pair) => pair.kind !== '같음')
+                  .map((pair) => (
+                    <li key={pair.index} data-testid={`sentence-diff-${pair.index}`}>
+                      <p className="muted">{pair.before ? `원문 · ${pair.before}` : '원문에 없는 문장'}</p>
+                      <p>{pair.after ? `고친 글 · ${pair.after}` : '고친 글에서 빠진 문장'}</p>
+                      <p className="muted">
+                        문장 {pair.index} · {sentenceChangeLabel(pair)}
+                      </p>
+                    </li>
+                  ))}
+              </ol>
+            </details>
           )}
           <p>줄어든 항목: {c.reduced.map((d) => `${d.ruleId} ${d.before}→${d.after}`).join(', ') || '없음'}</p>
           <p>새로 생긴 항목: {c.added.map((d) => `${d.ruleId} ${d.before}→${d.after}`).join(', ') || '없음'}</p>
