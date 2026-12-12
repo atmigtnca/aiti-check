@@ -43,6 +43,15 @@ test('글 검사, 저장, 목록·새로고침 유지, 제목 수정, 삭제', a
   await expect(page.locator('.record-title')).toHaveText(DEFAULT_TITLE);
   await expect(page.locator('.record').first()).toContainText('걸린 곳 6개');
   await expect(page.getByText('기록 1개')).toBeVisible();
+  const listDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: '목록 내려받기' }).click();
+  const listDownloaded = await listDownload;
+  expect(listDownloaded.suggestedFilename()).toMatch(/^ai-ti-records-\d{4}-\d{2}-\d{2}\.md$/);
+  const listReport = readFileSync((await listDownloaded.path())!, 'utf8');
+  expect(listReport).toContain('# 내 검사 기록');
+  expect(listReport).toContain(DEFAULT_TITLE);
+  expect(listReport).toContain('| 일반 |');
+  await expect(page.getByText('기록 목록을 내려받았습니다.')).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/10-history-03-list.png`, fullPage: true });
 
   await page.reload();
@@ -53,6 +62,7 @@ test('글 검사, 저장, 목록·새로고침 유지, 제목 수정, 삭제', a
   await expect(page.getByText('맞는 기록이 없습니다')).toBeVisible();
   await expect(page.locator('.record')).toHaveCount(0);
   await expect(page.getByText('찾은 기록 0개')).toBeVisible();
+  await expect(page.getByRole('button', { name: '목록 내려받기' })).toBeDisabled();
   await page.screenshot({ path: `${SHOTS}/10-history-04b-search-empty.png`, fullPage: true });
   await page.getByLabel('기록 찾기').fill(DEFAULT_TITLE.slice(0, 5));
   await expect(page.locator('.record')).toHaveCount(1);
