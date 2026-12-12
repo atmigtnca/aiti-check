@@ -116,6 +116,6 @@ describe('에뮬레이터 검사 기록', () => {
     await facade.signIn(otherEmail, PASSWORD);
     const error: unknown = await repository.get(ownerUid, created.id).catch((caught: unknown) => caught);
     expect(error instanceof Error ? error.message : '').toBe('이 기록에 접근할 권한이 없습니다.');
-    expect(otherUid).toBe(facade.currentUser()?.uid);
+    expect(otherUid).toBe((await facade.currentUser())?.uid);
   });
 });
