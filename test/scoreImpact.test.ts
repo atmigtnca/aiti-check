@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { computeScore } from '../src/engine/score';
-import { IMPACT_LIMIT, ruleScoreImpacts, scoreAfterFixing } from '../src/engine/scoreImpact';
+import { IMPACT_LIMIT, PLAN_RULE_LIMIT, nextGradePlan, ruleScoreImpacts, scoreAfterFixing } from '../src/engine/scoreImpact';
 import type { Span } from '../src/engine/types';
 
 const bodyChars = 10;
@@ -64,5 +64,50 @@ describe('규칙별 감점 기여', () => {
     expect(shown).toHaveLength(IMPACT_LIMIT);
     expect(scoreAfterFixing({ spans, bodyChars }, shown.map((impact) => impact.ruleId))).toEqual(computeScore([span('D-4', 1)], bodyChars));
     expect(scoreAfterFixing({ spans, bodyChars }, ['없는-규칙'])).toEqual(computeScore(spans, bodyChars));
+  });
+});
+
+describe('다음 등급까지 고칠 곳', () => {
+  const planOf = (spans: Span[], chars = 100) => nextGradePlan({ spans, bodyChars: chars, score: computeScore(spans, chars) });
+
+  it('가중치가 큰 지적부터 세어 가장 적은 수로 다음 등급에 닿는 조합을 낸다', () => {
+    const spans = [span('A-1', 3), span('B-2', 3), span('C-3', 1)];
+    expect(planOf(spans)).toEqual({
+      grade: '보통',
+      points: 4,
+      hits: 2,
+      weight: 6,
+      rules: [
+        { ruleId: 'A-1', name: 'A-1 이름', hits: 1 },
+        { ruleId: 'B-2', name: 'B-2 이름', hits: 1 },
+      ],
+    });
+  });
+
+  it('무게가 같으면 먼저 나온 지적을 세고, 걸린 곳이 적어도 가중치가 크면 앞선다', () => {
+    const spans = [span('B-2', 2), span('A-1', 3), span('C-3', 2)];
+    expect(planOf(spans)?.rules.map((rule) => rule.ruleId)).toEqual(['A-1', 'B-2']);
+    expect(planOf(spans)?.hits).toBe(2);
+    expect(planOf(spans)?.weight).toBe(5);
+  });
+
+  it('이미 낮음 등급이면 다음 등급이 없다', () => {
+    expect(planOf([span('A-1', 2)], 400)).toBeNull();
+    expect(planOf([])).toBeNull();
+  });
+
+  it('보통 등급에서 낮음까지 필요한 지적 수도 같은 방식으로 센다', () => {
+    const plan = planOf([span('A-1', 1), span('B-2', 1)]);
+    expect(plan).toMatchObject({ grade: '낮음', hits: 2, weight: 2 });
+  });
+
+  it('규칙 목록은 세 개까지만 보이고 남은 지적 수는 따로 센다', () => {
+    const spans = [span('A-1', 3), span('B-1', 3), span('C-1', 3), span('D-1', 3), span('E-1', 3)];
+    const plan = planOf(spans, 300);
+    expect(plan?.rules).toHaveLength(PLAN_RULE_LIMIT);
+    expect(plan?.hits).toBe(3);
+    expect(plan?.weight).toBe(9);
+    const planMany = planOf([...spans, ...spans, ...spans], 100);
+    expect(planMany?.hits).toBeGreaterThan(planMany!.rules.reduce((sum, rule) => sum + rule.hits, 0));
   });
 });
