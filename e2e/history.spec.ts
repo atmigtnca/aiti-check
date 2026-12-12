@@ -68,6 +68,7 @@ test('글 검사, 저장, 목록·새로고침 유지, 제목 수정, 삭제', a
   await page.getByRole('link', { name: '목록으로' }).click();
   await expect(page).toHaveURL(/\/me$/);
   await expect(page.locator('.record-title')).toHaveText(EDITED_TITLE);
+  await expect(page.locator('.record-memo')).toHaveText('나중에 다시 볼 기록');
   await page.screenshot({ path: `${SHOTS}/10-history-07-list-updated.png`, fullPage: true });
 
   await page.locator('.record').click();
