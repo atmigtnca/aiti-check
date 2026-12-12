@@ -3,6 +3,8 @@ import { useAuthState } from '../auth/useAuth';
 import { useSearchParams } from 'react-router-dom';
 import { GENRES, type Genre } from '../engine/types';
 import { RULE_WINDOW_SIZE, type RuleKindFilter, ruleCatalog, ruleWindow, searchRules } from '../engine/rules/catalog';
+import { NO_RULE_HITS, ruleHitCounts, rulesWithHits, totalHits } from '../rules/ruleHits';
+import { useAnalysisState } from '../state/useAnalysisStore';
 import { useDocumentTitle } from './documentTitle';
 import { UserRulesPanel } from './UserRulesPanel';
 import { useClipboard } from './useClipboard';
@@ -16,11 +18,16 @@ export function RulesPage() {
   const [kind, setKind] = useState<RuleKindFilter>('전체');
   const [genre, setGenre] = useState<Genre>('일반');
   const [limit, setLimit] = useState(() => (params.get('rule') ? Number.MAX_SAFE_INTEGER : RULE_WINDOW_SIZE));
+  const [onlyHits, setOnlyHits] = useState(false);
   const { status: copyStatus, copy } = useClipboard();
   const { user } = useAuthState();
+  const analysis = useAnalysisState();
+  const live = analysis.result && !analysis.stale ? analysis.result : null;
+  const counts = useMemo(() => (live ? ruleHitCounts(live.spans) : NO_RULE_HITS), [live]);
   const rules = useMemo(() => ruleCatalog(genre), [genre]);
   const shown = useMemo(() => searchRules(rules, query, kind), [rules, query, kind]);
-  const { visible, remaining } = ruleWindow(shown, limit);
+  const scoped = onlyHits ? rulesWithHits(shown, counts) : shown;
+  const { visible, remaining } = ruleWindow(scoped, limit);
   const patternCount = rules.filter((rule) => rule.kind === '패턴').length;
 
   const narrow = (change: () => void): void => {
@@ -58,22 +65,36 @@ export function RulesPage() {
           ))}
         </select>
       </div>
+      {live && counts.size > 0 && (
+        <div className="row">
+          <p className="muted" data-testid="live-rule-hits">
+            지금 검사한 글에서 규칙 {counts.size}개가 {totalHits(counts)}번 걸렸습니다.
+          </p>
+          <label>
+            <input type="checkbox" checked={onlyHits} onChange={() => narrow(() => setOnlyHits(!onlyHits))} />
+            걸린 규칙만 보기
+          </label>
+        </div>
+      )}
       <p className="muted" aria-live="polite">
-        보이는 규칙 {shown.length}개{remaining > 0 ? ` 중 ${visible.length}개 표시` : ''}
+        보이는 규칙 {scoped.length}개{remaining > 0 ? ` 중 ${visible.length}개 표시` : ''}
       </p>
       {copyStatus && (
         <p role={copyStatus.tone === 'warn' ? 'alert' : 'status'} className={copyStatus.tone}>
           {copyStatus.text}
         </p>
       )}
-      {shown.length === 0 ? (
-        <p className="muted">맞는 규칙이 없습니다. 다른 말로 찾아보세요.</p>
+      {scoped.length === 0 ? (
+        <p className="muted">
+          {shown.length === 0 ? '맞는 규칙이 없습니다. 다른 말로 찾아보세요.' : '지금 글에 걸린 규칙이 고른 조건에 없습니다. 종류나 장르를 바꿔 보세요.'}
+        </p>
       ) : (
         <ul className="rule-list">
           {visible.map((rule) => (
             <li key={rule.id}>
               <p>
                 <strong>{rule.id}</strong> {rule.name} <span className="muted">{rule.kind} · {rule.level}</span>
+                {(counts.get(rule.id) ?? 0) > 0 && <span className="badge">내 글 {counts.get(rule.id)}회</span>}
               </p>
                <p className="rule-prescription">{rule.prescription}</p>
                {rule.skipGenres.length > 0 && <p className="muted">건너뛰는 장르: {rule.skipGenres.join(', ')}</p>}
