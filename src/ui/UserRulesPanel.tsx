@@ -58,6 +58,7 @@ export function UserRulesPanel() {
   const [message, setMessage] = useState<{ tone: 'good' | 'warn'; text: string } | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
+  const [savedId, setSavedId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const patternInput = useRef<HTMLInputElement>(null);
   const saved = state.status === 'ready' ? state.value : NO_RULES;
@@ -65,6 +66,11 @@ export function UserRulesPanel() {
   const searching = query.trim() !== '';
 
   const update = (patch: Partial<RuleSetDraft>): void => setDraft({ ...draft, ...patch });
+
+  function revealSaved(id: string): void {
+    setQuery('');
+    setSavedId(id);
+  }
 
   function insertSnippet(snippet: string): void {
     const input = patternInput.current;
@@ -85,12 +91,14 @@ export function UserRulesPanel() {
       if (editing) {
         const updated = await repository.update(user.uid, editing.id, editFromRule(editing, draft));
         change((list) => list.map((item) => (item.id === updated.id ? updated : item)));
+        revealSaved(updated.id);
         setEditing(null);
         setDraft(EMPTY_DRAFT);
         setMessage({ tone: 'good', text: '규칙을 고쳤습니다. 다음 검사부터 바뀐 규칙이 적용됩니다.' });
       } else {
         const created = await repository.create(user.uid, draft);
         change((list) => [created, ...list.filter((item) => item.id !== created.id)]);
+        revealSaved(created.id);
         setDraft(EMPTY_DRAFT);
         setMessage({ tone: 'good', text: '규칙을 저장했습니다. 다음 검사부터 함께 적용됩니다.' });
       }
@@ -112,6 +120,7 @@ export function UserRulesPanel() {
         setEditing(null);
         setDraft(EMPTY_DRAFT);
       }
+      if (savedId === rule.id) setSavedId(null);
       setConfirmId(null);
     } catch (caught) {
       setMessage({ tone: 'warn', text: describeRuleSetError(caught) });
@@ -122,6 +131,7 @@ export function UserRulesPanel() {
 
   function startEdit(rule: RuleSetRecord): void {
     setEditing(rule);
+    setSavedId(null);
     setDraft(draftFromRule(rule));
     setConfirmId(null);
     setMessage(null);
@@ -177,6 +187,7 @@ export function UserRulesPanel() {
                 </strong>{' '}
                 <span className="muted">{rule.genre}</span>
                 {rule.ownerId !== user?.uid && <span className="badge"> 공유받음</span>}
+                {rule.id === savedId && <span className="badge"> 방금 저장</span>}
               </p>
               <p className="rx">
                 <code>
