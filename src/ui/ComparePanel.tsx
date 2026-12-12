@@ -1,9 +1,14 @@
+import { remainingRules } from '../compare/remaining';
 import type { AnalysisState } from '../state/analysisStore';
 import { useStore } from '../state/useAnalysisStore';
+import { Highlighter } from './Highlighter';
+
+const NO_IGNORED: ReadonlySet<string> = new Set();
 
 export function ComparePanel({ state }: { state: AnalysisState }) {
   const store = useStore();
   const c = state.comparison;
+  const remaining = c ? remainingRules(c.after) : [];
   return (
     <section className="card">
       <h2>전후 비교</h2>
@@ -34,6 +39,17 @@ export function ComparePanel({ state }: { state: AnalysisState }) {
           )}
           <p>줄어든 항목: {c.reduced.map((d) => `${d.ruleId} ${d.before}→${d.after}`).join(', ') || '없음'}</p>
           <p>새로 생긴 항목: {c.added.map((d) => `${d.ruleId} ${d.before}→${d.after}`).join(', ') || '없음'}</p>
+          <p data-testid="compare-remaining">
+            {c.after.spans.length === 0
+              ? '고친 글에 남은 AI 티가 없습니다.'
+              : `남은 걸린 곳 ${c.after.spans.length}개 · ${remaining.map((rule) => `${rule.ruleId} ${rule.name} ${rule.count}회`).join(' · ')}`}
+          </p>
+          {c.after.spans.length > 0 && (
+            <details className="compare-highlight">
+              <summary>고친 글에서 남은 곳 보기</summary>
+              <Highlighter result={c.after} ignored={NO_IGNORED} />
+            </details>
+          )}
         </div>
       )}
     </section>
