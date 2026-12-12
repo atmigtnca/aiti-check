@@ -1,6 +1,6 @@
 import { type AnalysisResult, analyze } from '../engine/pipeline';
 import { lexiconEntries, LexiconRuleAdapter } from '../engine/rules/lexiconAdapter';
-import type { Genre, Rule, Span } from '../engine/types';
+import type { DocumentWarning, Genre, Rule, Span } from '../engine/types';
 
 export const CHANGE_WARN = 0.3;
 export const CHANGE_OVER = 0.5;
@@ -18,6 +18,13 @@ export interface MeaningChange {
   original: string;
 }
 
+export interface WarningDelta {
+  id: string;
+  name: string;
+  before: number;
+  after: number;
+}
+
 export interface Comparison {
   before: AnalysisResult;
   after: AnalysisResult;
@@ -28,6 +35,7 @@ export interface Comparison {
   changeRateEstimated: boolean;
   changeLevel: '정상' | '경고' | '과윤문';
   meaningChanges: MeaningChange[];
+  warningDeltas: WarningDelta[];
   newRestoreTells: { ruleId: string; name: string; text: string }[];
   improved: boolean;
 }
@@ -176,6 +184,17 @@ export function newRestoreTells(before: string, after: string): Comparison['newR
   });
 }
 
+export function warningDeltas(before: DocumentWarning[], after: DocumentWarning[]): WarningDelta[] {
+  const deltas = new Map<string, WarningDelta>();
+  for (const warning of before) deltas.set(warning.id, { id: warning.id, name: warning.name, before: warning.value, after: 0 });
+  for (const warning of after) {
+    const previous = deltas.get(warning.id);
+    if (previous) previous.after = warning.value;
+    else deltas.set(warning.id, { id: warning.id, name: warning.name, before: 0, after: warning.value });
+  }
+  return [...deltas.values()].filter((delta) => delta.before !== delta.after).sort((a, b) => b.before - a.before || a.id.localeCompare(b.id));
+}
+
 function countByRule(spans: Span[]): Map<string, { name: string; n: number }> {
   const m = new Map<string, { name: string; n: number }>();
   for (const s of spans) m.set(s.ruleId, { name: s.name, n: (m.get(s.ruleId)?.n ?? 0) + 1 });
@@ -214,6 +233,7 @@ export function compare(
     changeRateEstimated: rateInfo.estimated,
     changeLevel: rate > CHANGE_OVER ? '과윤문' : rate > CHANGE_WARN ? '경고' : '정상',
     meaningChanges: changes,
+    warningDeltas: warningDeltas(before.warnings, after.warnings),
     newRestoreTells: tells,
     improved: scoreDelta < 0 && changes.length === 0,
   };
