@@ -4,10 +4,10 @@ import { ruleCatalog, searchRules } from '../src/engine/rules/catalog';
 describe('검사 규칙 목록', () => {
   const rules = ruleCatalog('일반');
 
-  it('패턴 61개와 어휘 197개를 패턴부터 담는다', () => {
-    expect(rules).toHaveLength(258);
+  it('패턴 68개와 어휘 197개를 패턴부터 담는다', () => {
+    expect(rules).toHaveLength(265);
     expect(rules[0]).toMatchObject({ id: 'A-2', kind: '패턴', level: 'S2' });
-    expect(rules.filter((rule) => rule.kind === '패턴')).toHaveLength(61);
+    expect(rules.filter((rule) => rule.kind === '패턴')).toHaveLength(68);
     expect(rules.find((rule) => rule.id === 'AST-01')).toMatchObject({
       name: '잠재력을 잠금 해제하다',
       kind: '어휘',
@@ -40,7 +40,7 @@ describe('검사 규칙 목록', () => {
       'A-38',
     ]);
     expect(searchRules(rules, '잠재력', '어휘').map((rule) => rule.id)).toEqual(['AST-01']);
-    expect(searchRules(rules, '  ', '패턴')).toHaveLength(61);
+    expect(searchRules(rules, '  ', '패턴')).toHaveLength(68);
     expect(searchRules(rules, '없는말', '전체')).toHaveLength(0);
     expect(searchRules(rules, 'A-3', '어휘')).toHaveLength(0);
   });
