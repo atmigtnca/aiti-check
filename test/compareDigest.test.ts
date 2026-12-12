@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { compare } from '../src/compare/compare';
 import { compareDigest } from '../src/compare/compareDigest';
+import { ignoringRule } from '../src/engine/ignored';
+import { spanKey } from '../src/prompt/promptBuilder';
 
 const BEFORE = '이 문제에 있어 중요하다. 결론적으로 설계에 있어서 핵심이다. 운영에 있어 필요하다.';
 const CLEAN = '이 문제에서 중요하다. 설계에서 핵심이다. 운영에서 필요하다.';
@@ -28,6 +30,28 @@ describe('전후 비교 복사문', () => {
     expect(digest).toContain('고친 글에 남은 AI 티:');
     expect(digest).toContain('회');
     expect(digest).toContain('의미 변경 의심: 숫자 "2024" (문장 1)');
+  });
+
+  it('무시한 남은 지적을 건수·점수·남은 티에서 함께 뺀다', () => {
+    const comparison = compare('이 문제에 있어 중요하다. 결론적으로 설계에서 핵심이다. 운영에 있어 필요하다.', '이 문제에 있어 중요하다. 결론적으로 설계에서 핵심이다.');
+    expect(comparison.after.spans.length).toBe(2);
+    const ruleId = comparison.after.spans[0].ruleId;
+    const ignored = ignoringRule(new Set(), comparison.after.spans, ruleId);
+    const visible = comparison.after.spans.filter((span) => !ignored.has(spanKey(span)));
+    const digest = compareDigest(comparison, ignored);
+    expect(visible.length).toBe(1);
+    expect(digest).toContain(`걸린 곳 ${comparison.before.spans.length} → 1개`);
+    expect(digest).toContain('고친 글에 남은 AI 티: 1곳');
+    expect(digest.split('고친 글에 남은 AI 티: ')[1]).not.toContain(ruleId);
+  });
+
+  it('남은 지적을 모두 무시하면 남은 AI 티를 없음으로 적는다', () => {
+    const comparison = compare('이 문제에 있어 중요하다. 결론적으로 설계에서 핵심이다.', '이 문제에 있어 중요하다. 결론적으로 설계에서 핵심이다.');
+    const ignored = ignoringRule(new Set(), comparison.after.spans, comparison.after.spans[0].ruleId);
+    const all = ignoringRule(ignored, comparison.after.spans, comparison.after.spans[1].ruleId);
+    const digest = compareDigest(comparison, all);
+    expect(digest).toContain(`걸린 곳 ${comparison.before.spans.length} → 0개`);
+    expect(digest).toContain('고친 글에 남은 AI 티: 없음');
   });
 
   it('줄어든 항목이 없으면 없음으로 적는다', () => {

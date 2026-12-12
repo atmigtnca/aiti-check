@@ -112,6 +112,18 @@ test('검사, 원문 수정 시 결과 잠금, 다시 검사, 프롬프트 복�
   expect(secondPrompt).toContain('결론적으로');
   await page.screenshot({ path: `${SHOTS}/11-check-04b-remaining.png`, fullPage: true });
 
+  await expect(page.getByTestId('compare-ignore').getByRole('button', { name: /모두 무시/ })).toHaveCount(2);
+  await page.getByTestId('compare-ignore').getByRole('button', { name: /모두 무시/ }).first().click();
+  await expect(page.getByTestId('compare-remaining')).toContainText('남은 걸린 곳 1개');
+  await page.getByTestId('compare-ignore').getByRole('button', { name: /모두 무시/ }).first().click();
+  await expect(page.getByTestId('compare-remaining')).toContainText('남은 AI 티를 모두 무시했습니다');
+  await page.getByRole('button', { name: '비교 결과 복사' }).click();
+  const ignoredText = await page.evaluate(() => navigator.clipboard.readText());
+  expect(ignoredText).toContain('고친 글에 남은 AI 티: 없음');
+  await page.getByRole('button', { name: '무시한 지적 2곳 되살리기' }).click();
+  await expect(page.getByTestId('compare-remaining')).toContainText('남은 걸린 곳 2개');
+  await page.screenshot({ path: `${SHOTS}/11-check-04c-compare-ignore.png`, fullPage: true });
+
   await page.getByLabel('고친 글').fill(`${REVISED} 그리고.`);
   await expect(page.getByTestId('compare-result')).toHaveCount(0);
 
