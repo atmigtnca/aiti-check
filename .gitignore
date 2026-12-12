@@ -1,3 +1,11 @@
 node_modules
 dist
 *.tsbuildinfo
+.env
+.env.local
+e2e-artifacts
+test-results
+playwright-report
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
