@@ -8,6 +8,7 @@ export type { AuthUser } from './services';
 
 export class FirebaseFacade {
   private instance: Promise<FirebaseServices> | null = null;
+  private databaseInstance: Promise<Firestore> | null = null;
   private readonly settings: FirebaseSettings;
 
   constructor(settings: FirebaseSettings = settingsFromEnvironment()) {
@@ -53,7 +54,8 @@ export class FirebaseFacade {
   }
 
   async database(): Promise<Firestore> {
-    return (await this.services()).firestore;
+    this.databaseInstance ??= import('./firestore').then((module) => module.firestoreOf(this.settings));
+    return this.databaseInstance;
   }
 
   onAuthChanged(callback: (user: AuthUser | null) => void): () => void {

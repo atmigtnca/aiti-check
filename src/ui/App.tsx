@@ -2,14 +2,8 @@ import { lazy, Suspense } from 'react';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { useDraftAutosave } from '../state/useDraftAutosave';
 import { useStore } from '../state/useAnalysisStore';
-import { CheckDetailPage } from './CheckDetailPage';
 import { CheckPage } from './CheckPage';
-import { LoginPage } from './LoginPage';
-import { MePage } from './MePage';
-import { NotFoundPage } from './NotFoundPage';
-import { ProfilePage } from './ProfilePage';
 import { RequireAuth } from './RequireAuth';
-import { RulesPage } from './RulesPage';
 import { SiteFooter } from './SiteFooter';
 import { TopBar } from './TopBar';
 import { VerifyEmailNotice } from './VerifyEmailNotice';
@@ -17,6 +11,12 @@ import { CrashBoundary } from './CrashBoundary';
 import './trust.css';
 
 const TrustPage = lazy(() => import('./TrustPage').then((module) => ({ default: module.TrustPage })));
+const CheckDetailPage = lazy(() => import('./CheckDetailPage').then((module) => ({ default: module.CheckDetailPage })));
+const LoginPage = lazy(() => import('./LoginPage').then((module) => ({ default: module.LoginPage })));
+const MePage = lazy(() => import('./MePage').then((module) => ({ default: module.MePage })));
+const NotFoundPage = lazy(() => import('./NotFoundPage').then((module) => ({ default: module.NotFoundPage })));
+const ProfilePage = lazy(() => import('./ProfilePage').then((module) => ({ default: module.ProfilePage })));
+const RulesPage = lazy(() => import('./RulesPage').then((module) => ({ default: module.RulesPage })));
 
 export function App() {
   useDraftAutosave(useStore());
@@ -30,7 +30,7 @@ export function App() {
         <TopBar />
         <VerifyEmailNotice />
         <CrashBoundary key={location.pathname}>
-          <Suspense fallback={<p className="muted">문서를 불러오는 중…</p>}>
+          <Suspense fallback={<p className="muted" role="status">화면을 불러오는 중…</p>}>
             <Routes>
               <Route path="/" element={<CheckPage />} />
               <Route path="/login" element={<LoginPage />} />

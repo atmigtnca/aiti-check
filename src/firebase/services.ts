@@ -1,4 +1,4 @@
-import { FirebaseError, getApps, initializeApp } from 'firebase/app';
+import { FirebaseError } from 'firebase/app';
 import {
   EmailAuthProvider,
   connectAuthEmulator,
@@ -17,7 +17,7 @@ import {
   type User,
   type UserCredential,
 } from 'firebase/auth';
-import { connectFirestoreEmulator, getFirestore, type Firestore } from 'firebase/firestore';
+import { firebaseApp } from './app';
 import { EMULATOR, type FirebaseSettings } from './config';
 import { AuthError } from './errors';
 
@@ -45,26 +45,13 @@ function translate(error: unknown): unknown {
 
 export class FirebaseServices {
   readonly auth: Auth;
-  readonly firestore: Firestore;
 
   constructor(settings: FirebaseSettings) {
-    const app =
-      getApps()[0] ??
-      initializeApp({
-        apiKey: settings.apiKey,
-        authDomain: settings.authDomain,
-        projectId: settings.projectId,
-        storageBucket: settings.storageBucket,
-        messagingSenderId: settings.messagingSenderId,
-        appId: settings.appId,
-      });
-    this.auth = getAuth(app);
-    this.firestore = getFirestore(app);
+    this.auth = getAuth(firebaseApp(settings));
     if (settings.useEmulator) {
       connectAuthEmulator(this.auth, `http://${EMULATOR.authHost}:${EMULATOR.authPort}`, {
         disableWarnings: true,
       });
-      connectFirestoreEmulator(this.firestore, EMULATOR.firestoreHost, EMULATOR.firestorePort);
     }
   }
 
