@@ -1,9 +1,27 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuthState, useAuthStore } from '../auth/useAuth';
+import { authErrorMessage } from '../firebase/errors';
 
 export function TopBar() {
   const { status, user } = useAuthState();
   const store = useAuthStore();
+  const [signingOut, setSigningOut] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function leave(): Promise<void> {
+    if (signingOut) return;
+    setSigningOut(true);
+    setError(null);
+    try {
+      await store.signOut();
+    } catch (caught) {
+      setError(authErrorMessage(caught));
+    } finally {
+      setSigningOut(false);
+    }
+  }
+
   return (
     <header className="topbar">
       <Link to="/" className="brand">
@@ -19,9 +37,14 @@ export function TopBar() {
         {status === 'signedIn' && user && (
           <>
             <Link to="/me">{user.email}</Link>
-            <button type="button" onClick={() => void store.signOut()}>
-              로그아웃
+            <button type="button" onClick={() => void leave()} disabled={signingOut}>
+              {signingOut ? '로그아웃 중…' : '로그아웃'}
             </button>
+            {error && (
+              <p role="alert" className="warn topbar-error">
+                {error}
+              </p>
+            )}
           </>
         )}
       </div>
