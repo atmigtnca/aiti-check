@@ -1,9 +1,10 @@
 import { prioritySentences } from '../engine/priority';
 import { repeatedRules } from '../engine/ruleFrequency';
 import { GENRES, type Genre, type Span } from '../engine/types';
+import { visibleResult } from '../engine/ignored';
 import { MAX_TEXT_LENGTH } from '../history/checkModel';
 import { clearDraft } from '../state/draftStorage';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useAnalysisState, useStore } from '../state/useAnalysisStore';
 import { ComparePanel } from './ComparePanel';
 import { Highlighter } from './Highlighter';
@@ -31,6 +32,8 @@ export function CheckPage() {
     store.setRules(userRules);
   }, [store, userRules]);
   const live = state.result && !state.stale ? state.result : null;
+  const counted = useMemo(() => (live ? visibleResult(live, state.ignored) : null), [live, state.ignored]);
+  const ignoredCount = live && counted ? live.spans.length - counted.spans.length : 0;
   const repeated = live ? repeatedRules(live.spans) : [];
   const priorities = live ? prioritySentences(live, state.ignored) : [];
   const spansBySentence = new Map<number, Span[]>();
@@ -127,18 +130,19 @@ export function CheckPage() {
       )}
       <section className="card">
         <h2>기록</h2>
-        <SavePanel result={live} />
+        <SavePanel result={counted} />
       </section>
-      {live && (
+      {live && counted && (
         <>
           <section className="card score" data-testid="score">
             <div className="row spread score-row">
               <p className="score-line" role="status">
-                점수 <strong>{live.score.per100}</strong> / 100자 · 등급 <strong className={`grade-${live.score.grade}`}>{live.score.grade}</strong> · 걸린 곳 {live.spans.length}개
+                점수 <strong>{counted.score.per100}</strong> / 100자 · 등급 <strong className={`grade-${counted.score.grade}`}>{counted.score.grade}</strong> · 걸린 곳{' '}
+                {counted.spans.length}개{ignoredCount > 0 ? ` · 무시 ${ignoredCount}곳 뺌` : ''}
               </p>
-              <ReportDownload result={live} />
+              <ReportDownload result={live} ignored={state.ignored} />
             </div>
-            <ScoreExplainer score={live.score} text={live.text} />
+            <ScoreExplainer result={counted} ignoredCount={ignoredCount} />
             <PriorityList sentences={priorities} spansBySentence={spansBySentence} />
             {live.warnings.length > 0 && (
               <ul className="warnings">

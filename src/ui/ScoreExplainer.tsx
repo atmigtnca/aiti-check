@@ -1,17 +1,22 @@
 import { useMemo } from 'react';
-import { GRADE_LIMITS, WEIGHTS, gradeGap, type Score } from '../engine/score';
+import type { AnalysisResult } from '../engine/pipeline';
+import { GRADE_LIMITS, WEIGHTS, gradeGap } from '../engine/score';
 import { ruleScoreImpacts } from '../engine/scoreImpact';
-import { useAnalysisState } from '../state/useAnalysisStore';
 
-export function ScoreExplainer({ score, text }: { score: Score; text: string }) {
+export function ScoreExplainer({ result, ignoredCount }: { result: AnalysisResult; ignoredCount: number }) {
+  const { score, text } = result;
   const chars = text.replace(/\s/g, '').length;
   const gap = gradeGap(score);
-  const result = useAnalysisState().result;
-  const impacts = useMemo(() => (result ? ruleScoreImpacts(result) : []), [result]);
+  const impacts = useMemo(() => ruleScoreImpacts(result), [result]);
   return (
     <details className="score-detail">
       <summary>점수 계산과 다음 등급</summary>
       <ul>
+        {ignoredCount > 0 && (
+          <li data-testid="ignored-score">
+            무시한 지적 {ignoredCount}곳은 점수·등급·걸린 곳 수에서 빼고 셉니다. 무시를 풀면 다시 들어갑니다.
+          </li>
+        )}
         <li>
           공백을 뺀 {chars.toLocaleString('en-US')}자에 걸린 항목 가중치 합 {score.total}을 비율로 환산합니다: {score.total} ÷ {chars.toLocaleString('en-US')} × 100 ={' '}
           {score.per100}점

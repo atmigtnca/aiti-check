@@ -1,3 +1,4 @@
+import { visibleResult } from '../engine/ignored';
 import type { AnalysisResult } from '../engine/pipeline';
 import { prioritySentences } from '../engine/priority';
 import { repeatedRules } from '../engine/ruleFrequency';
@@ -121,15 +122,19 @@ export class PromptExport extends ExportTemplate<RewritePrompt, FixGroup> {
 }
 
 export class MarkdownReportExport extends ExportTemplate<AnalysisResult, AnalysisResult['spans'][number]> {
+  private readonly counted: AnalysisResult;
+
   constructor(
     data: AnalysisResult,
     private readonly meta: ReportMeta | null = null,
+    private readonly ignored: ReadonlySet<string> = new Set(),
   ) {
     super(data);
+    this.counted = visibleResult(data, ignored);
   }
 
   protected header(): string {
-    const r = this.data;
+    const r = this.counted;
     const lines = ['# AI 티 검사 결과', ''];
     if (this.meta) {
       lines.push(`- 기록: ${oneLine(this.meta.title)}`);
@@ -140,7 +145,7 @@ export class MarkdownReportExport extends ExportTemplate<AnalysisResult, Analysi
     return lines.join('\n');
   }
   protected items(): AnalysisResult['spans'] {
-    return this.data.spans;
+    return this.counted.spans;
   }
   protected item(span: AnalysisResult['spans'][number]): string {
     const n = this.data.doc.sentenceAt(span.start)?.index ?? '-';
@@ -152,7 +157,7 @@ export class MarkdownReportExport extends ExportTemplate<AnalysisResult, Analysi
   }
   protected footer(): string {
     const sections: string[] = [];
-    const priorities = prioritySentences(this.data);
+    const priorities = prioritySentences(this.data, this.ignored);
     if (priorities.length) {
       const texts = new Map(this.data.doc.sentences().map((sentence) => [sentence.index, oneLine(sentence.text)]));
       sections.push(
@@ -167,7 +172,7 @@ export class MarkdownReportExport extends ExportTemplate<AnalysisResult, Analysi
     if (this.data.warnings.length) {
       sections.push(['## 문서 경고', ...this.data.warnings.map((w) => `- ${w.name}: ${withAction(w)}`)].join('\n'));
     }
-    const repeated = repeatedRules(this.data.spans);
+    const repeated = repeatedRules(this.counted.spans);
     if (repeated.length) {
       sections.push(['## 반복된 규칙', ...repeated.map((rule) => `- ${rule.ruleId} ${rule.name}: ${rule.count}회`)].join('\n'));
     }
