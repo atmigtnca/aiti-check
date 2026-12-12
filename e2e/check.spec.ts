@@ -108,3 +108,21 @@ test('클립보드가 거절하면 직접 복사하라고 알린다', async ({ p
   await expect(page.getByRole('button', { name: '복사', exact: true })).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/11-check-06-copy-failed.png`, fullPage: true });
 });
+
+test('새로고침해도 쓰던 글과 고친 글이 남고, 새로 시작으로 지운다', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('검사할 글').fill('결론적으로 중요한 문제다.');
+  await page.getByLabel('고친 글').fill('중요한 문제다.');
+  await page.waitForTimeout(600);
+  await page.reload();
+  await expect(page.getByLabel('검사할 글')).toHaveValue('결론적으로 중요한 문제다.');
+  await expect(page.getByLabel('고친 글')).toHaveValue('중요한 문제다.');
+  await expect(page.getByText('이전에 쓰던 글을 이어서 불러왔습니다')).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/11-check-09-restored.png`, fullPage: true });
+  await page.getByRole('button', { name: '새로 시작' }).click();
+  await expect(page.getByLabel('검사할 글')).toHaveValue('');
+  await expect(page.getByText('이전에 쓰던 글을 이어서 불러왔습니다')).toHaveCount(0);
+  await page.waitForTimeout(600);
+  await page.reload();
+  await expect(page.getByLabel('검사할 글')).toHaveValue('');
+});

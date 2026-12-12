@@ -82,3 +82,5 @@ a.button { font: inherit; padding: 6px 14px; border-radius: 8px; border: 1px sol
 .confirm p { margin: 0 0 8px; }
 button.danger { background: #c4161c; color: #fff; border-color: #c4161c; }
 .row.spread { justify-content: space-between; }
+.restored { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; border-left: 4px solid #0071e3; }
+.restored p { margin: 0; }
