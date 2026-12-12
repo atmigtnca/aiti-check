@@ -14,6 +14,9 @@ describe('전후 비교 복사문', () => {
     expect(lines[1]).toContain('변경률');
     expect(lines[1]).toContain(comparison.changeLevel);
     expect(lines[2]).toBe('판정: 개선');
+    expect(lines[3]).toBe(
+      `등급 ${comparison.before.score.grade} → ${comparison.after.score.grade} · 걸린 곳 ${comparison.before.spans.length} → ${comparison.after.spans.length}개`,
+    );
     expect(digest).toContain('줄어든 항목:');
     expect(digest).toContain('A-3');
     expect(digest).toContain('고친 글에 남은 AI 티: 없음');

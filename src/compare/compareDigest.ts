@@ -8,6 +8,7 @@ export function compareDigest(comparison: Comparison): string {
     `AI 티 전후 비교: ${comparison.before.score.per100}점 → ${comparison.after.score.per100}점 (${comparison.scoreDelta > 0 ? '+' : ''}${comparison.scoreDelta})`,
     `변경률 ${comparison.changeRateEstimated ? '약 ' : ''}${percent(comparison.changeRate)} (${comparison.changeLevel})`,
     comparison.improved ? '판정: 개선' : '판정: 개선으로 보지 않음',
+    `등급 ${comparison.before.score.grade} → ${comparison.after.score.grade} · 걸린 곳 ${comparison.before.spans.length} → ${comparison.after.spans.length}개`,
   ];
   if (comparison.meaningChanges.length > 0) {
     lines.push(
