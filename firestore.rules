@@ -2,8 +2,55 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+    // 기록 한 건의 모양. 저장소가 쓰는 필드만, 길이·열거·시각을 지킨다.
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function validTitle(value) {
+      return value is string && value.size() >= 1 && value.size() <= 80;
+    }
+
+    function validMemo(value) {
+      return value is string && value.size() <= 500;
+    }
+
+    function validText(value) {
+      return value is string && value.size() >= 1 && value.size() <= 20000;
+    }
+
+    function validTopHits(value) {
+      return value is list && value.size() <= 10;
+    }
+
+    function validCreate(d) {
+      return d.keys().hasAll(['title', 'memo', 'genre', 'text', 'score', 'grade', 'hitCount', 'topHits', 'archived', 'createdAt', 'updatedAt'])
+        && d.keys().size() == 11
+        && validTitle(d.title)
+        && validMemo(d.memo)
+        && d.genre in ['보고서', '논문', '일반', '메일']
+        && validText(d.text)
+        && d.score is number && d.score >= 0
+        && d.grade in ['낮음', '보통', '높음']
+        && d.hitCount is int && d.hitCount >= 0
+        && validTopHits(d.topHits)
+        && d.archived is bool
+        && d.createdAt == request.time
+        && d.updatedAt == request.time;
+    }
+
+    // 수정은 제목·메모·수정 시각만 바꿀 수 있다. 원문·점수·만든 시각은 그대로다.
+    function validUpdate(d) {
+      return d.diff(resource.data).affectedKeys().hasOnly(['title', 'memo', 'updatedAt'])
+        && validTitle(d.title)
+        && validMemo(d.memo)
+        && d.updatedAt == request.time;
+    }
+
     match /users/{uid}/checks/{checkId} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read, delete: if isOwner(uid);
+      allow create: if isOwner(uid) && validCreate(request.resource.data);
+      allow update: if isOwner(uid) && validUpdate(request.resource.data);
     }
   }
 }
