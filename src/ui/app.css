@@ -31,6 +31,10 @@ mark.s3 { background: #fff2a8; }
 .hits .keep { font-size: .85rem; color: #6e6e73; }
 .hits li > button:not(.link) { font-size: .8rem; padding: 2px 8px; margin-top: 4px; }
 .score strong { font-size: 1.2rem; }
+.score-row { margin: 0; }
+.score-line { margin: 0; }
+.report { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.report p { margin: 0; }
 .grade-높음 { color: #c4161c; }
 .grade-보통 { color: #b25000; }
 .grade-낮음 { color: #1a7f37; }

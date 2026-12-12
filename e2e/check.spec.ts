@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
 const SHOTS = 'e2e-artifacts';
@@ -18,6 +18,14 @@ test('검사, 원문 수정 시 결과 잠금, 다시 검사, 프롬프트 복�
   await expect(page.getByTestId('score')).toBeVisible();
   await expect(page.getByLabel('고쳐 쓰기 프롬프트')).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/11-check-01-checked.png`, fullPage: true });
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: '보고서 내려받기' }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/^ai-ti-report-\d{4}-\d{2}-\d{2}\.md$/);
+  const reportPath = await download.path();
+  expect(readFileSync(reportPath!, 'utf8')).toContain('# AI 티 검사 결과');
+  await expect(page.getByText('보고서를 내려받았습니다.')).toBeVisible();
 
   await page.getByLabel('검사할 글').fill(`${TEXT} 결론적으로 좋다.`);
   await expect(page.getByText('검사한 뒤 글이 바뀌었습니다.')).toBeVisible();
