@@ -28,6 +28,7 @@ test('글 검사, 저장, 목록·새로고침 유지, 제목 수정, 삭제', a
   await page.getByRole('button', { name: '기록 저장' }).click();
   await expect(page.getByText('저장됨')).toBeVisible();
   await expect(page.getByRole('link', { name: '내 기록에서 보기' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '기록 저장' })).toBeDisabled();
   await page.screenshot({ path: `${SHOTS}/10-history-02-saved.png`, fullPage: true });
 
   await page.getByRole('link', { name: EMAIL }).click();
