@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import { roundSentenceView } from '../src/history/roundSentenceView';
+
+describe('회차 문장 비교', () => {
+  it('원문과 같은 회차는 달라진 문장이 없다고 알린다', () => {
+    const text = '첫 문장이다. 둘째 문장이다. 셋째 문장이다.';
+    const view = roundSentenceView(text, text);
+    expect(view.total).toBe(0);
+    expect(view.rows).toEqual([]);
+    expect(view.summary).toContain('바뀐 문장 0개');
+    expect(view.summary).toContain('그대로 3개');
+  });
+
+  it('바뀐 문장의 원문과 고친 글, 변경률을 나란히 준다', () => {
+    const original = '이 문제에 있어 중요하다. 설계는 단순하다.';
+    const revised = '이 문제에서 중요하다. 설계는 단순하다.';
+    const view = roundSentenceView(original, revised);
+    expect(view.total).toBe(1);
+    expect(view.rows[0]).toMatchObject({
+      index: 1,
+      kind: '바뀜',
+      before: '이 문제에 있어 중요하다.',
+      after: '이 문제에서 중요하다.',
+    });
+    expect(view.rows[0]?.label).toMatch(/^변경률 \d+%$/);
+    expect(view.summary).toContain('그대로 1개');
+  });
+
+  it('고친 글에서 빠진 문장과 새로 생긴 문장을 구분한다', () => {
+    const original = '첫 문장이다. 빠질 문장이다. 남는 문장이다.';
+    const revised = '첫 문장이다. 남는 문장이다. 새 문장이다.';
+    const view = roundSentenceView(original, revised);
+    const removed = view.rows.filter((row) => row.kind === '지움');
+    const added = view.rows.filter((row) => row.kind === '더함');
+    expect(removed.map((row) => row.before)).toEqual(['빠질 문장이다.']);
+    expect(removed[0]?.after).toBe('');
+    expect(added.map((row) => row.after)).toEqual(['새 문장이다.']);
+    expect(added[0]?.before).toBe('');
+    expect(added[0]?.label).toBe('고친 글에 새로 생김');
+    expect(view.summary).toContain('빠진 문장 1개');
+    expect(view.summary).toContain('새 문장 1개');
+  });
+
+  it('긴 글에서 한 문장만 바뀌어도 그 문장만 짚는다', () => {
+    const sentences = Array.from({ length: 900 }, (_, index) => `문장 번호 ${index}은 그대로 남는다.`);
+    const original = sentences.join(' ');
+    const revised = sentences.map((sentence, index) => (index === 450 ? '가운데 문장만 고쳤다.' : sentence)).join(' ');
+    const view = roundSentenceView(original, revised);
+    expect(view.total).toBe(1);
+    expect(view.rows[0]?.after).toBe('가운데 문장만 고쳤다.');
+  });
+});
