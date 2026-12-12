@@ -18,7 +18,7 @@ test('검사, 원문 수정 시 결과 잠금, 다시 검사, 프롬프트 복�
   await expect(page.getByTestId('score')).toBeVisible();
   await expect(page.getByLabel('고쳐 쓰기 프롬프트')).toBeVisible();
   await expect(page.getByRole('status')).toContainText('걸린 곳');
-  await expect(page.locator('mark').first()).toHaveAccessibleName(/[A-Z]+-\d+/);
+  await expect(page.locator('mark .sr-only').first()).toHaveText(/\([A-Z]+-\d+ .+\)/);
   await page.screenshot({ path: `${SHOTS}/11-check-01-checked.png`, fullPage: true });
 
   const downloadPromise = page.waitForEvent('download');
