@@ -7,11 +7,15 @@ import { FirebaseFacade } from './firebase/facade';
 import { FirestoreCheckRepository } from './firebase/firestoreCheckRepository';
 import { CheckRepositoryContext } from './history/useChecks';
 import { AnalysisStore } from './state/analysisStore';
+import { readDraft } from './state/draftStorage';
 import { StoreContext } from './state/useAnalysisStore';
 import { App } from './ui/App';
 import './ui/app.css';
 
-const store = new AnalysisStore();
+const draft = readDraft(window.localStorage);
+const store = new AnalysisStore(
+  draft ? { text: draft.text, genre: draft.genre, revised: draft.revised, restoredDraft: true } : {},
+);
 const facade = new FirebaseFacade();
 const auth = new AuthStore(facade);
 const checks = new FirestoreCheckRepository(facade);

@@ -77,4 +77,26 @@ describe('AnalysisStore', () => {
     expect(state.stale).toBe(false);
     expect(state.result?.spans.some((s) => s.ruleId === 'A-9')).toBe(false);
   });
+
+
+  it('새로 시작은 글·결과·고친 글·되돌리기를 모두 비운다', () => {
+    const store = new AnalysisStore({ text: '결론적으로 좋다.', revised: '좋다.', restoredDraft: true });
+    store.check();
+    store.compareRevised();
+    store.clearAll();
+    const state = store.getState();
+    expect(state.text).toBe('');
+    expect(state.revised).toBe('');
+    expect(state.result).toBeNull();
+    expect(state.comparison).toBeNull();
+    expect(state.restoredDraft).toBe(false);
+    expect(state.canUndo).toBe(false);
+  });
+
+  it('다시 검사하면 복원 안내를 닫는다', () => {
+    const store = new AnalysisStore({ text: '결론적으로 좋다.', restoredDraft: true });
+    store.check();
+    expect(store.getState().restoredDraft).toBe(false);
+    expect(store.getState().result).not.toBeNull();
+  });
 });

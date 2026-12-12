@@ -16,6 +16,7 @@ export interface AnalysisState {
   revised: string;
   comparison: Comparison | null;
   canUndo: boolean;
+  restoredDraft: boolean;
 }
 
 type Listener = (state: AnalysisState) => void;
@@ -38,6 +39,7 @@ export class AnalysisStore {
       revised: '',
       comparison: null,
       canUndo: false,
+      restoredDraft: false,
       ...initial,
     };
   }
@@ -79,6 +81,20 @@ export class AnalysisStore {
     this.runAnalysis(text, genre);
   }
 
+  clearAll(): void {
+    this.history.clear();
+    this.set({
+      text: '',
+      revised: '',
+      result: null,
+      resultSourceText: null,
+      stale: false,
+      ignored: new Set(),
+      comparison: null,
+      restoredDraft: false,
+    });
+  }
+
   private runAnalysis(text: string, genre: Genre): void {
     this.history.clear();
     this.set({
@@ -89,6 +105,7 @@ export class AnalysisStore {
       stale: false,
       ignored: new Set(),
       comparison: null,
+      restoredDraft: false,
     });
   }
 

@@ -1,6 +1,7 @@
 import { repeatedRules } from '../engine/ruleFrequency';
 import { GENRES, type Genre } from '../engine/types';
 import { MAX_TEXT_LENGTH } from '../history/checkModel';
+import { clearDraft } from '../state/draftStorage';
 import { useAnalysisState, useStore } from '../state/useAnalysisStore';
 import { ComparePanel } from './ComparePanel';
 import { Highlighter } from './Highlighter';
@@ -18,8 +19,20 @@ export function CheckPage() {
   const state = useAnalysisState();
   const live = state.result && !state.stale ? state.result : null;
   const repeated = live ? repeatedRules(live.spans) : [];
+  const startFresh = () => {
+    clearDraft(window.localStorage);
+    store.clearAll();
+  };
   return (
     <>
+      {state.restoredDraft && (
+        <section className="card restored" role="status">
+          <p>이전에 쓰던 글을 이어서 불러왔습니다. 이 브라우저에만 남아 있고 서버로 보내지 않습니다.</p>
+          <button type="button" onClick={startFresh}>
+            새로 시작
+          </button>
+        </section>
+      )}
       <section className="card">
         <p className="muted">한국어 글의 AI 티를 규칙으로 찾고, 고쳐 쓰기 프롬프트를 만듭니다. 검사는 브라우저 안에서만 돕니다.</p>
         <textarea

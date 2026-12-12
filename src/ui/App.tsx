@@ -1,4 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
+import { useDraftAutosave } from '../state/useDraftAutosave';
+import { useStore } from '../state/useAnalysisStore';
 import { CheckDetailPage } from './CheckDetailPage';
 import { CheckPage } from './CheckPage';
 import { LoginPage } from './LoginPage';
@@ -7,6 +9,7 @@ import { RequireAuth } from './RequireAuth';
 import { TopBar } from './TopBar';
 
 export function App() {
+  useDraftAutosave(useStore());
   return (
     <main id="main" tabIndex={-1}>
       <a className="skip-link" href="#main">
