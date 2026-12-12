@@ -51,6 +51,8 @@ test('글 검사, 저장, 목록·새로고침 유지, 제목 수정, 삭제', a
   await page.getByLabel('기록 찾기').fill(DEFAULT_TITLE.slice(0, 5));
   await expect(page.locator('.record')).toHaveCount(1);
   await expect(page.locator('.record-title')).toHaveText(DEFAULT_TITLE);
+  await expect(page.locator('.record-title mark.search-hit')).toHaveText(DEFAULT_TITLE.slice(0, 5));
+  await page.screenshot({ path: `${SHOTS}/10-history-04c-search-hit.png`, fullPage: true });
   await page.getByLabel('기록 찾기').fill('');
   await expect(page.locator('.record-title')).toHaveText(DEFAULT_TITLE);
 

@@ -6,6 +6,7 @@ import { describeCheckError } from '../history/checkRepository';
 import { filterChecks } from '../history/filterChecks';
 import { paginate } from '../history/paginate';
 import { useLoadable } from '../history/useLoadable';
+import { SearchText } from './SearchText';
 import { CHECK_SORTS, type CheckSort, sortChecks } from '../history/sortChecks';
 import { useCheckRepository } from '../history/useChecks';
 import { useDocumentTitle } from './documentTitle';
@@ -86,8 +87,14 @@ export function MePage() {
               {shown.items.map((record) => (
                 <li key={record.id}>
                   <Link to={`/me/${record.id}`} className="record">
-                    <span className="record-title">{record.title}</span>
-                    {record.memo !== '' && <span className="record-memo">{record.memo}</span>}
+                    <span className="record-title">
+                      <SearchText text={record.title} query={query} />
+                    </span>
+                    {record.memo !== '' && (
+                      <span className="record-memo">
+                        <SearchText text={record.memo} query={query} />
+                      </span>
+                    )}
                     <span className="muted">
                       {record.genre} · {record.score}점 · {record.grade} · 걸린 곳 {record.hitCount}개 · {formatDay(record.createdAt)}
                     </span>
