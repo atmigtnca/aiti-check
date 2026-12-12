@@ -1,10 +1,21 @@
 import type { DocumentWarning } from '../types';
 import type { DetectContext, Detector, DetectorOutput } from './detector';
 
-const OPENER =
-  /(?:오늘은|이번\s?(?:글|포스팅|시간)에서는|본\s?(?:글|포스팅)에서는|지금부터)[^.!?\n]{0,60}?(?:알아보겠|살펴보겠|정리해\s?보겠|이야기해\s?보겠|소개해\s?보겠|알아보도록\s?하겠|살펴보도록\s?하겠|정리해\s?보도록\s?하겠)/;
-const CLOSER =
-  /지금까지[^.!?\n]{0,60}?(?:알아보았|살펴보았|정리해\s?보았|이야기해\s?보았|소개해\s?보았|알아봤|살펴봤)|여러분의?\s?(?:생각|의견)(?:은|이)?\s?(?:어떠(?:신가요|세요|십니까)|궁금하)|댓글로\s?(?:알려|남겨)\s?(?:주세요|주시면|주시기)/;
+const OPENER_FORMULAS: readonly RegExp[] = [
+  /(?:오늘은|이번\s?(?:글|포스팅|시간|편)에서는|본\s?(?:글|포스팅)에서는|지금부터)[^.!?\n]{0,60}?(?:알아보겠|살펴보겠|정리해\s?보겠|이야기해\s?보겠|소개해\s?보겠|다뤄\s?보겠|알아보도록\s?하겠|살펴보도록\s?하겠|정리해\s?보도록\s?하겠|알아볼까|살펴볼까|짚어\s?볼까|이야기해\s?보려고|소개해\s?드리겠|정리해\s?봤|살펴봤)/,
+  /(?:함께|같이)\s?(?:알아볼까요|살펴볼까요|이야기해\s?볼까요|짚어\s?볼까요)/,
+  /^(?:안녕하세요|반갑습니다)[,!]?\s*(?:여러분|독자|구독자)/,
+];
+
+const CLOSER_FORMULAS: readonly RegExp[] = [
+  /지금까지[^.!?\n]{0,60}?(?:알아보았|살펴보았|정리해\s?보았|이야기해\s?보았|소개해\s?보았|알아봤|살펴봤)/,
+  /여러분의?\s?(?:생각|의견)(?:은|이)?\s?(?:어떠(?:신가요|세요|십니까)|궁금하)|여러분은\s?어떻게\s?생각하시나요/,
+  /댓글로\s?(?:알려|남겨)\s?(?:주세요|주시면|주시기)/,
+  /(?:궁금한|궁금하신)\s?(?:점|사항|부분)[^.!?\n]{0,20}?(?:댓글|문의|알려\s?주세요)/,
+  /도움이\s?되셨다면[^.!?\n]{0,30}?(?:공감|댓글|구독|좋아요)/,
+  /이상으로[^.!?\n]{0,40}?(?:마치겠|마무리하겠|마무리짓겠|끝내겠|마칩니다)/,
+  /(?:다음|내일)\s?(?:글|포스팅|시간|편)에서\s?(?:만나요|만나겠|뵙겠|뵐게|이어가겠|이어가요)/,
+];
 
 export class MetaDiscourseDetector implements Detector {
   readonly name = 'meta-discourse';
@@ -16,7 +27,7 @@ export class MetaDiscourseDetector implements Detector {
     const warnings: DocumentWarning[] = [];
     const first = paragraphs.find((paragraph) => paragraph.sentences.some((sentence) => sentence.visible !== ''));
     const last = [...paragraphs].reverse().find((paragraph) => paragraph.sentences.some((sentence) => sentence.visible !== ''));
-    const openers = first ? first.sentences.filter((sentence) => OPENER.test(sentence.visible)).length : 0;
+    const openers = first ? first.sentences.filter((sentence) => OPENER_FORMULAS.some((formula) => formula.test(sentence.visible))).length : 0;
     if (openers > 0) {
       warnings.push({
         id: 'M-META-OPEN',
@@ -27,7 +38,7 @@ export class MetaDiscourseDetector implements Detector {
     }
 
     const closing = last ? last.sentences.filter((sentence) => sentence.visible !== '').slice(-2) : [];
-    const closers = closing.filter((sentence) => CLOSER.test(sentence.visible)).length;
+    const closers = closing.filter((sentence) => CLOSER_FORMULAS.some((formula) => formula.test(sentence.visible))).length;
     if (closers > 0) {
       warnings.push({
         id: 'M-META-CLOSE',
