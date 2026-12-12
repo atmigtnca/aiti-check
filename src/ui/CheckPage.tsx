@@ -3,7 +3,7 @@ import { repeatedRules } from '../engine/ruleFrequency';
 import { GENRES, type Genre, type Span } from '../engine/types';
 import { MAX_TEXT_LENGTH } from '../history/checkModel';
 import { clearDraft } from '../state/draftStorage';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAnalysisState, useStore } from '../state/useAnalysisStore';
 import { ComparePanel } from './ComparePanel';
 import { Highlighter } from './Highlighter';
@@ -15,6 +15,7 @@ import { PromptPanel } from './PromptPanel';
 import { ReportDownload } from './ReportDownload';
 import { SavePanel } from './SavePanel';
 import { ScoreExplainer } from './ScoreExplainer';
+import { useUserRules } from '../rules/useUserRules';
 import { useDocumentTitle } from './documentTitle';
 
 const EXAMPLE_TEXT = '이 문제에 있어 가장 중요한 것은 효율성이다. 또한, 이를 통해 우리는 결론적으로 더 나은 결과를 얻을 수 있다.';
@@ -23,6 +24,10 @@ export function CheckPage() {
   useDocumentTitle(null);
   const store = useStore();
   const state = useAnalysisState();
+  const userRules = useUserRules();
+  useEffect(() => {
+    store.setRules(userRules);
+  }, [store, userRules]);
   const live = state.result && !state.stale ? state.result : null;
   const repeated = live ? repeatedRules(live.spans) : [];
   const priorities = live ? prioritySentences(live, state.ignored) : [];

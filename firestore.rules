@@ -51,6 +51,58 @@ service cloud.firestore {
         && d.updatedAt == request.time;
     }
 
+    function validRuleText(value, max) {
+      return value is string && value.size() >= 1 && value.size() <= max;
+    }
+
+    function validRuleSet(d) {
+      return d.keys().hasAll(['ownerId', 'name', 'pattern', 'prescription', 'genre', 'goodExample', 'badExample', 'shared', 'memberIds', 'createdAt', 'updatedAt'])
+        && d.keys().size() == 11
+        && d.ownerId is string
+        && validRuleText(d.name, 40)
+        && validRuleText(d.pattern, 120)
+        && validRuleText(d.prescription, 200)
+        && d.genre in ['전체', '보고서', '논문', '일반', '메일']
+        && validRuleText(d.goodExample, 200)
+        && validRuleText(d.badExample, 200)
+        && d.shared is bool
+        && d.memberIds is list && d.memberIds.size() <= 10;
+    }
+
+    function validRuleSetEdit(d) {
+      return d.diff(resource.data).affectedKeys().hasOnly(['name', 'pattern', 'prescription', 'genre', 'goodExample', 'badExample', 'shared', 'memberIds', 'updatedAt'])
+        && validRuleText(d.name, 40)
+        && validRuleText(d.pattern, 120)
+        && validRuleText(d.prescription, 200)
+        && d.genre in ['전체', '보고서', '논문', '일반', '메일']
+        && validRuleText(d.goodExample, 200)
+        && validRuleText(d.badExample, 200)
+        && d.shared is bool
+        && d.memberIds is list && d.memberIds.size() <= 10
+        && d.updatedAt == request.time;
+    }
+
+    function canReadRuleSet(d) {
+      return request.auth != null
+        && (d.ownerId == request.auth.uid
+          || (d.shared == true && request.auth.token.email in d.memberIds));
+    }
+
+    match /ruleSets/{ruleSetId} {
+      allow read: if canReadRuleSet(resource.data);
+      allow create: if request.auth != null
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.shared == false
+        && request.resource.data.memberIds.size() == 0
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && validRuleSet(request.resource.data);
+      allow update: if request.auth != null
+        && resource.data.ownerId == request.auth.uid
+        && validRuleSetEdit(request.resource.data);
+      allow delete: if request.auth != null && resource.data.ownerId == request.auth.uid;
+    }
+
     match /users/{uid}/checks/{checkId} {
       allow read, delete: if isOwner(uid);
       allow create: if isOwner(uid) && validCreate(request.resource.data);
