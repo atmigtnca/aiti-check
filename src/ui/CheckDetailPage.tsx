@@ -10,6 +10,7 @@ import { rewritePrompt } from '../prompt/rewritePrompt';
 import { useLoadable } from '../history/useLoadable';
 import { useStore } from '../state/useAnalysisStore';
 import { Highlighter } from './Highlighter';
+import { ReportDownload } from './ReportDownload';
 import { useDocumentTitle } from './documentTitle';
 import { useClipboard } from './useClipboard';
 
@@ -141,6 +142,8 @@ function RecordView({ record, uid, onSaved }: { record: CheckRecord; uid: string
           ))}
         </ol>
       )}
+      <h3>보고서</h3>
+      <ReportDownload result={reanalysis.result} meta={{ title: record.title, memo: record.memo }} />
       <TitleEditor record={record} uid={uid} onSaved={onSaved} />
       <div className="row">
         <button

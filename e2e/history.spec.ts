@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
 const EMAIL = `history-${Date.now()}@example.com`;
@@ -108,6 +108,13 @@ test('글 검사, 저장, 목록·새로고침 유지, 제목 수정, 삭제', a
   await page.screenshot({ path: `${SHOTS}/10-history-07-list-updated.png`, fullPage: true });
 
   await page.locator('.record').click();
+  const detailDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: '보고서 내려받기' }).click();
+  const detailReport = readFileSync((await (await detailDownload).path())!, 'utf8');
+  expect(detailReport).toContain('- 기록: 수정된 제목');
+  expect(detailReport).toContain('- 메모: 나중에 다시 볼 기록');
+  await expect(page.getByText('보고서를 내려받았습니다.')).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/10-history-07b-detail-report.png`, fullPage: true });
   await page.getByRole('button', { name: '삭제' }).click();
   await expect(page.getByText('정말 삭제할까요?')).toBeVisible();
   await expect(page.getByRole('group', { name: '삭제 확인' }).getByRole('button', { name: '삭제' })).toBeFocused();
