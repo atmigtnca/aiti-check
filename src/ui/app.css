@@ -178,6 +178,8 @@ mark.flash { outline: 2px solid var(--accent); outline-offset: 2px; }
 .records li { border-bottom: 1px solid var(--line); border-radius: 0; }
 .record { display: flex; flex-direction: column; gap: 2px; padding: 12px 4px; text-decoration: none; color: inherit; }
 .record:hover { background: rgba(29, 92, 79, 0.04); }
+.empty-filter { margin: 14px 0 4px; }
+.empty-filter p { margin: 0 0 10px; }
 .record-title { font-weight: 650; }
 .record-memo { font-size: 0.85rem; color: var(--muted-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .record-row { display: flex; align-items: center; gap: 8px; }
