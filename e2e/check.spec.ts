@@ -54,6 +54,9 @@ test('검사, 원문 수정 시 결과 잠금, 다시 검사, 프롬프트 복�
   await expect(page.getByTestId('compare-result')).toContainText('A-3');
   await page.screenshot({ path: `${SHOTS}/11-check-04-compared.png`, fullPage: true });
 
+  await page.getByLabel('고친 글').fill(`${REVISED} 그리고.`);
+  await expect(page.getByTestId('compare-result')).toHaveCount(0);
+
   await page.getByLabel('검사할 글').fill(`${TEXT} 더.`);
   await expect(page.getByTestId('compare-result')).toHaveCount(0);
   await expect(page.getByText('검사한 뒤 글이 바뀌었습니다.')).toBeVisible();
