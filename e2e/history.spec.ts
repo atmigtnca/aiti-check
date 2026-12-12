@@ -79,3 +79,30 @@ test('글 검사, 저장, 목록·새로고침 유지, 제목 수정, 삭제', a
   await expect(page.getByText('아직 저장한 기록이 없습니다.')).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/10-history-09-deleted.png`, fullPage: true });
 });
+
+test('원문이 20,000자를 넘으면 저장 버튼이 잠기고 이유를 알린다', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByLabel('이메일').fill(EMAIL);
+  await page.getByLabel('비밀번호').fill(PASSWORD);
+  await page.getByRole('button', { name: '로그인' }).click();
+  await expect(page).toHaveURL(/\/$/);
+
+  await page.getByLabel('검사할 글').fill('가'.repeat(20001));
+  await page.getByRole('button', { name: '검사', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('원문이 20,000자를 넘어 저장할 수 없습니다.');
+  await expect(page.getByRole('button', { name: '기록 저장' })).toBeDisabled();
+  await page.screenshot({ path: `${SHOTS}/10-history-10-too-long.png`, fullPage: true });
+});
+
+test('없는 기록은 안내와 목록 링크를 보여 준다', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByLabel('이메일').fill(EMAIL);
+  await page.getByLabel('비밀번호').fill(PASSWORD);
+  await page.getByRole('button', { name: '로그인' }).click();
+  await expect(page).toHaveURL(/\/$/);
+
+  await page.goto('/me/does-not-exist');
+  await expect(page.getByText('기록을 찾을 수 없습니다. 이미 삭제되었을 수 있습니다.')).toBeVisible();
+  await expect(page.getByRole('link', { name: '목록으로' }).first()).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/10-history-11-missing.png`, fullPage: true });
+});
