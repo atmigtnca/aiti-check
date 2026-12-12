@@ -1,4 +1,5 @@
 import type { AuthUser, FirebaseFacade } from '../firebase/facade';
+import { AuthError } from '../firebase/errors';
 
 export type AuthStatus = 'restoring' | 'signedOut' | 'signedIn';
 
@@ -42,6 +43,16 @@ export class AuthStore {
   async signOut(): Promise<void> {
     await this.facade.signOut();
     this.set({ status: 'signedOut', user: null });
+  }
+
+  async sendPasswordReset(email: string): Promise<void> {
+    const address = email.trim();
+    if (address === '') throw new AuthError('auth/missing-email');
+    try {
+      await this.facade.sendPasswordReset(address);
+    } catch (error) {
+      if (!(error instanceof AuthError) || error.code !== 'auth/user-not-found') throw error;
+    }
   }
 
   dispose(): void {

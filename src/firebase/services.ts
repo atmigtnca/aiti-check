@@ -4,6 +4,7 @@ import {
   createUserWithEmailAndPassword,
   getAuth,
   onAuthStateChanged,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut,
   type Auth,
@@ -63,6 +64,14 @@ export class FirebaseServices {
   async signOut(): Promise<void> {
     try {
       await signOut(this.auth);
+    } catch (error) {
+      throw translate(error);
+    }
+  }
+
+  async sendPasswordReset(email: string): Promise<void> {
+    try {
+      await sendPasswordResetEmail(this.auth, email);
     } catch (error) {
       throw translate(error);
     }
