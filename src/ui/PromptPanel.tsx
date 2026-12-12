@@ -1,14 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo } from 'react';
 import { PromptExport } from '../prompt/exportTemplate';
 import { INTENSITIES, type Intensity, PromptBuilder, TARGETS, type Target, fixItemsFrom } from '../prompt/promptBuilder';
 import type { AnalysisState } from '../state/analysisStore';
 import { useStore } from '../state/useAnalysisStore';
+import { useClipboard } from './useClipboard';
 
 export function PromptPanel({ state }: { state: AnalysisState }) {
   const store = useStore();
-  const [copyStatus, setCopyStatus] = useState<{ tone: 'good' | 'warn'; text: string } | null>(null);
-  const timer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const { status: copyStatus, copy: copyText } = useClipboard();
   const prompt = useMemo(() => {
     if (!state.result) return '';
     const spec = new PromptBuilder()
@@ -22,20 +21,11 @@ export function PromptPanel({ state }: { state: AnalysisState }) {
     return new PromptExport(spec).render();
   }, [state.result, state.ignored, state.target, state.intensity, state.genre]);
 
-  const copy = async () => {
-    const announce = (tone: 'good' | 'warn', text: string) => {
-      setCopyStatus({ tone, text });
-      window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => setCopyStatus(null), 2500);
-    };
-    try {
-      if (!navigator.clipboard) throw new Error('클립보드를 쓸 수 없습니다.');
-      await navigator.clipboard.writeText(prompt);
-      announce('good', '프롬프트를 복사했습니다.');
-    } catch {
-      announce('warn', '복사하지 못했습니다. 프롬프트를 직접 선택해 복사해 주세요.');
-    }
-  };
+  const copy = () =>
+    copyText(prompt, {
+      done: '프롬프트를 복사했습니다.',
+      failed: '복사하지 못했습니다. 프롬프트를 직접 선택해 복사해 주세요.',
+    });
 
   return (
     <section className="card">

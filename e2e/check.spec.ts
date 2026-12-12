@@ -22,6 +22,11 @@ test('검사, 원문 수정 시 결과 잠금, 다시 검사, 프롬프트 복�
   await expect(page.getByTestId('repeated-rules')).toContainText('A-3');
   await expect(page.getByTestId('repeated-rules')).toContainText('3회');
   await expect(page.locator('mark .sr-only').first()).toHaveText(/\([A-Z]+-\d+ .+\)/);
+  await page.getByRole('button', { name: '걸린 항목 복사' }).click();
+  await expect(page.getByText('걸린 항목을 복사했습니다.')).toBeVisible();
+  const digest = await page.evaluate(() => navigator.clipboard.readText());
+  expect(digest).toContain('AI 티 검사');
+  expect(digest).toContain('처방:');
   await page.screenshot({ path: `${SHOTS}/11-check-01-checked.png`, fullPage: true });
 
   const downloadPromise = page.waitForEvent('download');

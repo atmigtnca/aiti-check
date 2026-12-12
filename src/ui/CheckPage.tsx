@@ -5,6 +5,7 @@ import { clearDraft } from '../state/draftStorage';
 import { useAnalysisState, useStore } from '../state/useAnalysisStore';
 import { ComparePanel } from './ComparePanel';
 import { Highlighter } from './Highlighter';
+import { HitDigestCopy } from './HitDigestCopy';
 import { HitList } from './HitList';
 import { PromptPanel } from './PromptPanel';
 import { ReportDownload } from './ReportDownload';
@@ -111,7 +112,10 @@ export function CheckPage() {
               <Highlighter result={live} ignored={state.ignored} />
             </section>
             <section className="card">
-              <h2>걸린 항목</h2>
+              <div className="row spread">
+                <h2>걸린 항목</h2>
+                <HitDigestCopy result={live} ignored={state.ignored} />
+              </div>
               {repeated.length > 0 && (
                 <p className="muted" data-testid="repeated-rules">
                   반복된 규칙: {repeated.map((rule) => `${rule.ruleId} ${rule.name} ${rule.count}회`).join(' · ')}
