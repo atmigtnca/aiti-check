@@ -138,6 +138,14 @@ export class FirestoreCheckRepository implements CheckRepository {
     });
   }
 
+  removeRound(uid: string, checkId: string, roundId: string): Promise<void> {
+    return this.attempt(async () => {
+      const sdk = await this.sdk();
+      const db = await this.database();
+      await sdk.deleteDoc(sdk.doc(this.roundsOf(sdk, db, uid, checkId), roundId));
+    });
+  }
+
   removeAll(uid: string): Promise<void> {
     return this.attempt(async () => {
       const sdk = await this.sdk();
