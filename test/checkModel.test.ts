@@ -5,9 +5,11 @@ import {
   DEFAULT_TITLE_LENGTH,
   MAX_MEMO_LENGTH,
   MAX_TEXT_LENGTH,
+  COPY_SUFFIX,
   MAX_TITLE_LENGTH,
   UNTITLED,
   defaultTitle,
+  duplicateDraft,
   formatDay,
   fromStored,
   normalizeDraft,
@@ -120,6 +122,7 @@ describe('저장 데이터와 화면 모델 변환', () => {
       score: 2.5,
       grade: '보통',
       hitCount: 1,
+      archived: false,
       createdAt: 1_700_000_000_000,
     });
     expect(summarize('id1', 42, { title: '제목', genre: '메일', score: 1, grade: '낮음', hitCount: 2 })).toEqual({
@@ -130,10 +133,34 @@ describe('저장 데이터와 화면 모델 변환', () => {
       score: 1,
       grade: '낮음',
       hitCount: 2,
+      archived: false,
       createdAt: 42,
     });
     expect(summarize('id2', 0, { title: '제목', hitCount: -3 }).hitCount).toBe(0);
     expect(summarize('id3', 0, { title: '제목' }).hitCount).toBe(0);
+    expect(summarize('id4', 0, { title: '제목', archived: true }).archived).toBe(true);
+    expect(summarize('id5', 0, { title: '제목', archived: '네' }).archived).toBe(false);
+  });
+
+  it('복제본은 원문·점수·장르·상위 항목을 그대로 담고 제목에 복사 표시를 붙인다', () => {
+    const source = record({ topHits: [{ ruleId: 'A-2', label: '이중 수식', sentence: 1 }] });
+    const copy = duplicateDraft(source);
+    expect(copy.title ?? '').toBe(`표본 기록${COPY_SUFFIX}`);
+    expect(copy.memo).toBe(source.memo);
+    expect(copy.genre).toBe(source.genre);
+    expect(copy.text).toBe(source.text);
+    expect(copy.score).toBe(source.score);
+    expect(copy.grade).toBe(source.grade);
+    expect(copy.hitCount).toBe(source.hitCount);
+    expect(copy.topHits).toEqual(source.topHits);
+    expect(copy.topHits).not.toBe(source.topHits);
+  });
+
+  it('제목이 80자여도 복사 표시를 붙인 제목은 80자 안에 들어간다', () => {
+    const copy = duplicateDraft(record({ title: '가'.repeat(MAX_TITLE_LENGTH) }));
+    const title = copy.title ?? '';
+    expect([...title].length).toBe(MAX_TITLE_LENGTH);
+    expect(title.endsWith(COPY_SUFFIX)).toBe(true);
   });
 });
 

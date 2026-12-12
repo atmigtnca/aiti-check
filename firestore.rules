@@ -2,7 +2,6 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // 기록 한 건의 모양. 저장소가 쓰는 필드만, 길이·열거·시각을 지킨다.
     function isOwner(uid) {
       return request.auth != null && request.auth.uid == uid;
     }
@@ -34,23 +33,30 @@ service cloud.firestore {
         && d.grade in ['낮음', '보통', '높음']
         && d.hitCount is int && d.hitCount >= 0
         && validTopHits(d.topHits)
-        && d.archived is bool
+        && d.archived == false
         && d.createdAt == request.time
         && d.updatedAt == request.time;
     }
 
-    // 수정은 제목·메모·수정 시각만 바꿀 수 있다. 원문·점수·만든 시각은 그대로다.
-    function validUpdate(d) {
+    function validEdit(d) {
       return d.diff(resource.data).affectedKeys().hasOnly(['title', 'memo', 'updatedAt'])
         && validTitle(d.title)
         && validMemo(d.memo)
         && d.updatedAt == request.time;
     }
 
+    function validArchive(d) {
+      return d.diff(resource.data).affectedKeys().hasOnly(['archived', 'updatedAt'])
+        && d.archived == true
+        && d.updatedAt == request.time;
+    }
+
     match /users/{uid}/checks/{checkId} {
       allow read, delete: if isOwner(uid);
       allow create: if isOwner(uid) && validCreate(request.resource.data);
-      allow update: if isOwner(uid) && validUpdate(request.resource.data);
+      allow update: if isOwner(uid)
+        && resource.data.archived == false
+        && (validEdit(request.resource.data) || validArchive(request.resource.data));
     }
   }
 }

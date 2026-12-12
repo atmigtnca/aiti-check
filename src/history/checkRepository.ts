@@ -6,6 +6,7 @@ export interface CheckRepository {
   list(uid: string): Promise<CheckSummary[]>;
   get(uid: string, id: string): Promise<CheckRecord | null>;
   update(uid: string, id: string, edit: CheckEdit): Promise<CheckRecord>;
+  archive(uid: string, id: string): Promise<CheckRecord>;
   remove(uid: string, id: string): Promise<void>;
 }
 

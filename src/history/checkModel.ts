@@ -7,6 +7,7 @@ export const MAX_MEMO_LENGTH = 500;
 export const DEFAULT_TITLE_LENGTH = 30;
 export const MAX_TOP_HITS = 10;
 export const UNTITLED = '제목 없는 기록';
+export const COPY_SUFFIX = ' 복사';
 
 const TEXT_LENGTH_LABEL = MAX_TEXT_LENGTH.toLocaleString('en-US');
 
@@ -56,6 +57,7 @@ export interface CheckSummary {
   score: number;
   grade: Grade;
   hitCount: number;
+  archived: boolean;
   createdAt: number;
 }
 
@@ -160,6 +162,21 @@ export function normalizeEdit(edit: CheckEdit): CheckEdit {
   return { title: normalizeTitle(edit.title), memo: normalizeMemo(edit.memo) };
 }
 
+export function duplicateDraft(record: CheckRecord): CheckDraft {
+  const room = MAX_TITLE_LENGTH - [...COPY_SUFFIX].length;
+  const base = [...record.title].slice(0, room).join('').trim() || UNTITLED;
+  return {
+    title: `${base}${COPY_SUFFIX}`,
+    memo: record.memo,
+    genre: record.genre,
+    text: record.text,
+    score: record.score,
+    grade: record.grade,
+    hitCount: record.hitCount,
+    topHits: record.topHits.map((hit) => ({ ...hit })),
+  };
+}
+
 export function toStored(record: CheckRecord): CheckStored {
   return {
     title: record.title,
@@ -204,6 +221,7 @@ export function summaryOf(record: CheckRecord): CheckSummary {
     score: record.score,
     grade: record.grade,
     hitCount: record.hitCount,
+    archived: record.archived,
     createdAt: record.createdAt,
   };
 }
@@ -218,6 +236,7 @@ export function summarize(id: string, createdAt: number, data: unknown): CheckSu
     score: asNumber(stored.score),
     grade: asGrade(stored.grade),
     hitCount: asCount(stored.hitCount),
+    archived: stored.archived === true,
     createdAt,
   };
 }

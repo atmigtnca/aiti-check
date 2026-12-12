@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuthState } from '../auth/useAuth';
-import { type CheckRecord, formatDay } from '../history/checkModel';
+import { type CheckRecord, duplicateDraft, formatDay } from '../history/checkModel';
 import { describeCheckError } from '../history/checkRepository';
 import { useCheckRepository } from '../history/useChecks';
 import { recordAnalysis } from '../history/recordAnalysis';
@@ -71,7 +71,10 @@ function RecordView({ record, uid, onSaved }: { record: CheckRecord; uid: string
 
   return (
     <>
-      <h3>{record.title}</h3>
+      <h3>
+        {record.title}
+        {record.archived && <span className="badge record-archived"> 보관됨</span>}
+      </h3>
       <p className="muted">
         {record.genre} · {formatDay(record.createdAt)} 저장 · {formatDay(record.updatedAt)} 수정
       </p>
@@ -144,7 +147,11 @@ function RecordView({ record, uid, onSaved }: { record: CheckRecord; uid: string
       )}
       <h3>보고서</h3>
       <ReportDownload result={reanalysis.result} meta={{ title: record.title, memo: record.memo }} />
-      <TitleEditor record={record} uid={uid} onSaved={onSaved} />
+      {record.archived ? (
+        <p className="muted">보관한 기록은 제목·메모를 바꿀 수 없습니다. 삭제하거나 복제할 수 있습니다.</p>
+      ) : (
+        <TitleEditor record={record} uid={uid} onSaved={onSaved} />
+      )}
       <div className="row">
         <button
           type="button"
@@ -155,6 +162,8 @@ function RecordView({ record, uid, onSaved }: { record: CheckRecord; uid: string
         >
           다시 검사
         </button>
+        <DuplicateAction record={record} uid={uid} />
+        {!record.archived && <ArchiveAction record={record} uid={uid} onSaved={onSaved} />}
         <DeleteAction record={record} uid={uid} />
       </div>
     </>
@@ -200,6 +209,83 @@ function TitleEditor({ record, uid, onSaved }: { record: CheckRecord; uid: strin
         {pending ? '저장 중…' : '저장'}
       </button>
     </form>
+  );
+}
+
+function ArchiveAction({ record, uid, onSaved }: { record: CheckRecord; uid: string; onSaved: (next: CheckRecord) => void }) {
+  const repository = useCheckRepository();
+  const [confirming, setConfirming] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function archive(): Promise<void> {
+    if (pending) return;
+    setPending(true);
+    setError(null);
+    try {
+      onSaved(await repository.archive(uid, record.id));
+    } catch (caught) {
+      setError(describeCheckError(caught));
+      setPending(false);
+    }
+  }
+
+  if (!confirming) {
+    return (
+      <button type="button" onClick={() => setConfirming(true)}>
+        보관
+      </button>
+    );
+  }
+
+  return (
+    <div className="confirm" role="group" aria-label="보관 확인">
+      <p>보관하면 제목·메모를 바꿀 수 없습니다. 삭제와 복제만 됩니다.</p>
+      <button type="button" className="primary" onClick={() => void archive()} disabled={pending}>
+        {pending ? '보관 중…' : '보관'}
+      </button>
+      <button type="button" onClick={() => setConfirming(false)} disabled={pending}>
+        취소
+      </button>
+      {error && (
+        <p role="alert" className="warn">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function DuplicateAction({ record, uid }: { record: CheckRecord; uid: string }) {
+  const repository = useCheckRepository();
+  const navigate = useNavigate();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function duplicate(): Promise<void> {
+    if (pending) return;
+    setPending(true);
+    setError(null);
+    try {
+      const copy = await repository.create(uid, duplicateDraft(record));
+      navigate(`/me/${copy.id}`);
+    } catch (caught) {
+      setError(describeCheckError(caught));
+      setPending(false);
+    }
+  }
+
+  return (
+    <>
+      <button type="button" onClick={() => void duplicate()} disabled={pending}>
+        {pending ? '복제 중…' : '복제'}
+      </button>
+      {error && (
+        <p role="alert" className="warn">
+          {error}
+        </p>
+      )}
+    </>
   );
 }
 

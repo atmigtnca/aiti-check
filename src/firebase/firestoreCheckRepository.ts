@@ -88,6 +88,16 @@ export class FirestoreCheckRepository implements CheckRepository {
     });
   }
 
+  async archive(uid: string, id: string): Promise<CheckRecord> {
+    return this.attempt(async () => {
+      const sdk = await this.sdk();
+      const db = await this.database();
+      const ref = this.docOf(sdk, db, uid, id);
+      await sdk.updateDoc(ref, { archived: true, updatedAt: sdk.serverTimestamp() });
+      return this.read(sdk, ref);
+    });
+  }
+
   remove(uid: string, id: string): Promise<void> {
     return this.attempt(async () => {
       const sdk = await this.sdk();
