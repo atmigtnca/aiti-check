@@ -166,3 +166,22 @@ test('걸린 항목을 누르면 그 형광펜으로 이동해 잠깐 강조한�
   await expect(page.locator('mark.flash')).toHaveCount(1);
   await page.screenshot({ path: `${SHOTS}/11-check-10-hit-focus.png`, fullPage: true });
 });
+
+test('모두 지우기는 확인을 거쳐 글·결과·고친 글을 비운다', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('검사할 글').fill(TEXT);
+  await page.getByRole('button', { name: '검사', exact: true }).click();
+  await page.getByLabel('고친 글').fill(REVISED);
+  await expect(page.getByTestId('score')).toBeVisible();
+  await page.getByRole('button', { name: '모두 지우기' }).click();
+  await expect(page.getByRole('group', { name: '작업 비우기 확인' })).toBeVisible();
+  await page.getByRole('group', { name: '작업 비우기 확인' }).getByRole('button', { name: '취소' }).click();
+  await expect(page.getByLabel('검사할 글')).toHaveValue(TEXT);
+  await page.getByRole('button', { name: '모두 지우기' }).click();
+  await page.getByRole('group', { name: '작업 비우기 확인' }).getByRole('button', { name: '비우기' }).click();
+  await expect(page.getByLabel('검사할 글')).toHaveValue('');
+  await expect(page.getByLabel('고친 글')).toHaveValue('');
+  await expect(page.getByTestId('score')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '모두 지우기' })).toBeDisabled();
+  await page.screenshot({ path: `${SHOTS}/11-check-11-cleared.png`, fullPage: true });
+});

@@ -110,3 +110,5 @@ mark.search-hit { background: #ffe58a; padding: 0 1px; }
 .record-row .record { flex: 1; min-width: 0; }
 .record-actions { margin-right: 8px; font-size: .85rem; }
 .record-row .row { margin: 0; flex-wrap: nowrap; }
+.row.confirm { margin: 0; }
+.row.confirm p { margin: 0; }

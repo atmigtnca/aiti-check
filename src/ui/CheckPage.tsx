@@ -3,6 +3,7 @@ import { repeatedRules } from '../engine/ruleFrequency';
 import { GENRES, type Genre, type Span } from '../engine/types';
 import { MAX_TEXT_LENGTH } from '../history/checkModel';
 import { clearDraft } from '../state/draftStorage';
+import { useState } from 'react';
 import { useAnalysisState, useStore } from '../state/useAnalysisStore';
 import { ComparePanel } from './ComparePanel';
 import { Highlighter } from './Highlighter';
@@ -29,10 +30,13 @@ export function CheckPage() {
   if (live) {
     for (const sentence of live.doc.sentences()) spansBySentence.set(sentence.index, sentence.spans());
   }
+  const [clearing, setClearing] = useState(false);
   const startFresh = () => {
     clearDraft(window.localStorage);
     store.clearAll();
+    setClearing(false);
   };
+  const hasWork = state.text.trim() !== '' || state.result !== null || state.revised.trim() !== '';
   return (
     <>
       {state.restoredDraft && (
@@ -82,6 +86,21 @@ export function CheckPage() {
           <button type="button" onClick={() => store.history.undo()} disabled={!state.canUndo}>
             되돌리기
           </button>
+          {clearing ? (
+            <div className="row confirm" role="group" aria-label="작업 비우기 확인">
+              <p>입력한 글·결과·고친 글을 모두 비울까요? 되돌릴 수 없습니다.</p>
+              <button type="button" className="danger" onClick={startFresh}>
+                비우기
+              </button>
+              <button type="button" onClick={() => setClearing(false)}>
+                취소
+              </button>
+            </div>
+          ) : (
+            <button type="button" onClick={() => setClearing(true)} disabled={!hasWork}>
+              모두 지우기
+            </button>
+          )}
         </div>
       </section>
       {state.result && state.stale && (
