@@ -1,14 +1,17 @@
+import { visibleResult } from '../engine/ignored';
 import type { Comparison } from './compare';
 import { remainingRules } from './remaining';
 
 const percent = (rate: number): string => `${Math.round(rate * 100)}%`;
 
-export function compareDigest(comparison: Comparison): string {
+export function compareDigest(comparison: Comparison, ignored: ReadonlySet<string> = new Set()): string {
+  const after = visibleResult(comparison.after, ignored);
+  const scoreDelta = Math.round((after.score.per100 - comparison.before.score.per100) * 100) / 100;
   const lines: string[] = [
-    `AI 티 전후 비교: ${comparison.before.score.per100}점 → ${comparison.after.score.per100}점 (${comparison.scoreDelta > 0 ? '+' : ''}${comparison.scoreDelta})`,
+    `AI 티 전후 비교: ${comparison.before.score.per100}점 → ${after.score.per100}점 (${scoreDelta > 0 ? '+' : ''}${scoreDelta})`,
     `변경률 ${comparison.changeRateEstimated ? '약 ' : ''}${percent(comparison.changeRate)} (${comparison.changeLevel})`,
     comparison.improved ? '판정: 개선' : '판정: 개선으로 보지 않음',
-    `등급 ${comparison.before.score.grade} → ${comparison.after.score.grade} · 걸린 곳 ${comparison.before.spans.length} → ${comparison.after.spans.length}개`,
+    `등급 ${comparison.before.score.grade} → ${after.score.grade} · 걸린 곳 ${comparison.before.spans.length} → ${after.spans.length}개`,
   ];
   if (comparison.meaningChanges.length > 0) {
     lines.push(
@@ -25,11 +28,11 @@ export function compareDigest(comparison: Comparison): string {
   }
   lines.push(`줄어든 항목: ${comparison.reduced.map((delta) => `${delta.ruleId} ${delta.before}→${delta.after}`).join(', ') || '없음'}`);
   lines.push(`새로 생긴 항목: ${comparison.added.map((delta) => `${delta.ruleId} ${delta.before}→${delta.after}`).join(', ') || '없음'}`);
-  const remaining = remainingRules(comparison.after);
+  const remaining = remainingRules(after);
   lines.push(
     remaining.length === 0
       ? '고친 글에 남은 AI 티: 없음'
-      : `고친 글에 남은 AI 티: ${comparison.after.spans.length}곳 · ${remaining.map((rule) => `${rule.ruleId} ${rule.count}회`).join(', ')}`,
+      : `고친 글에 남은 AI 티: ${after.spans.length}곳 · ${remaining.map((rule) => `${rule.ruleId} ${rule.count}회`).join(', ')}`,
   );
   return lines.join('\n');
 }

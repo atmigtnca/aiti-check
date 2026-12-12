@@ -2,8 +2,10 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuthState } from '../auth/useAuth';
 import { compareDigest } from '../compare/compareDigest';
+import type { Comparison } from '../compare/compare';
 import { CompareSummary } from './CompareSummary';
 import { remainingRules } from '../compare/remaining';
+import { ignoringRule, visibleResult } from '../engine/ignored';
 import { describeSentenceDiff, sentenceChangeLabel, sentenceDiff } from '../compare/sentenceDiff';
 import { MAX_TEXT_LENGTH } from '../history/checkModel';
 import { draftOf } from '../history/draft';
@@ -22,7 +24,15 @@ const NO_IGNORED: ReadonlySet<string> = new Set();
 export function ComparePanel({ state }: { state: AnalysisState }) {
   const store = useStore();
   const c = state.comparison;
-  const remaining = c ? remainingRules(c.after) : [];
+  const [ignoredFor, setIgnoredFor] = useState<{ after: Comparison['after']; ignored: ReadonlySet<string> } | null>(null);
+  const afterIgnored = c && ignoredFor?.after === c.after ? ignoredFor.ignored : NO_IGNORED;
+  const visibleAfter = useMemo(() => (c ? visibleResult(c.after, afterIgnored) : null), [c, afterIgnored]);
+  const shown = useMemo(() => {
+    if (!c || !visibleAfter || visibleAfter === c.after) return c;
+    const scoreDelta = Math.round((visibleAfter.score.per100 - c.before.score.per100) * 100) / 100;
+    return { ...c, after: visibleAfter, scoreDelta, improved: scoreDelta < 0 && c.meaningChanges.length === 0 };
+  }, [c, visibleAfter]);
+  const remaining = visibleAfter ? remainingRules(visibleAfter) : [];
   const diff = useMemo(
     () =>
       c
@@ -81,8 +91,8 @@ export function ComparePanel({ state }: { state: AnalysisState }) {
             {Math.round(c.changeRate * 100)}%{' '}
             {c.changeLevel !== '정상' && <span className="warn">{c.changeLevel === '과윤문' ? '과윤문(50% 초과)' : '변경 많음(30% 초과)'}</span>}
           </p>
-          <p>{c.improved ? <span className="good">개선</span> : <span className="warn">개선으로 보지 않음</span>}</p>
-          <CompareSummary comparison={c} />
+          <p>{shown?.improved ? <span className="good">개선</span> : <span className="warn">개선으로 보지 않음</span>}</p>
+          <CompareSummary comparison={shown ?? c} />
           {c.meaningChanges.length > 0 && (
             <div className="warn">
               <p>의미 변경 의심</p>
@@ -140,7 +150,7 @@ export function ComparePanel({ state }: { state: AnalysisState }) {
             <button
               type="button"
               onClick={() =>
-                void copy(compareDigest(c), {
+                void copy(compareDigest(shown ?? c, afterIgnored), {
                   done: '비교 결과를 복사했습니다.',
                   failed: '복사하지 못했습니다. 비교 결과를 직접 선택해 복사해 주세요.',
                 })
@@ -148,11 +158,11 @@ export function ComparePanel({ state }: { state: AnalysisState }) {
             >
               비교 결과 복사
             </button>
-            {c.after.spans.length > 0 && (
+            {visibleAfter && visibleAfter.spans.length > 0 && (
               <button
                 type="button"
                 onClick={() =>
-                  void copy(rewritePrompt(c.after, { target: state.target, intensity: state.intensity }), {
+                  void copy(rewritePrompt(visibleAfter, { target: state.target, intensity: state.intensity }), {
                     done: '남은 곳 프롬프트를 복사했습니다.',
                     failed: '복사하지 못했습니다. 남은 곳 프롬프트를 직접 선택해 복사해 주세요.',
                   })
@@ -168,14 +178,36 @@ export function ComparePanel({ state }: { state: AnalysisState }) {
             )}
           </div>
           <p data-testid="compare-remaining">
-            {c.after.spans.length === 0
-              ? '고친 글에 남은 AI 티가 없습니다.'
-              : `남은 걸린 곳 ${c.after.spans.length}개 · ${remaining.map((rule) => `${rule.ruleId} ${rule.name} ${rule.count}회`).join(' · ')}`}
+            {remaining.length === 0
+              ? visibleAfter && visibleAfter.spans.length === 0 && afterIgnored.size > 0
+                ? '남은 AI 티를 모두 무시했습니다. 무시한 지적은 프롬프트와 복사문에서 빠집니다.'
+                : '고친 글에 남은 AI 티가 없습니다.'
+              : `남은 걸린 곳 ${visibleAfter?.spans.length ?? 0}개 · ${remaining.map((rule) => `${rule.ruleId} ${rule.name} ${rule.count}회`).join(' · ')}`}
           </p>
-          {c.after.spans.length > 0 && (
+          {(remaining.length > 0 || afterIgnored.size > 0) && (
+            <div className="row compare-ignore" data-testid="compare-ignore">
+              {remaining.map((rule) => (
+                <button
+                  key={rule.ruleId}
+                  type="button"
+                  onClick={() =>
+                    setIgnoredFor({ after: c.after, ignored: ignoringRule(afterIgnored, c.after.spans, rule.ruleId) })
+                  }
+                >
+                  {rule.ruleId} {rule.count}회 모두 무시
+                </button>
+              ))}
+              {afterIgnored.size > 0 && (
+                <button type="button" onClick={() => setIgnoredFor({ after: c.after, ignored: NO_IGNORED })}>
+                  무시한 지적 {afterIgnored.size}곳 되살리기
+                </button>
+              )}
+            </div>
+          )}
+          {visibleAfter && visibleAfter.spans.length > 0 && (
             <details className="compare-highlight">
               <summary>고친 글에서 남은 곳 보기</summary>
-              <Highlighter result={c.after} ignored={NO_IGNORED} pickable={false} />
+              <Highlighter result={c.after} ignored={afterIgnored} pickable={false} />
             </details>
           )}
           {status === 'signedIn' && (
