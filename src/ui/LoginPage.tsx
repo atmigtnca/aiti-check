@@ -1,6 +1,7 @@
 import { type FormEvent, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { errorAction, passwordBlocksSubmit, passwordRuleNote, trimmedEmail, type LoginMode } from '../auth/loginForm';
+import { normalizeEmail } from '../auth/emailAddress';
+import { errorAction, passwordBlocksSubmit, passwordRuleNote, type LoginMode } from '../auth/loginForm';
 import { useAuthStore } from '../auth/useAuth';
 import { authErrorMessage, translateAuthError } from '../firebase/errors';
 import { useDocumentTitle } from './documentTitle';
@@ -56,7 +57,7 @@ export function LoginPage() {
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (pending || blocked) return;
-    const address = trimmedEmail(email);
+    const address = normalizeEmail(email);
     if (address === '') {
       setError(translateAuthError('auth/missing-email'));
       setFailed(null);

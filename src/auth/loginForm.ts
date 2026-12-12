@@ -15,10 +15,6 @@ const ERROR_MODES: Readonly<Record<string, ModeAction>> = {
   'auth/user-not-found': { label: '가입하기', mode: 'signup' },
 };
 
-export function trimmedEmail(value: string): string {
-  return value.trim();
-}
-
 export function shortfallOf(password: string): number {
   if (password.length === 0) return 0;
   return Math.max(MIN_PASSWORD_LENGTH - password.length, 0);

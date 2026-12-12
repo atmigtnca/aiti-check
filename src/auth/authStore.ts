@@ -1,5 +1,6 @@
 import type { AuthUser, FirebaseFacade } from '../firebase/facade';
 import { AuthError } from '../firebase/errors';
+import { normalizeEmail } from './emailAddress';
 
 export type AuthStatus = 'restoring' | 'signedOut' | 'signedIn';
 
@@ -71,7 +72,7 @@ export class AuthStore {
   }
 
   async sendPasswordReset(email: string): Promise<void> {
-    const address = email.trim();
+    const address = normalizeEmail(email);
     if (address === '') throw new AuthError('auth/missing-email');
     try {
       await this.facade.sendPasswordReset(address);
