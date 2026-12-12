@@ -21,7 +21,7 @@ export function Highlighter({ result, ignored }: { result: AnalysisResult; ignor
               if (span.start > cursor) parts.push(<span key={cursor}>{result.text.slice(cursor, span.start)}</span>);
               const end = Math.min(span.end, s.end);
               parts.push(
-                <mark key={span.start} className={level(span)} title={`${span.ruleId} ${span.name}`}>
+                <mark key={span.start} className={level(span)} title={`${span.ruleId} ${span.name}`} aria-label={`${span.text}: ${span.ruleId} ${span.name}`}>
                   {result.text.slice(span.start, end)}
                 </mark>,
               );
