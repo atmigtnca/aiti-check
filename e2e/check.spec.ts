@@ -226,6 +226,33 @@ test('걸린 항목을 누르면 그 형광펜으로 이동해 잠깐 강조한�
   await page.screenshot({ path: `${SHOTS}/11-check-10-hit-focus.png`, fullPage: true });
 });
 
+test('무시한 지적은 점수·등급·걸린 곳 수에서 빼고, 풀면 되돌린다', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('검사할 글').fill('결론적으로 좋다.');
+  await page.getByRole('button', { name: '검사', exact: true }).click();
+  await expect(page.locator('.score-line')).toContainText('점수 37.5');
+  await expect(page.locator('.score-line')).toContainText('등급 높음');
+  await expect(page.locator('.score-line')).toContainText('걸린 곳 1개');
+
+  await page.locator('.hits li').first().getByRole('button', { name: '무시' }).click();
+  await expect(page.locator('.score-line')).toContainText('점수 0 / 100자');
+  await expect(page.locator('.score-line')).toContainText('등급 낮음');
+  await expect(page.locator('.score-line')).toContainText('무시 1곳 뺌');
+  await page.locator('.score-detail summary').click();
+  await expect(page.getByTestId('ignored-score')).toContainText('무시한 지적 1곳');
+  const ignoredDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: '보고서 내려받기' }).click();
+  const ignoredReport = readFileSync((await (await ignoredDownload).path())!, 'utf8');
+  expect(ignoredReport).toContain('- 걸린 곳: 0개');
+  expect(ignoredReport).not.toContain('결론적으로');
+  await page.screenshot({ path: `${SHOTS}/11-check-12-ignored.png`, fullPage: true });
+
+  await page.locator('.hits li.ignored').getByRole('button', { name: '되살리기' }).click();
+  await expect(page.locator('.score-line')).toContainText('점수 37.5');
+  await expect(page.locator('.score-line')).toContainText('걸린 곳 1개');
+  await expect(page.locator('.score-line')).not.toContainText('무시');
+});
+
 test('형광펜을 누르면 목록의 그 항목으로 이동해 강조한다', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('검사할 글').fill(TEXT);

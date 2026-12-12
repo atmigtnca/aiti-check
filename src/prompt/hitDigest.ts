@@ -1,10 +1,11 @@
+import { visibleResult } from '../engine/ignored';
 import type { AnalysisResult } from '../engine/pipeline';
-import { fixGroups, fixItemsFrom, spanKey } from './promptBuilder';
+import { fixGroups, fixItemsFrom } from './promptBuilder';
 
 export function hitDigest(result: AnalysisResult, ignored: ReadonlySet<string> = new Set()): string {
   const items = fixItemsFrom(result, ignored);
-  const hitCount = result.spans.filter((span) => !ignored.has(spanKey(span))).length;
-  const header = `AI 티 검사: ${result.score.per100}점/100자 · 등급 ${result.score.grade} · 걸린 곳 ${hitCount}개`;
+  const counted = visibleResult(result, ignored);
+  const header = `AI 티 검사: ${counted.score.per100}점/100자 · 등급 ${counted.score.grade} · 걸린 곳 ${counted.spans.length}개`;
   const warnings = result.warnings.length
     ? `\n\n문서 경고\n${result.warnings.map((warning) => `- ${warning.name}: ${warning.message}`).join('\n')}`
     : '';

@@ -28,7 +28,7 @@ describe('걸린 항목 복사문', () => {
     const span = result.spans[0];
     const digest = hitDigest(result, new Set([spanKey(span)]));
     expect(digest).not.toContain(span.text);
-    expect(digest).toContain('걸린 곳 0개');
+    expect(digest.split('\n')[0]).toBe('AI 티 검사: 0점/100자 · 등급 낮음 · 걸린 곳 0개');
     expect(digest).toContain('걸린 항목이 없습니다.');
   });
 
