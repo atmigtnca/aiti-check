@@ -14,7 +14,7 @@ export interface RuleDelta {
 }
 
 export interface MeaningChange {
-  kind: '숫자' | '인용';
+  kind: '숫자' | '인용' | '말투';
   original: string;
 }
 
@@ -129,6 +129,22 @@ export function changeRate(a: string, b: string): number {
 
 const NUMBER = /\d+(?:[.,]\d+)*/g;
 const QUOTED = /"([^"\n]+)"|“([^”\n]+)”|‘([^’\n]+)’|「([^」\n]+)」|『([^』\n]+)』/g;
+const HONORIFIC_ENDING = /(?:습니다|입니다|합니다|됩니다|니다|세요|해요|예요|이에요|어요|아요|죠|네요|지요)$/;
+const PLAIN_ENDING = /[가-힣]다$/;
+
+function speechLevelOf(text: string): '존댓말' | '반말' | '섞임' {
+  let honorific = 0;
+  let plain = 0;
+  for (const raw of text.split(/[.?!\n]+/)) {
+    const body = raw.trim().replace(/["'”’)\]]+$/g, '').trim();
+    if (body === '') continue;
+    if (HONORIFIC_ENDING.test(body)) honorific++;
+    else if (PLAIN_ENDING.test(body)) plain++;
+  }
+  if (honorific >= 2 && plain === 0) return '존댓말';
+  if (plain >= 2 && honorific === 0) return '반말';
+  return '섞임';
+}
 
 export function detectMeaningLoss(before: string, after: string): MeaningChange[] {
   const out: MeaningChange[] = [];
@@ -142,6 +158,11 @@ export function detectMeaningLoss(before: string, after: string): MeaningChange[
   for (const m of before.matchAll(QUOTED)) {
     const inner = m.slice(1).find((g) => g !== undefined)!;
     if (!after.includes(inner)) out.push({ kind: '인용', original: inner });
+  }
+  const beforeLevel = speechLevelOf(before);
+  const afterLevel = speechLevelOf(after);
+  if (beforeLevel !== '섞임' && afterLevel !== '섞임' && beforeLevel !== afterLevel) {
+    out.push({ kind: '말투', original: `${beforeLevel} → ${afterLevel}` });
   }
   return out;
 }

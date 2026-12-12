@@ -16,6 +16,18 @@ describe('전후 비교', () => {
     expect(c.improved).toBe(false);
   });
 
+  it('말투가 존댓말과 반말 사이에서 바뀌면 의미 변경 의심이다', () => {
+    expect(detectMeaningLoss('비용이 낮습니다. 속도도 빠릅니다.', '비용이 낮다. 속도도 빠르다.')).toContainEqual({
+      kind: '말투',
+      original: '존댓말 → 반말',
+    });
+    expect(detectMeaningLoss('비용이 낮습니다. 속도도 빠릅니다.', '비용이 낮습니다. 속도는 충분합니다.')).toEqual([]);
+    expect(detectMeaningLoss('비용은 낮다. 속도는 빠릅니다.', '비용은 낮습니다. 속도는 빠릅니다.')).toEqual([]);
+    const c = compare('결론적으로 비용이 낮습니다. 속도도 빠릅니다.', '비용이 낮다. 속도도 빠르다.');
+    expect(c.scoreDelta).toBeLessThan(0);
+    expect(c.improved).toBe(false);
+  });
+
   it('따옴표 안 문장이 바뀌거나 사라지면 의미 변경 의심이다', () => {
     expect(detectMeaningLoss('그는 "내일 간다"고 했다.', '그는 "모레 간다"고 했다.')).toEqual([{ kind: '인용', original: '내일 간다' }]);
     expect(detectMeaningLoss('그는 “내일 간다”고 했다.', '그는 간다고 했다.')).toHaveLength(1);
