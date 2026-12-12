@@ -63,6 +63,11 @@ test('글 검사, 저장, 목록·새로고침 유지, 제목 수정, 삭제', a
   await page.getByText('원문에서 걸린 곳 보기').click();
   await expect(page.locator('.stored-highlight mark').first()).toBeVisible();
   await expect(page.locator('.stored-highlight mark .sr-only').first()).toHaveText(/\([A-Z]+-\d+ .+\)/);
+  await page.getByRole('button', { name: '걸린 항목 복사' }).click();
+  await expect(page.getByText('지금 규칙으로 걸린 항목을 복사했습니다.')).toBeVisible();
+  const detailDigest = await page.evaluate(() => navigator.clipboard.readText());
+  expect(detailDigest).toContain('AI 티 검사');
+  expect(detailDigest).toContain('처방:');
   await page.getByRole('button', { name: '원문 복사' }).click();
   await expect(page.getByText('원문을 복사했습니다.')).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(TEXT);
