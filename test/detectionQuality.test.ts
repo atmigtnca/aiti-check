@@ -22,8 +22,8 @@ describe('검사 정확도 표본', () => {
     expect(varied.warnings.map((warning) => warning.id)).not.toContain('M-SAME-ENDING');
   });
 
-  it('AI가 쓴 글 열일곱 편 중 열여섯 편에서 걸린 곳을 찾는다', () => {
-    expect(AI_PROSE.filter((text) => analyze(text).spans.length > 0)).toHaveLength(16);
+  it('AI가 쓴 글 열일곱 편 모두에서 걸린 곳을 찾는다', () => {
+    expect(AI_PROSE.filter((text) => analyze(text).spans.length > 0)).toHaveLength(17);
   });
 
   it('AI가 쓴 글 열일곱 편 모두에서 걸린 곳이나 문서 경고를 찾는다', () => {
