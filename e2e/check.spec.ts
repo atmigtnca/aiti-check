@@ -49,3 +49,19 @@ test('검사, 원문 수정 시 결과 잠금, 다시 검사, 프롬프트 복�
   await expect(page.getByText('검사한 뒤 글이 바뀌었습니다.')).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/11-check-05-compare-cleared.png`, fullPage: true });
 });
+
+test('클립보드가 거절하면 직접 복사하라고 알린다', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: () => Promise.reject(new Error('denied')) },
+    });
+  });
+  await page.goto('/');
+  await page.getByLabel('검사할 글').fill(TEXT);
+  await page.getByRole('button', { name: '검사', exact: true }).click();
+  await page.getByRole('button', { name: '복사', exact: true }).click();
+  await expect(page.getByRole('alert')).toHaveText('복사하지 못했습니다. 프롬프트를 직접 선택해 복사해 주세요.');
+  await expect(page.getByRole('button', { name: '복사', exact: true })).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/11-check-06-copy-failed.png`, fullPage: true });
+});

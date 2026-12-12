@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../auth/useAuth';
-import { AuthError, GENERIC_AUTH_MESSAGE } from '../firebase/errors';
+import { authErrorMessage } from '../firebase/errors';
 
 type Mode = 'signin' | 'signup';
 
@@ -32,7 +32,7 @@ export function LoginPage() {
       else await store.signIn(email, password);
       navigate(destination, { replace: true });
     } catch (caught) {
-      setError(caught instanceof AuthError ? caught.message : GENERIC_AUTH_MESSAGE);
+      setError(authErrorMessage(caught));
     } finally {
       setPending(false);
     }

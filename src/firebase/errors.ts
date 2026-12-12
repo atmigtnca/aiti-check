@@ -29,6 +29,10 @@ export class AuthError extends Error {
   }
 }
 
+export function authErrorMessage(error: unknown): string {
+  return error instanceof AuthError ? error.message : GENERIC_AUTH_MESSAGE;
+}
+
 export const GENERIC_STORE_MESSAGE = '기록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.';
 
 const STORE_MESSAGES: Readonly<Record<string, string>> = {

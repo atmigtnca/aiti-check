@@ -44,6 +44,7 @@ mark.s3 { background: #fff2a8; }
 .auth { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .auth a { color: #0066cc; }
 .auth a.button { color: #1d1d1f; }
+.topbar-error { flex-basis: 100%; margin: 0; text-align: right; }
 a.button { font: inherit; padding: 6px 14px; border-radius: 8px; border: 1px solid #d2d2d7; background: #fff; text-decoration: none; }
 .auth-card { max-width: 420px; }
 .auth-card form { display: flex; flex-direction: column; gap: 6px; }
