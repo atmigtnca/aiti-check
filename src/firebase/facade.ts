@@ -1,97 +1,58 @@
-import { FirebaseError, getApps, initializeApp } from 'firebase/app';
-import {
-  connectAuthEmulator,
-  createUserWithEmailAndPassword,
-  getAuth,
-  onAuthStateChanged,
-  signInWithEmailAndPassword,
-  signOut,
-  type Auth,
-  type User,
-  type UserCredential,
-} from 'firebase/auth';
-import { connectFirestoreEmulator, getFirestore, type Firestore } from 'firebase/firestore';
-import { EMULATOR, settingsFromEnvironment, type FirebaseSettings } from './config';
+import type { Firestore } from 'firebase/firestore';
+import { settingsFromEnvironment, type FirebaseSettings } from './config';
 import { AuthError } from './errors';
+import { MIN_PASSWORD_LENGTH } from './passwordPolicy';
+import type { AuthUser, FirebaseServices } from './services';
 
-export interface AuthUser {
-  readonly uid: string;
-  readonly email: string | null;
-}
-
-const MIN_PASSWORD_LENGTH = 6;
-
-function toAuthUser(user: User | null): AuthUser | null {
-  return user ? { uid: user.uid, email: user.email } : null;
-}
+export type { AuthUser } from './services';
 
 export class FirebaseFacade {
-  private readonly auth: Auth;
-  private readonly firestore: Firestore;
+  private instance: Promise<FirebaseServices> | null = null;
+  private readonly settings: FirebaseSettings;
 
   constructor(settings: FirebaseSettings = settingsFromEnvironment()) {
-    const app =
-      getApps()[0] ??
-      initializeApp({
-        apiKey: settings.apiKey,
-        authDomain: settings.authDomain,
-        projectId: settings.projectId,
-        storageBucket: settings.storageBucket,
-        messagingSenderId: settings.messagingSenderId,
-        appId: settings.appId,
-      });
-    this.auth = getAuth(app);
-    this.firestore = getFirestore(app);
-    if (settings.useEmulator) {
-      connectAuthEmulator(this.auth, `http://${EMULATOR.authHost}:${EMULATOR.authPort}`, {
-        disableWarnings: true,
-      });
-      connectFirestoreEmulator(this.firestore, EMULATOR.firestoreHost, EMULATOR.firestorePort);
-    }
+    this.settings = settings;
   }
 
   async signUp(email: string, password: string): Promise<AuthUser> {
     if (password.length < MIN_PASSWORD_LENGTH) throw new AuthError('auth/weak-password');
-    return this.call(() => createUserWithEmailAndPassword(this.auth, email, password));
+    return (await this.services()).signUp(email, password);
   }
 
-  signIn(email: string, password: string): Promise<AuthUser> {
-    return this.call(() => signInWithEmailAndPassword(this.auth, email, password));
+  async signIn(email: string, password: string): Promise<AuthUser> {
+    return (await this.services()).signIn(email, password);
   }
 
   async signOut(): Promise<void> {
-    try {
-      await signOut(this.auth);
-    } catch (error) {
-      throw this.translate(error);
-    }
+    await (await this.services()).signOut();
   }
 
-  get database(): Firestore {
-    return this.firestore;
+  async database(): Promise<Firestore> {
+    return (await this.services()).firestore;
   }
 
   onAuthChanged(callback: (user: AuthUser | null) => void): () => void {
-    return onAuthStateChanged(this.auth, (user) => callback(toAuthUser(user)));
+    let active = true;
+    let stop: (() => void) | null = null;
+    void this.services()
+      .then((services) => {
+        if (active) stop = services.onAuthChanged(callback);
+      })
+      .catch(() => {
+        if (active) callback(null);
+      });
+    return () => {
+      active = false;
+      stop?.();
+    };
   }
 
-  currentUser(): AuthUser | null {
-    return toAuthUser(this.auth.currentUser);
+  async currentUser(): Promise<AuthUser | null> {
+    return (await this.services()).currentUser();
   }
 
-  private async call(action: () => Promise<UserCredential>): Promise<AuthUser> {
-    let credential: UserCredential;
-    try {
-      credential = await action();
-    } catch (error) {
-      throw this.translate(error);
-    }
-    const user = toAuthUser(credential.user);
-    if (!user) throw new AuthError('auth/user-not-found');
-    return user;
-  }
-
-  private translate(error: unknown): unknown {
-    return error instanceof FirebaseError ? new AuthError(error.code) : error;
+  private async services(): Promise<FirebaseServices> {
+    this.instance ??= import('./services').then((module) => new module.FirebaseServices(this.settings));
+    return this.instance;
   }
 }

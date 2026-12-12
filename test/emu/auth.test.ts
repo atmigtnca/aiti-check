@@ -26,20 +26,20 @@ describe('에뮬레이터 인증', () => {
     const email = freshEmail();
     const user = await facade.signUp(email, PASSWORD);
     expect(user.email).toBe(email);
-    expect(facade.currentUser()?.email).toBe(email);
+    expect((await facade.currentUser())?.email).toBe(email);
   });
 
   it('로그아웃하면 현재 사용자가 없다', async () => {
     await facade.signIn(existingEmail, PASSWORD);
-    expect(facade.currentUser()).not.toBeNull();
+    expect(await facade.currentUser()).not.toBeNull();
     await facade.signOut();
-    expect(facade.currentUser()).toBeNull();
+    expect(await facade.currentUser()).toBeNull();
   });
 
   it('같은 계정으로 다시 로그인할 수 있다', async () => {
     const user = await facade.signIn(existingEmail, PASSWORD);
     expect(user.email).toBe(existingEmail);
-    expect(facade.currentUser()?.uid).toBe(user.uid);
+    expect((await facade.currentUser())?.uid).toBe(user.uid);
   });
 
   it('틀린 비밀번호를 계정 존재 여부를 숨긴 문구로 거절한다', async () => {

@@ -46,12 +46,14 @@ function rawFields(overrides: DocumentData = {}): DocumentData {
   };
 }
 
-function rawCreate(overrides: DocumentData = {}) {
-  return addDoc(collection(facade.database, 'users', ownerUid, 'checks'), rawFields(overrides));
+async function rawCreate(overrides: DocumentData = {}) {
+  const db = await facade.database();
+  return addDoc(collection(db, 'users', ownerUid, 'checks'), rawFields(overrides));
 }
 
-function rawUpdate(fields: DocumentData) {
-  return updateDoc(doc(facade.database, 'users', ownerUid, 'checks', ownerCheckId), fields);
+async function rawUpdate(fields: DocumentData) {
+  const db = await facade.database();
+  return updateDoc(doc(db, 'users', ownerUid, 'checks', ownerCheckId), fields);
 }
 
 async function denialOf(action: Promise<unknown>): Promise<string> {
@@ -116,9 +118,10 @@ describe('Firestore 보안 규칙: 만들기', () => {
 
   it('필드가 빠지면 거절한다', async () => {
     await facade.signIn(ownerEmail, PASSWORD);
+    const db = await facade.database();
     const missing = rawFields();
     delete missing.memo;
-    expect(await denialOf(addDoc(collection(facade.database, 'users', ownerUid, 'checks'), missing))).toBe('permission-denied');
+    expect(await denialOf(addDoc(collection(db, 'users', ownerUid, 'checks'), missing))).toBe('permission-denied');
   });
 
   it('주인이 만든 정상 문서는 받는다', async () => {
