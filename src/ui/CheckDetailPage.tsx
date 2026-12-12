@@ -4,40 +4,24 @@ import { useAuthState } from '../auth/useAuth';
 import { type CheckRecord, formatDay } from '../history/checkModel';
 import { describeCheckError } from '../history/checkRepository';
 import { useCheckRepository } from '../history/useChecks';
+import { useLoadable } from '../history/useLoadable';
 import { useStore } from '../state/useAnalysisStore';
 import { useDocumentTitle } from './documentTitle';
 import { useClipboard } from './useClipboard';
-
-type LoadState =
-  | { status: 'loading' }
-  | { status: 'missing' }
-  | { status: 'error'; message: string }
-  | { status: 'ready'; record: CheckRecord };
 
 export function CheckDetailPage() {
   const { id = '' } = useParams();
   const { user } = useAuthState();
   const repository = useCheckRepository();
-  const [state, setState] = useState<LoadState>({ status: 'loading' });
-  const [attempt, setAttempt] = useState(0);
-  useDocumentTitle(state.status === 'ready' ? state.record.title : '기록 상세');
-
-  useEffect(() => {
-    if (!user) return;
-    let alive = true;
-    setState({ status: 'loading' });
-    repository
-      .get(user.uid, id)
-      .then((record) => {
-        if (alive) setState(record ? { status: 'ready', record } : { status: 'missing' });
-      })
-      .catch((error: unknown) => {
-        if (alive) setState({ status: 'error', message: describeCheckError(error) });
-      });
-    return () => {
-      alive = false;
-    };
-  }, [repository, user, id, attempt]);
+  const { state, retry } = useLoadable(
+    user ? () => repository.get(user.uid, id) : null,
+    [repository, user, id],
+    describeCheckError,
+  );
+  const record = state.status === 'ready' ? state.value : null;
+  const [edited, setEdited] = useState<{ id: string; record: CheckRecord } | null>(null);
+  const shown = record && edited?.id === record.id ? edited.record : record;
+  useDocumentTitle(shown ? shown.title : '기록 상세');
 
   if (!user) return null;
 
@@ -53,24 +37,19 @@ export function CheckDetailPage() {
           <p role="alert" className="warn">
             {state.message}
           </p>
-          <button type="button" onClick={() => setAttempt((n) => n + 1)}>
+          <button type="button" onClick={retry}>
             다시 시도
           </button>
         </>
       )}
-      {state.status === 'missing' && (
+      {state.status === 'ready' && record === null && (
         <>
           <p className="muted">기록을 찾을 수 없습니다. 이미 삭제되었을 수 있습니다.</p>
           <Link to="/me">목록으로</Link>
         </>
       )}
-      {state.status === 'ready' && (
-        <RecordView
-          key={state.record.id}
-          record={state.record}
-          uid={user.uid}
-          onSaved={(next) => setState({ status: 'ready', record: next })}
-        />
+      {shown && (
+        <RecordView key={shown.id} record={shown} uid={user.uid} onSaved={(next) => setEdited({ id: next.id, record: next })} />
       )}
     </section>
   );

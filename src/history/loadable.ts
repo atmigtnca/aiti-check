@@ -1,0 +1,38 @@
+export type LoadState<T> =
+  | { status: 'loading' }
+  | { status: 'ready'; value: T }
+  | { status: 'error'; message: string };
+
+export class LoadableResource<T> {
+  private state: LoadState<T> = { status: 'loading' };
+  private readonly listeners = new Set<() => void>();
+  private runId = 0;
+
+  constructor(
+    private readonly read: () => Promise<T>,
+    private readonly toMessage: (error: unknown) => string,
+  ) {}
+
+  getState = (): LoadState<T> => this.state;
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  load = async (): Promise<void> => {
+    const run = ++this.runId;
+    this.update({ status: 'loading' });
+    try {
+      const value = await this.read();
+      if (run === this.runId) this.update({ status: 'ready', value });
+    } catch (error) {
+      if (run === this.runId) this.update({ status: 'error', message: this.toMessage(error) });
+    }
+  };
+
+  private update(next: LoadState<T>): void {
+    this.state = next;
+    for (const listener of this.listeners) listener();
+  }
+}
