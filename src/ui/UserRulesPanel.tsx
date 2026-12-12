@@ -7,6 +7,8 @@ import {
   type RuleSetDraft,
   type RuleSetEdit,
   type RuleSetRecord,
+  draftFromRule,
+  editFromRule,
 } from '../rules/ruleSetModel';
 import { describeRuleSetError } from '../rules/ruleSetRepository';
 import { useRuleSetRepository } from '../rules/useRuleSets';
@@ -45,6 +47,7 @@ export function UserRulesPanel() {
     describeRuleSetError,
   );
   const [draft, setDraft] = useState<RuleSetDraft>(EMPTY_DRAFT);
+  const [editing, setEditing] = useState<RuleSetRecord | null>(null);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<{ tone: 'good' | 'warn'; text: string } | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
@@ -59,10 +62,18 @@ export function UserRulesPanel() {
     setPending(true);
     setMessage(null);
     try {
-      const created = await repository.create(user.uid, draft);
-      change((list) => [created, ...list.filter((item) => item.id !== created.id)]);
-      setDraft(EMPTY_DRAFT);
-      setMessage({ tone: 'good', text: '규칙을 저장했습니다. 다음 검사부터 함께 적용됩니다.' });
+      if (editing) {
+        const updated = await repository.update(user.uid, editing.id, editFromRule(editing, draft));
+        change((list) => list.map((item) => (item.id === updated.id ? updated : item)));
+        setEditing(null);
+        setDraft(EMPTY_DRAFT);
+        setMessage({ tone: 'good', text: '규칙을 고쳤습니다. 다음 검사부터 바뀐 규칙이 적용됩니다.' });
+      } else {
+        const created = await repository.create(user.uid, draft);
+        change((list) => [created, ...list.filter((item) => item.id !== created.id)]);
+        setDraft(EMPTY_DRAFT);
+        setMessage({ tone: 'good', text: '규칙을 저장했습니다. 다음 검사부터 함께 적용됩니다.' });
+      }
     } catch (caught) {
       setMessage({ tone: 'warn', text: describeRuleSetError(caught) });
     } finally {
@@ -77,12 +88,29 @@ export function UserRulesPanel() {
     try {
       await repository.remove(user.uid, rule.id);
       change((list) => list.filter((item) => item.id !== rule.id));
+      if (editing?.id === rule.id) {
+        setEditing(null);
+        setDraft(EMPTY_DRAFT);
+      }
       setConfirmId(null);
     } catch (caught) {
       setMessage({ tone: 'warn', text: describeRuleSetError(caught) });
     } finally {
       setRemoving(null);
     }
+  }
+
+  function startEdit(rule: RuleSetRecord): void {
+    setEditing(rule);
+    setDraft(draftFromRule(rule));
+    setConfirmId(null);
+    setMessage(null);
+  }
+
+  function stopEdit(): void {
+    setEditing(null);
+    setDraft(EMPTY_DRAFT);
+    setMessage(null);
   }
 
   return (
@@ -138,16 +166,26 @@ export function UserRulesPanel() {
                     </button>
                   </div>
                 ) : (
-                  <button type="button" onClick={() => setConfirmId(rule.id)} aria-label={`${rule.name} 삭제`}>
-                    삭제
-                  </button>
+                  <div className="row">
+                    <button type="button" onClick={() => startEdit(rule)} aria-label={`${rule.name} 수정`}>
+                      수정
+                    </button>
+                    <button type="button" onClick={() => setConfirmId(rule.id)} aria-label={`${rule.name} 삭제`}>
+                      삭제
+                    </button>
+                  </div>
                 ))}
             </li>
           ))}
         </ul>
       )}
       <form onSubmit={(event) => void submit(event)}>
-        <h3>새 규칙</h3>
+        <h3>{editing ? '규칙 고치기' : '새 규칙'}</h3>
+        {editing && (
+          <p className="muted">
+            <strong>{editing.name}</strong> 규칙의 내용을 고칩니다. 저장하면 공유 설정은 그대로 두고 내용만 바뀝니다.
+          </p>
+        )}
         <label htmlFor="rule-name">규칙 이름</label>
         <input id="rule-name" value={draft.name} onChange={(event) => update({ name: event.target.value })} required />
         <label htmlFor="rule-pattern">정규식</label>
@@ -194,9 +232,16 @@ export function UserRulesPanel() {
             {message.text}
           </p>
         )}
-        <button type="submit" className="primary" disabled={pending}>
-          {pending ? '저장 중…' : '규칙 저장'}
-        </button>
+        <div className="row">
+          <button type="submit" className="primary" disabled={pending}>
+            {pending ? '저장 중…' : editing ? '수정 저장' : '규칙 저장'}
+          </button>
+          {editing && (
+            <button type="button" onClick={stopEdit} disabled={pending}>
+              고치기 취소
+            </button>
+          )}
+        </div>
       </form>
     </section>
   );
