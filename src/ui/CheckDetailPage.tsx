@@ -8,6 +8,7 @@ import type { Rule, Span } from '../engine/types';
 import { reanalyzeRecord } from '../history/recordAnalysis';
 import { detailHits, hitCountNotice, ruleGroups } from '../history/detailHits';
 import { describeRoundTrend, formatDelta, formatRate, roundDraftOf, roundRemaining, roundTrend } from '../history/rounds';
+import { roundSentenceView } from '../history/roundSentenceView';
 import { useUserRules } from '../rules/useUserRules';
 import { hasDigestItems, hitDigest } from '../prompt/hitDigest';
 import { rewritePrompt } from '../prompt/rewritePrompt';
@@ -22,6 +23,7 @@ import { flashOnce, markId } from './markAnchor';
 import { ReportDownload } from './ReportDownload';
 import { useDocumentTitle } from './documentTitle';
 import { useClipboard } from './useClipboard';
+import './rounds.css';
 
 const NO_IGNORED: ReadonlySet<string> = new Set();
 
@@ -291,6 +293,7 @@ function RoundPanel({ record, uid, rules }: { record: CheckRecord; uid: string; 
   const [message, setMessage] = useState<{ tone: 'good' | 'warn'; text: string } | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [removePending, setRemovePending] = useState(false);
+  const [openDiff, setOpenDiff] = useState<string | null>(null);
   const preview = useMemo(
     () => (text.trim() === '' ? null : compare(record.text, text, record.genre, rules)),
     [record.text, record.genre, text, rules],
@@ -355,6 +358,13 @@ function RoundPanel({ record, uid, rules }: { record: CheckRecord; uid: string; 
                 <summary>고친 글 보기</summary>
                 <p className="original">{round.text}</p>
               </details>
+              <RoundSentenceChanges
+                original={record.text}
+                revised={round.text}
+                index={index + 1}
+                open={openDiff === round.id}
+                onToggle={() => setOpenDiff(openDiff === round.id ? null : round.id)}
+              />
               {removing === round.id ? (
                 <div className="row" role="group" aria-label={`${index + 1}회차 삭제 확인`}>
                   <p className="muted">이 회차를 지우면 추이와 개선 횟수에서 빠집니다. 되돌릴 수 없습니다.</p>
@@ -408,6 +418,50 @@ function RoundPanel({ record, uid, rules }: { record: CheckRecord; uid: string; 
         {pending ? '저장 중…' : '회차로 저장'}
       </button>
     </section>
+  );
+}
+
+function RoundSentenceChanges({
+  original,
+  revised,
+  index,
+  open,
+  onToggle,
+}: {
+  original: string;
+  revised: string;
+  index: number;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const view = useMemo(() => roundSentenceView(original, revised), [original, revised]);
+  if (view.total === 0) return <p className="muted">{index}회차는 원문과 문장이 같습니다.</p>;
+  return (
+    <div className="round-changes" data-testid={`round-changes-${index}`}>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={`round-changes-${index}-list`}
+        aria-label={`${index}회차 달라진 문장 보기`}
+        onClick={onToggle}
+      >
+        {open ? '달라진 문장 접기' : '달라진 문장 보기'}
+      </button>
+      <p className="muted">{view.summary}</p>
+      {open && (
+        <ol className="round-changes-list" id={`round-changes-${index}-list`}>
+          {view.rows.map((row) => (
+            <li key={row.index} data-testid={`round-sentence-${row.index}`}>
+              <p className="muted">{row.before === '' ? '원문에 없는 문장' : `원문 · ${row.before}`}</p>
+              <p>{row.after === '' ? '고친 글에서 빠진 문장' : `고친 글 · ${row.after}`}</p>
+              <p className="muted">
+                문장 {row.index} · {row.label}
+              </p>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
   );
 }
 

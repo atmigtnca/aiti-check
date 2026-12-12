@@ -1,0 +1,18 @@
+.round-changes { margin: 6px 0 4px; }
+.round-changes > button { font-size: 0.82rem; padding: 6px 10px; min-height: 32px; }
+.round-changes > .muted { font-size: 0.8rem; margin: 4px 0 0; }
+.round-changes-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0 0 0 10px;
+  border-left: 2px solid var(--line);
+  max-width: 66ch;
+}
+.round-changes-list li { margin-bottom: 10px; }
+.round-changes-list p {
+  margin: 0 0 3px;
+  font-family: var(--font-prose);
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+.round-changes-list p.muted { font-size: 0.78rem; font-family: inherit; line-height: 1.5; }
