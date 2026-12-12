@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Span } from '../src/engine/types';
 import type { TopHit } from '../src/history/checkModel';
-import { detailHits, hitCountNotice, type SentenceSpans } from '../src/history/detailHits';
+import { detailHits, hitCountNotice, ruleGroups, type SentenceSpans } from '../src/history/detailHits';
 
 function spanAt(start: number, text: string): Span {
   return {
@@ -70,5 +70,42 @@ describe('기록 상세의 걸린 항목', () => {
   it('처음부터 걸린 곳이 없던 기록은 0곳이라고만 알린다', () => {
     const hits = detailHits({ hitCount: 0, topHits: [] }, sentencesOf([], []));
     expect(hitCountNotice(hits)).toBe('지금 규칙으로 0곳이 걸렸습니다.');
+  });
+});
+
+describe('기록 상세의 규칙별 묶음', () => {
+  const span = (start: number, ruleId: string, name: string): Span => ({
+    ...spanAt(start, '매우'),
+    ruleId,
+    name,
+  });
+
+  it('같은 규칙을 한 줄로 묶어 횟수와 첫 지적을 남긴다', () => {
+    const first = span(0, 'A-1', '이중 수식');
+    const second = span(10, 'B-1', '중복 접속');
+    const third = span(20, 'A-1', '이중 수식');
+    const fourth = span(30, 'A-1', '이중 수식');
+    const hits = detailHits({ hitCount: 4, topHits: [] }, sentencesOf([first], [second, third], [fourth]));
+    const groups = ruleGroups(hits.source === 'current' ? hits.hits : []);
+    expect(groups.map((group) => [group.ruleId, group.count])).toEqual([
+      ['A-1', 3],
+      ['B-1', 1],
+    ]);
+    expect(groups[0].first.sentence).toBe(1);
+    expect(groups[0].first.span.start).toBe(0);
+    expect(groups[0].name).toBe('이중 수식');
+  });
+
+  it('횟수가 같으면 먼저 나온 지적의 규칙을 앞세운다', () => {
+    const hits = detailHits(
+      { hitCount: 2, topHits: [] },
+      sentencesOf([span(20, 'D-1', '결산'), span(0, 'C-1', '열거')]),
+    );
+    const groups = ruleGroups(hits.source === 'current' ? hits.hits : []);
+    expect(groups.map((group) => group.ruleId)).toEqual(['C-1', 'D-1']);
+  });
+
+  it('걸린 곳이 없으면 묶음도 없다', () => {
+    expect(ruleGroups([])).toEqual([]);
   });
 });
