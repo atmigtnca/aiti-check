@@ -4,8 +4,9 @@ import { useAuthState } from '../auth/useAuth';
 import { type CheckRecord, duplicateDraft, formatDay } from '../history/checkModel';
 import { describeCheckError } from '../history/checkRepository';
 import { useCheckRepository } from '../history/useChecks';
-import type { Rule } from '../engine/types';
-import { recordAnalysis } from '../history/recordAnalysis';
+import type { Rule, Span } from '../engine/types';
+import { reanalyzeRecord } from '../history/recordAnalysis';
+import { detailHits, hitCountNotice } from '../history/detailHits';
 import { describeRoundTrend, formatDelta, formatRate, roundDraftOf, roundRemaining, roundTrend } from '../history/rounds';
 import { useUserRules } from '../rules/useUserRules';
 import { hitDigest } from '../prompt/hitDigest';
@@ -14,7 +15,10 @@ import { useLoadable } from '../history/useLoadable';
 import { useStore } from '../state/useAnalysisStore';
 import { compare } from '../compare/compare';
 import { Highlighter } from './Highlighter';
+import { HighlightLegend } from './HighlightLegend';
+import { HitRow } from './HitRow';
 import { LoadFailure } from './LoadFailure';
+import { flashOnce, markId } from './markAnchor';
 import { ReportDownload } from './ReportDownload';
 import { useDocumentTitle } from './documentTitle';
 import { useClipboard } from './useClipboard';
@@ -63,8 +67,18 @@ function RecordView({ record, uid, onSaved }: { record: CheckRecord; uid: string
   const store = useStore();
   const userRules = useUserRules();
   const { status: copyStatus, copy } = useClipboard();
-  const reanalysis = useMemo(() => recordAnalysis(record, userRules), [record, userRules]);
-  const prompt = useMemo(() => rewritePrompt(reanalysis.result), [reanalysis]);
+  const analysis = useMemo(() => reanalyzeRecord(record, userRules), [record, userRules]);
+  const hits = detailHits(record, analysis.doc.sentences());
+  const prompt = useMemo(() => rewritePrompt(analysis), [analysis]);
+  const [showMarks, setShowMarks] = useState(false);
+  const [pendingJump, setPendingJump] = useState<{ span: Span; sentence: number } | null>(null);
+  useEffect(() => {
+    if (!pendingJump) return;
+    const target = document.getElementById(markId(pendingJump.span)) ?? document.getElementById(`sentence-${pendingJump.sentence}`);
+    flashOnce(target);
+    target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setPendingJump(null);
+  }, [pendingJump]);
 
   return (
     <>
@@ -81,14 +95,14 @@ function RecordView({ record, uid, onSaved }: { record: CheckRecord; uid: string
       </p>
       <h3>원문</h3>
       <p className="original">{record.text}</p>
-      <details className="stored-highlight">
-        <summary>원문에서 걸린 곳 보기</summary>
-        {!reanalysis.matchesStored && (
-          <p className="muted">
-            저장할 때는 {record.hitCount}곳이었고 지금 규칙으로는 {reanalysis.currentHitCount}곳입니다. 규칙이 바뀌었을 수 있습니다.
-          </p>
-        )}
-        <Highlighter result={reanalysis.result} ignored={NO_IGNORED} pickable={false} />
+      <details
+        className="stored-highlight"
+        open={showMarks}
+        onToggle={(event) => setShowMarks(event.currentTarget.open)}
+      >
+        <summary>원문에서 걸린 곳 보기 ({hits.currentCount}곳)</summary>
+        <HighlightLegend />
+        <Highlighter result={analysis} ignored={NO_IGNORED} pickable={false} />
       </details>
       <div className="row">
         <button type="button" onClick={() =>
@@ -120,30 +134,46 @@ function RecordView({ record, uid, onSaved }: { record: CheckRecord; uid: string
         <button
           type="button"
           onClick={() =>
-            void copy(hitDigest(reanalysis.result), {
+            void copy(hitDigest(analysis), {
               done: '지금 규칙으로 걸린 항목을 복사했습니다.',
               failed: '복사하지 못했습니다. 걸린 항목을 직접 선택해 복사해 주세요.',
             })
           }
-          disabled={reanalysis.result.spans.length === 0}
+          disabled={analysis.spans.length === 0}
         >
           걸린 항목 복사
         </button>
       </div>
       <h3>걸린 항목</h3>
-      {record.topHits.length === 0 ? (
-        <p className="muted">걸린 항목이 없습니다.</p>
-      ) : (
+      <p className="muted" data-testid="detail-hit-notice">
+        {hitCountNotice(hits)}
+      </p>
+      {hits.source === 'stored' && hits.hits.length > 0 && (
         <ol className="hits">
-          {record.topHits.map((hit, index) => (
+          {hits.hits.map((hit, index) => (
             <li key={`${hit.ruleId}-${index}`}>
               문장 {hit.sentence} · {hit.ruleId} {hit.label}
             </li>
           ))}
         </ol>
       )}
+      {hits.source === 'current' && hits.hits.length > 0 && (
+        <ol className="hits">
+          {hits.hits.map((hit) => (
+            <HitRow
+              key={markId(hit.span)}
+              sentence={hit.sentence}
+              span={hit.span}
+              onJump={() => {
+                setShowMarks(true);
+                setPendingJump({ span: hit.span, sentence: hit.sentence });
+              }}
+            />
+          ))}
+        </ol>
+      )}
       <h3>보고서</h3>
-      <ReportDownload result={reanalysis.result} meta={{ title: record.title, memo: record.memo }} />
+      <ReportDownload result={analysis} meta={{ title: record.title, memo: record.memo }} />
       <RoundPanel record={record} uid={uid} rules={userRules} />
       {record.archived ? (
         <p className="muted">보관한 기록은 제목·메모를 바꿀 수 없습니다. 삭제하거나 복제할 수 있습니다.</p>
