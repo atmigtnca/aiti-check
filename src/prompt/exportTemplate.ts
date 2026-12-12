@@ -86,7 +86,17 @@ export class PromptExport extends ExportTemplate<RewritePrompt, PromptItem> {
   }
   protected footer(): string {
     const frame = TARGET_FRAMES[this.data.target];
-    return ['[출력 형식]', frame.tail, '', frame.wrapOriginal(this.data.original)].join('\n');
+    return [
+      '[출력 전 확인]',
+      '- 위 목록의 항목을 모두 반영했는가',
+      '- 원문에 없는 사실·예시·수치를 더하지 않았는가',
+      '- 문장 순서와 말투를 그대로 두었는가',
+      '',
+      '[출력 형식]',
+      frame.tail,
+      '',
+      frame.wrapOriginal(this.data.original),
+    ].join('\n');
   }
 }
 
