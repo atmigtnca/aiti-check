@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hiddenSpans, visibleResult } from '../src/engine/ignored';
+import { hiddenSpans, ignoringRule, visibleResult } from '../src/engine/ignored';
 import { analyze } from '../src/engine/pipeline';
 import { draftOf } from '../src/history/draft';
 import { spanKey } from '../src/prompt/promptBuilder';
@@ -41,6 +41,18 @@ describe('무시한 지적을 뺀 셈', () => {
     expect(hidden).toHaveLength(1);
     expect(hidden[0].ruleId).toBe(result.spans[0].ruleId);
     expect(hidden[0].text).toBe('결론적으로');
+  });
+
+  it('한 규칙의 지적을 한 번에 무시하고, 다른 규칙은 그대로 둔다', () => {
+    const result = analyze('이 문제에 있어 중요하다. 설계에 있어서 핵심이다. 운영에 있어 필요하다.');
+    const before = new Set([spanKey(result.spans.find((span) => span.ruleId === 'WEB-079')!)]);
+    const next = ignoringRule(before, result.spans, 'A-3');
+    expect(before.size).toBe(1);
+    expect(next.size).toBe(1 + result.spans.filter((span) => span.ruleId === 'A-3').length);
+    for (const span of result.spans) {
+      if (span.ruleId === 'A-3') expect(next.has(spanKey(span))).toBe(true);
+    }
+    expect(next.has(spanKey(result.spans.find((span) => span.ruleId === 'WEB-079')!))).toBe(true);
   });
 
   it('저장하는 기록의 점수·건수·상위 항목도 무시한 지적을 뺀다', () => {

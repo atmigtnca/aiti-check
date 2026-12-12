@@ -259,6 +259,21 @@ test('무시한 지적은 점수·등급·걸린 곳 수에서 빼고, 풀면 �
   await expect(page.locator('.ignored-hits')).toHaveCount(0);
 });
 
+test('반복된 규칙을 한 번에 무시하고 반복 목록에서 뺀다', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('검사할 글').fill(TEXT);
+  await page.getByRole('button', { name: '검사', exact: true }).click();
+  await expect(page.getByTestId('repeated-rules')).toContainText('A-3');
+  await expect(page.locator('.score-line')).toContainText('걸린 곳 6개');
+
+  await page.getByTestId('repeated-rules').getByRole('button', { name: /A-3 .* 모두 무시/ }).click();
+  await expect(page.locator('.score-line')).toContainText('무시 3곳 뺌');
+  await expect(page.locator('.score-line')).toContainText('걸린 곳 3개');
+  await expect(page.getByTestId('repeated-rules')).not.toContainText('A-3');
+  await expect(page.locator('.ignored-hits')).toContainText('무시한 지적 3곳');
+  await page.screenshot({ path: `${SHOTS}/11-check-14-rule-ignored.png`, fullPage: true });
+});
+
 test('형광펜을 누르면 목록의 그 항목으로 이동해 강조한다', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('검사할 글').fill(TEXT);
