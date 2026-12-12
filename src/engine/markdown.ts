@@ -12,7 +12,7 @@ export interface MarkupScan {
 }
 
 const FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})[^\n]*\n?/gm;
-const INLINE_CODE = /`[^`\n]+`/g;
+const INLINE_CODE_RUN = '`';
 const HTML_COMMENT = /<!--[\s\S]*?-->/g;
 const HTML_TAG = /<\/?[A-Za-z][^<>\n]{0,200}>/g;
 const IMAGE = /!\[[^\]\n]*\]\([^)\n]*\)/g;
@@ -62,6 +62,25 @@ function fencedBlocks(text: string): MarkupRange[] {
   return out;
 }
 
+function inlineCodeSpans(text: string): MarkupRange[] {
+  const out: MarkupRange[] = [];
+  let index = text.indexOf(INLINE_CODE_RUN);
+  while (index !== -1) {
+    let runEnd = index;
+    while (text[runEnd] === INLINE_CODE_RUN) runEnd++;
+    const fence = INLINE_CODE_RUN.repeat(runEnd - index);
+    const close = text.indexOf(fence, runEnd);
+    const paragraphBreak = text.indexOf('\n\n', runEnd);
+    if (close === -1 || (paragraphBreak !== -1 && paragraphBreak < close)) {
+      index = text.indexOf(INLINE_CODE_RUN, runEnd);
+      continue;
+    }
+    out.push({ start: index, end: close + fence.length, kind: 'code' });
+    index = text.indexOf(INLINE_CODE_RUN, close + fence.length);
+  }
+  return out;
+}
+
 function indentedBlocks(text: string): MarkupRange[] {
   const out: MarkupRange[] = [];
   let open: MarkupRange | undefined;
@@ -105,7 +124,7 @@ function mergeRanges(ranges: readonly MarkupRange[]): MarkupRange[] {
 export function scanMarkup(text: string): MarkupScan {
   const hidden = mergeRanges([
     ...fencedBlocks(text),
-    ...rangesOf(text, INLINE_CODE, 'code'),
+    ...inlineCodeSpans(text),
     ...indentedBlocks(text),
     ...rangesOf(text, HTML_COMMENT, 'html'),
     ...rangesOf(text, HTML_TAG, 'html'),

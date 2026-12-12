@@ -54,6 +54,18 @@ describe('마크다운 본문 경계', () => {
     expect(analyze(wrapped).doc.proseSentences().map((sentence) => sentence.visible)).toEqual(['첫 문장입니다.', '이어지는 문장입니다.']);
   });
 
+  it('백틱 두 개로 감싼 인라인 코드도 통째로 본문에서 뺀다', () => {
+    expect(analyze('``' + flagged + ' ` 안쪽``').spans).toEqual([]);
+    expect(analyze('``' + flagged + ' ` 안쪽``').doc.prose()).toBe('');
+    expect(analyze('앞 `코드` 뒤').doc.prose()).toBe('앞 뒤');
+  });
+
+  it('짝이 없는 백틱은 본문을 지우지 않는다', () => {
+    const result = analyze('설명 ` 하나만 있습니다.');
+    expect(result.doc.prose()).toBe('설명 ` 하나만 있습니다.');
+    expect(analyze('첫 ` 문장입니다.\n\n둘째 ` 문장입니다.').doc.prose()).toBe('첫 ` 문장입니다.\n둘째 ` 문장입니다.');
+  });
+
   it('탭으로 들여 쓴 코드 블록도 본문에서 뺀다', () => {
     const tabbed = '안내입니다.\n\n\t' + flagged + '\n\t둘째 코드 줄입니다.';
     expect(analyze(tabbed).spans).toEqual([]);
