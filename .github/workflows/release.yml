@@ -162,7 +162,7 @@ jobs:
           rm -rf "$staging"
           mkdir -p "$staging/deploy/nginx"
           cp -a dist "$staging/dist"
-          cp deploy/setup-vm.sh deploy/publish.sh "$staging/deploy/"
+          cp deploy/setup-vm.sh deploy/publish.sh deploy/live-headers.sh "$staging/deploy/"
           cp deploy/nginx/aiti.conf "$staging/deploy/nginx/"
           printf '%s\n' "$ORIGIN_CERT" > "$staging/origin.pem"
           printf '%s\n' "$ORIGIN_KEY" > "$staging/origin.key"
@@ -171,7 +171,7 @@ jobs:
           ssh_options=(-i "$HOME/.ssh/aiti_deploy" -p "$port" -o StrictHostKeyChecking=yes -o BatchMode=yes)
           tar -C "$staging" -czf - . | ssh "${ssh_options[@]}" "ubuntu@$DEPLOY_HOST" "rm -rf /tmp/aiti-deploy && mkdir -p /tmp/aiti-deploy && tar -xzf - -C /tmp/aiti-deploy"
           ssh "${ssh_options[@]}" "ubuntu@$DEPLOY_HOST" "sudo env ORIGIN_CERT_FILE=/tmp/aiti-deploy/origin.pem ORIGIN_KEY_FILE=/tmp/aiti-deploy/origin.key bash /tmp/aiti-deploy/deploy/setup-vm.sh"
-          ssh "${ssh_options[@]}" "ubuntu@$DEPLOY_HOST" 'sudo bash /tmp/aiti-deploy/deploy/publish.sh /tmp/aiti-deploy/dist "$(cat /tmp/aiti-deploy/tag)"'
+          ssh "${ssh_options[@]}" "ubuntu@$DEPLOY_HOST" "sudo env AITI_PUBLIC_URL=https://$DEPLOY_HOST bash /tmp/aiti-deploy/deploy/publish.sh /tmp/aiti-deploy/dist \"\$(cat /tmp/aiti-deploy/tag)\""
 
       - name: Remove remote staging
         if: always()

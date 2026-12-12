@@ -13,6 +13,8 @@ fi
 
 DIST=$1
 TAG=$2
+SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+PUBLIC_URL=${AITI_PUBLIC_URL:-https://aiti.atmigtnca.dev}
 WEB_ROOT=/var/www/aiti
 RELEASES=$WEB_ROOT/releases
 CURRENT=$WEB_ROOT/current
@@ -77,6 +79,8 @@ ln -sfn "$target" "$CURRENT"
 
 nginx -t
 reload_nginx
+
+bash "$SCRIPT_DIR/live-headers.sh" "$PUBLIC_URL"
 
 rm -rf "$backup"
 backup=

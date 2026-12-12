@@ -3,7 +3,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-bash -n deploy/setup-vm.sh deploy/publish.sh deploy/check.sh
+bash -n deploy/setup-vm.sh deploy/publish.sh deploy/live-headers.sh deploy/check.sh
 
 if command -v shellcheck >/dev/null 2>&1; then
   shellcheck deploy/*.sh
