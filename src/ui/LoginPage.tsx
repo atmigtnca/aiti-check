@@ -18,6 +18,7 @@ export function LoginPage() {
   const [mode, setMode] = useState<Mode>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -42,6 +43,7 @@ export function LoginPage() {
 
   function switchMode(): void {
     setMode(mode === 'signin' ? 'signup' : 'signin');
+    setShowPassword(false);
     setError(null);
   }
 
@@ -62,12 +64,20 @@ export function LoginPage() {
         <label htmlFor="password">비밀번호</label>
         <input
           id="password"
-          type="password"
+          type={showPassword ? 'text' : 'password'}
           autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           required
         />
+        <button
+          type="button"
+          className="link password-toggle"
+          onClick={() => setShowPassword((visible) => !visible)}
+          aria-pressed={showPassword}
+        >
+          {showPassword ? '비밀번호 숨기기' : '비밀번호 보기'}
+        </button>
         {error && (
           <p role="alert" className="warn">
             {error}

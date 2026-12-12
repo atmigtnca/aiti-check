@@ -19,6 +19,11 @@ test('가입, 새로고침 유지, 로그아웃, 보호 화면, 로그인 복귀
   await page.getByRole('button', { name: '처음이신가요? 가입하기' }).click();
   await page.getByLabel('이메일').fill(EMAIL);
   await page.getByLabel('비밀번호').fill(PASSWORD);
+  await expect(page.getByLabel('비밀번호')).toHaveAttribute('type', 'password');
+  await page.getByRole('button', { name: '비밀번호 보기' }).click();
+  await expect(page.getByLabel('비밀번호')).toHaveAttribute('type', 'text');
+  await page.getByRole('button', { name: '비밀번호 숨기기' }).click();
+  await expect(page.getByLabel('비밀번호')).toHaveAttribute('type', 'password');
   await page.screenshot({ path: `${SHOTS}/02-signup-form.png`, fullPage: true });
   await page.getByRole('button', { name: '가입하기' }).click();
 
