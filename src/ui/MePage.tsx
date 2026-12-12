@@ -143,6 +143,7 @@ export function MePage() {
                       )}
                       <span className="muted">
                         {record.genre} · {record.score}점 · {record.grade} · 걸린 곳 {record.hitCount}개 · {formatDay(record.createdAt)}
+                        {record.archived && <span className="badge record-archived"> 보관됨</span>}
                       </span>
                     </Link>
                     {confirmId === record.id ? (

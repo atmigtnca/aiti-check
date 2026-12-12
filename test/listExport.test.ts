@@ -13,6 +13,7 @@ function record(patch: Partial<CheckSummary> = {}): CheckSummary {
     score: 12,
     grade: '보통',
     hitCount: 3,
+    archived: false,
     createdAt: DAY,
     ...patch,
   };

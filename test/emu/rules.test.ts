@@ -152,6 +152,24 @@ describe('Firestore 보안 규칙: 수정', () => {
     expect(await denialOf(rawUpdate({ memo: '나'.repeat(501), updatedAt: serverTimestamp() }))).toBe('permission-denied');
   });
 
+  it('보관하면 이후 제목·메모 수정을 거절하고 삭제는 허락한다', async () => {
+    await facade.signIn(ownerEmail, PASSWORD);
+    const created = await repository.create(ownerUid, draft({ title: '보관할 기록' }));
+    const archived = await repository.archive(ownerUid, created.id);
+    expect(archived.archived).toBe(true);
+    await expect(repository.update(ownerUid, created.id, { title: '바꾼 제목', memo: '' })).rejects.toThrow(
+      '이 기록에 접근할 권한이 없습니다.',
+    );
+    await expect(repository.archive(ownerUid, created.id)).rejects.toThrow('이 기록에 접근할 권한이 없습니다.');
+    await repository.remove(ownerUid, created.id);
+    expect(await repository.get(ownerUid, created.id)).toBeNull();
+  });
+
+  it('처음부터 보관 상태로 만드는 문서는 거절한다', async () => {
+    await facade.signIn(ownerEmail, PASSWORD);
+    expect(await denialOf(rawCreate({ archived: true }))).toBe('permission-denied');
+  });
+
   it('제목·메모를 정상 범위로 바꾸면 받는다', async () => {
     await facade.signIn(ownerEmail, PASSWORD);
     await rawUpdate({ title: '새 제목', memo: '새 메모', updatedAt: serverTimestamp() });
