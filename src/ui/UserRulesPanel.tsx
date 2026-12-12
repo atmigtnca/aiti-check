@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useRef, useState } from 'react';
 import { useAuthState } from '../auth/useAuth';
 import { useLoadable } from '../history/useLoadable';
 import {
@@ -10,6 +10,7 @@ import {
   draftFromRule,
   editFromRule,
 } from '../rules/ruleSetModel';
+import { PATTERN_SNIPPETS, insertPatternSnippet } from '../rules/patternSnippets';
 import { describeRuleSetError } from '../rules/ruleSetRepository';
 import { filterRuleSets } from '../rules/ruleSetSearch';
 import { useRuleSetRepository } from '../rules/useRuleSets';
@@ -58,11 +59,22 @@ export function UserRulesPanel() {
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [query, setQuery] = useState('');
+  const patternInput = useRef<HTMLInputElement>(null);
   const saved = state.status === 'ready' ? state.value : NO_RULES;
   const visible = filterRuleSets(saved, query);
   const searching = query.trim() !== '';
 
   const update = (patch: Partial<RuleSetDraft>): void => setDraft({ ...draft, ...patch });
+
+  function insertSnippet(snippet: string): void {
+    const input = patternInput.current;
+    const next = insertPatternSnippet(draft.pattern, snippet, input?.selectionStart ?? draft.pattern.length, input?.selectionEnd ?? draft.pattern.length);
+    update({ pattern: next.pattern });
+    requestAnimationFrame(() => {
+      input?.focus();
+      input?.setSelectionRange(next.caret, next.caret);
+    });
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -220,11 +232,19 @@ export function UserRulesPanel() {
         <label htmlFor="rule-pattern">정규식</label>
         <input
           id="rule-pattern"
+          ref={patternInput}
           value={draft.pattern}
           placeholder="예: 또한,"
           onChange={(event) => update({ pattern: event.target.value })}
           required
         />
+        <div className="row" role="group" aria-label="조각 넣기">
+          {PATTERN_SNIPPETS.map((snippet) => (
+            <button key={snippet.label} type="button" title={snippet.hint} onClick={() => insertSnippet(snippet.text)}>
+              {snippet.label}
+            </button>
+          ))}
+        </div>
         <label htmlFor="rule-prescription">처방</label>
         <input
           id="rule-prescription"

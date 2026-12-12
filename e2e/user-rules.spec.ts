@@ -136,4 +136,16 @@ test('규칙이 다섯 개를 넘으면 이름·정규식으로 찾아 좁힌다
   await expect(list.locator('li')).toHaveCount(5);
   await expect(finder).toHaveValue('');
   await page.screenshot({ path: `${SHOTS}/13-user-rules-09-cleared.png`, fullPage: true });
+
+  await page.getByLabel('규칙 이름').fill('조각 시험');
+  const patternField = page.getByLabel('정규식');
+  await patternField.fill('또한,');
+  await patternField.press('End');
+  const snippets = page.getByRole('group', { name: '조각 넣기' });
+  await snippets.getByRole('button', { name: '숫자' }).click();
+  await expect(patternField).toHaveValue('또한,[0-9]+');
+  await expect(patternField).toBeFocused();
+  await snippets.getByRole('button', { name: '괄호' }).click();
+  await expect(patternField).toHaveValue('또한,[0-9]+\\([^)]*\\)');
+  await page.screenshot({ path: `${SHOTS}/13-user-rules-10-snippets.png`, fullPage: true });
 });
