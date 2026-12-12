@@ -18,6 +18,23 @@ describe('문서 구조', () => {
     expect(doc.sentences().map((s) => s.index)).toEqual([1, 2, 3, 4, 5]);
   });
 
+  it('문장 위치는 이분 탐색으로 찾고, 문장 사이 빈 곳은 비어 있다', () => {
+    const doc = buildDocument('첫 문장이다. 둘째다.\n\n셋째다.');
+    const [first, second, third] = doc.sentences();
+    expect(doc.sentenceAt(0)?.index).toBe(1);
+    expect(doc.sentenceAt(first.end)?.index).toBeUndefined();
+    expect(doc.sentenceAt(second.start)?.index).toBe(2);
+    expect(doc.sentenceAt(third.start)?.index).toBe(3);
+    expect(doc.sentenceAt(doc.text.length)).toBeUndefined();
+    expect(doc.sentenceAt(doc.text.length - 1)?.index).toBe(3);
+  });
+
+  it('문장이 많은 글에서도 마지막 문장을 찾는다', () => {
+    const doc = buildDocument(Array.from({ length: 2_000 }, (_, i) => `문장 ${i}다.`).join(' '));
+    expect(doc.sentences()).toHaveLength(2_000);
+    expect(doc.sentenceAt(doc.text.length - 2)?.index).toBe(2_000);
+  });
+
   it('걸린 구간이 문장에 붙고 문서·문단이 건수와 가중치를 합산한다', () => {
     const r = analyze('좋은 날이다. 결론적으로 이 방법이 낫다.\n\nAI에 의해 생성됐다.');
     const [s1, s2] = r.doc.sentences();

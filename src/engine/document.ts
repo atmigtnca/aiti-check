@@ -66,6 +66,7 @@ export class ParagraphNode extends CompositeNode {
 }
 
 export class DocumentNode extends CompositeNode {
+  private ordered?: SentenceNode[];
   constructor(
     readonly text: string,
     readonly paragraphs: ParagraphNode[],
@@ -76,10 +77,22 @@ export class DocumentNode extends CompositeNode {
     return this.paragraphs;
   }
   sentences(): SentenceNode[] {
-    return this.paragraphs.flatMap((p) => p.sentences);
+    this.ordered ??= this.paragraphs.flatMap((p) => p.sentences);
+    return this.ordered;
   }
+  /** 문장은 시작 위치순이므로 이분 탐색한다. 호출마다 전체 문장을 훑지 않는다. */
   sentenceAt(offset: number): SentenceNode | undefined {
-    return this.sentences().find((s) => offset >= s.start && offset < s.end);
+    const list = this.sentences();
+    let low = 0;
+    let high = list.length - 1;
+    while (low <= high) {
+      const mid = (low + high) >> 1;
+      const sentence = list[mid];
+      if (offset < sentence.start) high = mid - 1;
+      else if (offset >= sentence.end) low = mid + 1;
+      else return sentence;
+    }
+    return undefined;
   }
 }
 
