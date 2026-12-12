@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Span } from '../src/engine/types';
-import { hitSegments } from '../src/ui/hitLayout';
+import { hitSegments, orderedHitSpans } from '../src/ui/hitLayout';
 
 function span(ruleId: string, start: number, end: number, weight = 10): Span {
   return {
@@ -59,6 +59,28 @@ describe('형광펜 구간 나누기', () => {
     expect(hitSegments([wide], 10, 20)).toEqual([{ span: wide, start: 10, end: 20, covers: [wide] }]);
     expect(hitSegments([span('B-1', 0, 5)], 10, 20)).toEqual([]);
     expect(hitSegments([], 0, 10)).toEqual([]);
+  });
+
+  it('지적 이동 순서는 글에서 나온 자리 순이고, 시작이 같으면 긴 지적이 먼저다', () => {
+    const late = span('A-1', 12, 18);
+    const earlyShort = span('B-1', 4, 6);
+    const earlyLong = span('C-1', 4, 9);
+    expect(orderedHitSpans([late, earlyShort, earlyLong]).map((item) => item.ruleId)).toEqual(['C-1', 'B-1', 'A-1']);
+  });
+
+  it('같은 자리 같은 규칙의 지적은 한 번만 세고, 무시한 지적은 빼고 센다', () => {
+    const kept = span('A-1', 0, 4);
+    const duplicate = span('A-1', 0, 4);
+    const ignored = span('B-1', 6, 9);
+    const ordered = orderedHitSpans([kept, duplicate, ignored], new Set([`${ignored.ruleId}:${ignored.start}:${ignored.end}`]));
+    expect(ordered).toEqual([kept]);
+  });
+
+  it('지적 이동 순서를 만드는 일은 받은 배열의 순서를 바꾸지 않는다', () => {
+    const spans = [span('A-1', 8, 12), span('B-1', 0, 3)];
+    const before = [...spans];
+    orderedHitSpans(spans);
+    expect(spans).toEqual(before);
   });
 
   it('나눈 구간은 지적한 글자를 하나도 빠뜨리지 않고 순서대로 덮는다', () => {

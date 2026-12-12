@@ -1,7 +1,8 @@
+import { useMemo, useState } from 'react';
 import type { AnalysisResult } from '../engine/pipeline';
 import type { Span } from '../engine/types';
 import { spanKey } from '../prompt/promptBuilder';
-import { hitSegments } from './hitLayout';
+import { hitSegments, orderedHitSpans } from './hitLayout';
 import { flashOnce, hitId, markId } from './markAnchor';
 
 function level(span: Span): string {
@@ -26,9 +27,35 @@ export function Highlighter({
   ignored: ReadonlySet<string>;
   pickable?: boolean;
 }) {
+  const ordered = useMemo(() => orderedHitSpans(result.spans, ignored), [result, ignored]);
+  const [currentKey, setCurrentKey] = useState<string | null>(null);
+  const currentIndex = ordered.findIndex((span) => spanKey(span) === currentKey);
   const anchored = new Set<string>();
+  const go = (target: number): void => {
+    if (ordered.length === 0) return;
+    const span = ordered[((target % ordered.length) + ordered.length) % ordered.length];
+    setCurrentKey(spanKey(span));
+    const mark = document.getElementById(markId(span));
+    if (!mark) return;
+    flashOnce(mark);
+    mark.focus({ preventScroll: true });
+    mark.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
   return (
     <div className={pickable ? 'highlight pickable' : 'highlight'}>
+      {pickable && ordered.length > 0 && (
+        <div className="row hit-nav" data-testid="hit-nav">
+          <button type="button" onClick={() => go(currentIndex < 0 ? ordered.length - 1 : currentIndex - 1)}>
+            이전 지적
+          </button>
+          <button type="button" onClick={() => go(currentIndex + 1)}>
+            다음 지적
+          </button>
+          <p className="muted" aria-live="polite">
+            {currentIndex < 0 ? `지적 ${ordered.length}곳` : `지적 ${currentIndex + 1}/${ordered.length}`}
+          </p>
+        </div>
+      )}
       {result.doc.paragraphs.map((p) => (
         <p key={p.start}>
           {p.sentences.map((s) => {
@@ -45,9 +72,17 @@ export function Highlighter({
                 <mark
                   key={segment.start}
                   id={id}
+                  tabIndex={pickable ? -1 : undefined}
                   className={level(segment.span)}
                   title={rules}
-                  onClick={pickable ? () => pick(segment.span) : undefined}
+                  onClick={
+                    pickable
+                      ? () => {
+                          setCurrentKey(key);
+                          pick(segment.span);
+                        }
+                      : undefined
+                  }
                 >
                   {result.text.slice(segment.start, segment.end)}
                   <span className="sr-only"> ({rules})</span>
