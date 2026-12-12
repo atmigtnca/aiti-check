@@ -9,7 +9,7 @@ import { reanalyzeRecord } from '../history/recordAnalysis';
 import { detailHits, hitCountNotice } from '../history/detailHits';
 import { describeRoundTrend, formatDelta, formatRate, roundDraftOf, roundRemaining, roundTrend } from '../history/rounds';
 import { useUserRules } from '../rules/useUserRules';
-import { hitDigest } from '../prompt/hitDigest';
+import { hasDigestItems, hitDigest } from '../prompt/hitDigest';
 import { rewritePrompt } from '../prompt/rewritePrompt';
 import { useLoadable } from '../history/useLoadable';
 import { useStore } from '../state/useAnalysisStore';
@@ -139,7 +139,7 @@ function RecordView({ record, uid, onSaved }: { record: CheckRecord; uid: string
               failed: '복사하지 못했습니다. 걸린 항목을 직접 선택해 복사해 주세요.',
             })
           }
-          disabled={analysis.spans.length === 0}
+          disabled={!hasDigestItems(analysis)}
         >
           걸린 항목 복사
         </button>
@@ -171,6 +171,19 @@ function RecordView({ record, uid, onSaved }: { record: CheckRecord; uid: string
             />
           ))}
         </ol>
+      )}
+      {analysis.warnings.length > 0 && (
+        <>
+          <h3>문서 경고</h3>
+          <p className="muted">문장 하나가 아니라 글 전체에 걸린 신호입니다. 지금 규칙으로 다시 본 결과입니다.</p>
+          <ul className="warnings" data-testid="detail-warnings">
+            {analysis.warnings.map((warning) => (
+              <li key={warning.id}>
+                {warning.name}: {warning.message}
+              </li>
+            ))}
+          </ul>
+        </>
       )}
       <h3>보고서</h3>
       <ReportDownload result={analysis} meta={{ title: record.title, memo: record.memo }} />

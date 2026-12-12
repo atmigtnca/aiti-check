@@ -3,6 +3,10 @@ import type { AnalysisResult } from '../engine/pipeline';
 import { WARNING_ACTIONS } from './exportTemplate';
 import { fixGroups, fixItemsFrom } from './promptBuilder';
 
+export function hasDigestItems(result: AnalysisResult, ignored: ReadonlySet<string> = new Set()): boolean {
+  return result.warnings.length > 0 || fixItemsFrom(result, ignored).length > 0;
+}
+
 export function hitDigest(result: AnalysisResult, ignored: ReadonlySet<string> = new Set()): string {
   const items = fixItemsFrom(result, ignored);
   const counted = visibleResult(result, ignored);
