@@ -49,7 +49,7 @@ export function CheckPage() {
         <>
           <section className="card score" data-testid="score">
             <div className="row spread score-row">
-              <p className="score-line">
+              <p className="score-line" role="status">
                 점수 <strong>{live.score.per100}</strong> / 100자 · 등급 <strong className={`grade-${live.score.grade}`}>{live.score.grade}</strong> · 걸린 곳 {live.spans.length}개
               </p>
               <ReportDownload result={live} />
