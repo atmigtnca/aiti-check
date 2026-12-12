@@ -12,6 +12,7 @@ import {
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut,
+  updatePassword,
   type Auth,
   type User,
   type UserCredential,
@@ -80,6 +81,16 @@ export class FirebaseServices {
     if (!user) throw new AuthError('auth/user-not-found');
     try {
       await reauthenticateWithCredential(user, EmailAuthProvider.credential(email, password));
+    } catch (error) {
+      throw translate(error);
+    }
+  }
+
+  async updatePassword(password: string): Promise<void> {
+    const user = this.auth.currentUser;
+    if (!user) throw new AuthError('auth/user-not-found');
+    try {
+      await updatePassword(user, password);
     } catch (error) {
       throw translate(error);
     }

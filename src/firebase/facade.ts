@@ -31,6 +31,11 @@ export class FirebaseFacade {
     await (await this.services()).reauthenticate(email, password);
   }
 
+  async updatePassword(password: string): Promise<void> {
+    if (password.length < MIN_PASSWORD_LENGTH) throw new AuthError('auth/weak-password');
+    await (await this.services()).updatePassword(password);
+  }
+
   async deleteCurrentUser(): Promise<void> {
     await (await this.services()).deleteCurrentUser();
   }
