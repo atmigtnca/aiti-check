@@ -58,14 +58,41 @@ function quoteContentStart(line: string): number {
   }
 }
 
+const LIST_ITEM_HEAD = /^( {0,3})([-*+]|\d{1,9}[.)])( +)\S/;
+
+function columnOffset(content: string, columns: number): number {
+  let reached = 0;
+  let offset = 0;
+  while (offset < content.length && reached < columns) {
+    const char = content[offset];
+    if (char === ' ') reached++;
+    else if (char === '\t') reached += 4 - (reached % 4);
+    else break;
+    offset++;
+  }
+  return offset;
+}
+
 function sourceLines(text: string): SourceLine[] {
   const out: SourceLine[] = [];
   let start = 0;
+  let itemColumns = 0;
   for (let index = 0; index <= text.length; index++) {
     if (index < text.length && text.charCodeAt(index) !== 10) continue;
     const end = index;
-    const contentStart = Math.min(start + quoteContentStart(text.slice(start, end)), end);
-    out.push({ start, end, contentStart });
+    const quoted = start + quoteContentStart(text.slice(start, end));
+    const content = text.slice(quoted, end);
+    const lead = indentation(content);
+    const head = LIST_ITEM_HEAD.exec(content);
+    if (content.trim() === '') {
+      out.push({ start, end, contentStart: quoted });
+    } else {
+      if (head) itemColumns = head[1].length + head[2].length + (head[3].length > 4 ? 1 : head[3].length);
+      else if (itemColumns === 0 || lead.columns < itemColumns) itemColumns = 0;
+      const offset = itemColumns;
+      const contentStart = Math.min(quoted + columnOffset(content, offset), end);
+      out.push({ start, end, contentStart });
+    }
     start = index + 1;
   }
   return out;

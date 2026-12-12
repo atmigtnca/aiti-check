@@ -75,6 +75,23 @@ describe('마크다운 본문 경계', () => {
     expect(analyze(gapped).doc.prose()).toBe('본문입니다.');
   });
 
+  it('목록 항목 안에 들여 쓴 코드 블록도 본문에서 뺀다', () => {
+    const bullet = '- 단계입니다.\n\n    ```ts\n    const note = "' + flagged + '";\n    ```\n\n끝 문장입니다.';
+    expect(analyze(bullet).spans).toEqual([]);
+    expect(analyze(bullet).doc.prose()).toBe('단계입니다.\n끝 문장입니다.');
+    const numbered = '1) 값을 확인합니다.\n\n    ```\n    ' + flagged + '\n    ```';
+    expect(analyze(numbered).spans).toEqual([]);
+    expect(analyze(numbered).doc.prose()).toBe('값을 확인합니다.');
+  });
+
+  it('목록 항목 안 코드와 이어지는 문단을 항목 내용 열로 가른다', () => {
+    const itemCode = '- 단계입니다.\n\n      ' + flagged;
+    expect(analyze(itemCode).spans).toEqual([]);
+    const wrapped = '- 단계입니다.\n\n    이어지는 문장입니다.';
+    expect(analyze(wrapped).spans).toEqual([]);
+    expect(analyze(wrapped).doc.prose()).toBe('단계입니다.\n이어지는 문장입니다.');
+  });
+
   it('들여 쓴 목록 항목과 이어지는 문단 줄은 본문 그대로 둔다', () => {
     const nested = '- 첫 항목입니다.\n    - 하위 항목입니다.';
     expect(analyze(nested).doc.proseSentences().map((sentence) => sentence.visible)).toEqual(['첫 항목입니다.', '하위 항목입니다.']);
