@@ -4,6 +4,20 @@ import { MarkdownReportExport, PromptExport } from '../src/prompt/exportTemplate
 import { MissingStepError, PromptBuilder, fixGroups, fixItemsFrom } from '../src/prompt/promptBuilder';
 
 const text = '좋은 날이다. 결론적으로 이 교육은 직원의 잠재력을 잠금 해제한다.';
+const promptFor = (input: string): string => {
+  const result = analyze(input, '일반');
+  return new PromptExport(
+    new PromptBuilder()
+      .forTarget('ChatGPT')
+      .withIntensity('보통')
+      .inGenre('일반')
+      .preserving()
+      .withWarnings(result.warnings)
+      .withItems(fixItemsFrom(result))
+      .withOriginal(input)
+      .build(),
+  ).render();
+};
 const full = (target: 'ChatGPT' | 'Claude' | 'Gemini' | '기타' = 'ChatGPT') => {
   const result = analyze(text, '보고서');
   return new PromptBuilder()
@@ -68,6 +82,29 @@ describe('PromptBuilder', () => {
     expect(out).toContain('- 같은 종결어미 연속: 같은 종결어미가 4문장 연속됩니다. 연속된 문장의 끝을 서로 다른 어미로 바꿉니다. 뜻과 말투는 그대로 둡니다.');
     expect(out.indexOf('[문서 전체]')).toBeLessThan(out.indexOf('[고칠 곳]'));
     expect(out).toContain('- [문서 전체]의 지시를 함께 반영했는가');
+  });
+
+  it('문장별 지적 없이 문서 경고만 있으면 그대로 돌려주라고 하지 않는다', () => {
+    const repeated = '그는 갑니다. 그는 봅니다. 그는 잡니다. 그는 먹습니다.';
+    const result = analyze(repeated);
+    expect(fixItemsFrom(result)).toHaveLength(0);
+    expect(result.warnings.map((warning) => warning.id)).toContain('M-SAME-ENDING');
+    const out = promptFor(repeated);
+    expect(out).toContain('[고칠 곳] 문장별로 표시된 곳이 없습니다.');
+    expect(out).toContain('- 문장별로 고칠 곳은 없습니다. 위 [문서 전체] 지시만 반영해 고쳐 주세요.');
+    expect(out).toContain('- 같은 종결어미 연속:');
+    expect(out).not.toContain('글을 그대로 돌려주세요');
+  });
+
+  it('문장별 지적도 문서 경고도 없으면 그대로 돌려주라고 한다', () => {
+    const clean = '오늘은 비가 온다. 바람도 분다.';
+    const result = analyze(clean);
+    expect(result.warnings).toHaveLength(0);
+    expect(fixItemsFrom(result)).toHaveLength(0);
+    const out = promptFor(clean);
+    expect(out).toContain('[고칠 곳] 문장별로 표시된 곳이 없습니다.');
+    expect(out).toContain('- 표시된 곳이 없습니다. 글을 그대로 돌려주세요.');
+    expect(out).not.toContain('[문서 전체]');
   });
 
   it('경고가 없으면 문서 전체 절을 넣지 않고, 모르는 경고는 원래 문구만 쓴다', () => {

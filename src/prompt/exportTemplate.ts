@@ -91,7 +91,9 @@ export class PromptExport extends ExportTemplate<RewritePrompt, FixGroup> {
       '[지킬 것]',
       ...p.preserveRules.map((r) => `- ${r}`),
       ...warnings,
-      `[고칠 곳] 문장 ${groups.length}곳 · 표현 ${p.items.length}개. 번호 순서대로 작업합니다.`,
+      p.items.length
+        ? `[고칠 곳] 문장 ${groups.length}곳 · 표현 ${p.items.length}개. 번호 순서대로 작업합니다.`
+        : '[고칠 곳] 문장별로 표시된 곳이 없습니다.',
     ].join('\n');
   }
   protected items(): FixGroup[] {
@@ -103,7 +105,9 @@ export class PromptExport extends ExportTemplate<RewritePrompt, FixGroup> {
     return [head, ...lines].join('\n');
   }
   protected empty(): string {
-    return '- 표시된 곳이 없습니다. 글을 그대로 돌려주세요.';
+    return this.data.warnings.length
+      ? '- 문장별로 고칠 곳은 없습니다. 위 [문서 전체] 지시만 반영해 고쳐 주세요.'
+      : '- 표시된 곳이 없습니다. 글을 그대로 돌려주세요.';
   }
   protected footer(): string {
     const frame = TARGET_FRAMES[this.data.target];
