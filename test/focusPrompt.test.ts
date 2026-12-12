@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type PriorityItem } from '../src/engine/priority';
-import { focusPrompt } from '../src/prompt/focusPrompt';
+import { focusPrompt, focusPrompts } from '../src/prompt/focusPrompt';
 
 const ITEMS: PriorityItem[] = [
   {
@@ -36,6 +36,18 @@ describe('문장 하나 고치기 프롬프트', () => {
     expect(prompt).not.toContain('[문서 전체]');
   });
 
+  it('고른 강도를 문장 프롬프트에 그대로 적는다', () => {
+    const input = { sentence: '이 문제에 있어 중요하다.', items: ITEMS.slice(0, 1) };
+    expect(focusPrompt({ ...input, intensity: '가볍게' })).toContain(
+      '강도: 가볍게. 표시한 표현만 최소한으로 바꿉니다.',
+    );
+    expect(focusPrompt({ ...input, intensity: '보통' })).toContain(
+      '강도: 보통. 표시한 표현을 고치고, 그 문장 안에서 어색해진 곳은 함께 다듬습니다.',
+    );
+    expect(focusPrompt(input)).toContain('강도: 보통.');
+    expect(focusPrompt({ ...input, intensity: '가볍게' })).not.toContain('함께 다듬습니다');
+  });
+
   it('대상 AI에 맞는 첫 문장을 쓴다', () => {
     const input = { sentence: '이 문제에 있어 중요하다.', items: ITEMS.slice(0, 1) };
     expect(focusPrompt({ ...input, target: 'ChatGPT' }).split('\n')[0]).toBe('당신은 한국어 원고를 다듬는 편집자입니다.');
@@ -46,5 +58,29 @@ describe('문장 하나 고치기 프롬프트', () => {
   it('걸린 곳이 하나도 없으면 빈 목록을 남긴다', () => {
     const prompt = focusPrompt({ sentence: '오늘은 비가 온다.', items: [] });
     expect(prompt).toContain('[고칠 곳]\n[문장]\n오늘은 비가 온다.');
+  });
+});
+
+describe('여러 문장의 프롬프트', () => {
+  it('문장 번호마다 그 문장만 담은 프롬프트를 고른 대상 AI로 만든다', () => {
+    const prompts = focusPrompts(
+      [
+        { number: 1, text: '이 문제에 있어 중요하다.', items: ITEMS.slice(0, 1) },
+        { number: 4, text: '결론적으로 그렇다.', items: ITEMS.slice(1) },
+      ],
+      'Claude',
+      '가볍게',
+    );
+    expect([...prompts.keys()]).toEqual([1, 4]);
+    expect(prompts.get(1)).toBe(
+      focusPrompt({ sentence: '이 문제에 있어 중요하다.', items: ITEMS.slice(0, 1), target: 'Claude', intensity: '가볍게' }),
+    );
+    expect(prompts.get(1)).toContain('강도: 가볍게.');
+    expect(prompts.get(4)).toContain('"결론적으로" (A-3');
+    expect(prompts.get(4)).not.toContain('이 문제에 있어');
+  });
+
+  it('문장이 없으면 빈 목록을 돌려준다', () => {
+    expect(focusPrompts([], 'ChatGPT', '보통').size).toBe(0);
   });
 });

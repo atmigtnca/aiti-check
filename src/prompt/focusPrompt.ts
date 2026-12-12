@@ -1,11 +1,12 @@
-import type { PriorityItem } from '../engine/priority';
-import { TARGET_FRAMES } from './exportTemplate';
-import type { Target } from './promptBuilder';
+import type { PriorityItem, PrioritySentence } from '../engine/priority';
+import { INTENSITY_LINE, TARGET_FRAMES } from './exportTemplate';
+import type { Intensity, Target } from './promptBuilder';
 
 export interface FocusPromptInput {
   sentence: string;
   items: readonly PriorityItem[];
   target?: Target;
+  intensity?: Intensity;
 }
 
 const KEEP_RULES = [
@@ -15,9 +16,10 @@ const KEEP_RULES = [
   '고친 문장에 다른 AI 티 표현을 새로 넣지 않습니다.',
 ];
 
-export function focusPrompt({ sentence, items, target = 'ChatGPT' }: FocusPromptInput): string {
+export function focusPrompt({ sentence, items, target = 'ChatGPT', intensity = '보통' }: FocusPromptInput): string {
   return [
     TARGET_FRAMES[target].head,
+    `강도: ${intensity}. ${INTENSITY_LINE[intensity]}`,
     '아래 한 문장만 고칩니다. 다른 문장과 문단은 다루지 않습니다.',
     '[지킬 것]',
     ...KEEP_RULES.map((rule) => `- ${rule}`),
@@ -29,4 +31,17 @@ export function focusPrompt({ sentence, items, target = 'ChatGPT' }: FocusPrompt
     '1. 고친 문장 하나',
     '2. 바꾼 이유 한 줄',
   ].join('\n');
+}
+
+export function focusPrompts(
+  sentences: readonly Pick<PrioritySentence, 'number' | 'text' | 'items'>[],
+  target: Target,
+  intensity: Intensity,
+): Map<number, string> {
+  return new Map(
+    sentences.map((sentence) => [
+      sentence.number,
+      focusPrompt({ sentence: sentence.text, items: sentence.items, target, intensity }),
+    ]),
+  );
 }

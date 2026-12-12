@@ -52,7 +52,7 @@ export const TARGET_FRAMES: Record<Target, TargetFrame> = {
   },
 };
 
-const INTENSITY_LINE = {
+export const INTENSITY_LINE = {
   가볍게: '표시한 표현만 최소한으로 바꿉니다.',
   보통: '표시한 표현을 고치고, 그 문장 안에서 어색해진 곳은 함께 다듬습니다.',
 } as const;
