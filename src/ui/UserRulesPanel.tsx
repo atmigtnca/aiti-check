@@ -5,6 +5,7 @@ import {
   RULE_GENRES,
   type RuleGenre,
   type RuleSetDraft,
+  type RuleSetEdit,
   type RuleSetRecord,
 } from '../rules/ruleSetModel';
 import { describeRuleSetError } from '../rules/ruleSetRepository';
@@ -20,6 +21,19 @@ const EMPTY_DRAFT: RuleSetDraft = {
 };
 
 const NO_RULES: RuleSetRecord[] = [];
+
+function editOf(rule: RuleSetRecord, shared: boolean, memberIds: string[]): RuleSetEdit {
+  return {
+    name: rule.name,
+    pattern: rule.pattern,
+    prescription: rule.prescription,
+    genre: rule.genre,
+    goodExample: rule.goodExample,
+    badExample: rule.badExample,
+    shared,
+    memberIds,
+  };
+}
 
 export function UserRulesPanel() {
   const { user } = useAuthState();
@@ -45,7 +59,7 @@ export function UserRulesPanel() {
     setMessage(null);
     try {
       const created = await repository.create(user.uid, draft);
-      change((list) => [created, ...list]);
+      change((list) => [created, ...list.filter((item) => item.id !== created.id)]);
       setDraft(EMPTY_DRAFT);
       setMessage({ tone: 'good', text: '규칙을 저장했습니다. 다음 검사부터 함께 적용됩니다.' });
     } catch (caught) {
@@ -103,6 +117,14 @@ export function UserRulesPanel() {
               <p className="muted">
                 정답: {rule.goodExample} · 오답: {rule.badExample}
               </p>
+              {rule.ownerId === user?.uid && (
+                <RuleSharing
+                  rule={rule}
+                  uid={user.uid}
+                  onSaved={(next) => change((list) => list.map((item) => (item.id === next.id ? next : item)))}
+                  onError={(text) => setMessage({ tone: 'warn', text })}
+                />
+              )}
               {rule.ownerId === user?.uid &&
                 (confirmId === rule.id ? (
                   <div className="row" role="group" aria-label="규칙 삭제 확인">
@@ -175,5 +197,61 @@ export function UserRulesPanel() {
         </button>
       </form>
     </section>
+  );
+}
+
+function RuleSharing({
+  rule,
+  uid,
+  onSaved,
+  onError,
+}: {
+  rule: RuleSetRecord;
+  uid: string;
+  onSaved: (next: RuleSetRecord) => void;
+  onError: (message: string) => void;
+}) {
+  const repository = useRuleSetRepository();
+  const [shared, setShared] = useState(rule.shared);
+  const [emails, setEmails] = useState(rule.memberIds.join(', '));
+  const [pending, setPending] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  async function save(): Promise<void> {
+    if (pending) return;
+    setPending(true);
+    setSaved(false);
+    try {
+      const members = emails
+        .split(',')
+        .map((value) => value.trim())
+        .filter(Boolean);
+      const next = await repository.update(uid, rule.id, editOf(rule, shared, members));
+      onSaved(next);
+      setSaved(true);
+    } catch (caught) {
+      onError(describeRuleSetError(caught));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <div className="sharing">
+      <label>
+        <input type="checkbox" checked={shared} onChange={(event) => setShared(event.target.checked)} /> 공유
+      </label>
+      <label htmlFor={`rule-members-${rule.id}`}>공유할 이메일</label>
+      <input
+        id={`rule-members-${rule.id}`}
+        value={emails}
+        placeholder="member@example.com, other@example.com"
+        onChange={(event) => setEmails(event.target.value)}
+      />
+      <button type="button" onClick={() => void save()} disabled={pending}>
+        {pending ? '저장 중…' : '공유 설정 저장'}
+      </button>
+      {saved && <span role="status">공유 설정을 저장했습니다.</span>}
+    </div>
   );
 }
