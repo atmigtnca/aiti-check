@@ -25,12 +25,19 @@ GitHub Actions(`.github/workflows/ci.yml`)가 push·PR마다 `npm ci`, `npm test
 - `src/prompt`: 고쳐 쓰기 프롬프트 빌더와 내보내기 템플릿
 - `src/compare`: 전후 비교(변경률, 의미 변경 의심, 새로 생긴 AI 티)
 - `src/firebase`, `src/auth`: Firebase Facade와 로그인 상태 저장소
-- `src/state`, `src/ui`: 상태 저장소와 화면(검사·로그인·내 기록)
+- `src/history`: 검사 기록 저장소 인터페이스, 저장 형식 ↔ 화면 모델 변환
+- `src/state`, `src/ui`: 상태 저장소와 화면(검사·로그인·내 기록·기록 상세)
 - `docs/patterns.md`: 디자인 패턴 위치 표
 
 ## 로그인
 
-이메일/비밀번호 로그인은 Firebase Authentication을 쓴다. `/`(검사)는 로그인 없이 쓰고, `/me`는 로그인이 필요하다. 에뮬레이터 설정은 `firebase.json`·`.firebaserc`에 있고, 값은 `.env.local`에 둔다(키 이름은 `.env.example`). `VITE_USE_EMULATOR=1`이면 Auth(19099)·Firestore(18080) 에뮬레이터에 붙는다.
+이메일/비밀번호 로그인은 Firebase Authentication을 쓴다. `/`(검사)는 로그인 없이 쓰고, `/me`·`/me/:id`는 로그인이 필요하다. 에뮬레이터 설정은 `firebase.json`·`.firebaserc`에 있고, 값은 `.env.local`에 둔다(키 이름은 `.env.example`). `VITE_USE_EMULATOR=1`이면 Auth(19099)·Firestore(18080) 에뮬레이터에 붙는다.
+
+## 검사 기록
+
+로그인한 사용자는 검사 결과를 Firestore에 저장하고 내 기록에서 목록·상세·수정·삭제를 할 수 있다. 저장 위치는 `users/{uid}/checks/{checkId}`이고, 한 문서에는 제목(1~80자, 기본값은 원문 앞 30자), 메모(0~500자), 장르, 원문(1~20,000자), 점수, 등급, 걸린 곳 수, 걸린 항목 상위 10개, 만든·수정한 시각, 보관 여부가 들어간다. 원문이 20,000자를 넘으면 저장하지 않고 화면에 이유를 보여 준다. 화면과 상태 코드는 `src/history/checkRepository.ts`의 `CheckRepository`만 부르고, Firestore 호출은 `src/firebase/firestoreCheckRepository.ts`에 모은다.
+
+접근은 `firestore.rules` 초안이 정한다. `users/{uid}/checks/{checkId}`는 로그인한 사용자의 uid가 경로의 uid와 같을 때만 읽고 쓸 수 있다. 에뮬레이터도 이 규칙으로 돌기 때문에 다른 사용자의 기록 경로를 읽으면 권한 오류가 난다. 필드 단위 검사는 이후 단계로 남긴다.
 
 ## 가져온 것 / 직접 만든 것
 

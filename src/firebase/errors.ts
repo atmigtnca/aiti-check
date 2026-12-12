@@ -28,3 +28,29 @@ export class AuthError extends Error {
     this.code = code;
   }
 }
+
+export const GENERIC_STORE_MESSAGE = '기록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.';
+
+const STORE_MESSAGES: Readonly<Record<string, string>> = {
+  'permission-denied': '이 기록에 접근할 권한이 없습니다.',
+  unauthenticated: '로그인이 필요합니다. 다시 로그인해 주세요.',
+  unavailable: '네트워크에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.',
+  'deadline-exceeded': '응답이 늦어 요청을 마치지 못했습니다. 잠시 후 다시 시도해 주세요.',
+  'not-found': '기록을 찾을 수 없습니다. 이미 삭제되었을 수 있습니다.',
+  'resource-exhausted': '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.',
+};
+
+export function translateStoreError(code: string | undefined): string {
+  return code === undefined ? GENERIC_STORE_MESSAGE : (STORE_MESSAGES[code] ?? GENERIC_STORE_MESSAGE);
+}
+
+/** 기록 저장소 오류. 화면은 `message`만 보여 준다. */
+export class CheckStoreError extends Error {
+  readonly code: string;
+
+  constructor(code: string | undefined) {
+    super(translateStoreError(code));
+    this.name = 'CheckStoreError';
+    this.code = code ?? 'unknown';
+  }
+}

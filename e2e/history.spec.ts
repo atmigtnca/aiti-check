@@ -1,0 +1,70 @@
+import { mkdirSync } from 'node:fs';
+import { expect, test } from '@playwright/test';
+
+const EMAIL = `history-${Date.now()}@example.com`;
+const PASSWORD = 'secret123';
+const SHOTS = 'e2e-artifacts';
+const TEXT = '이 문제에 있어 중요하다. 설계에 있어서 핵심이다. 운영에 있어 필요하다.';
+const DEFAULT_TITLE = [...TEXT.trim()].slice(0, 30).join('');
+const EDITED_TITLE = '수정된 제목';
+
+test.beforeAll(() => {
+  mkdirSync(SHOTS, { recursive: true });
+});
+
+test('글 검사, 저장, 목록·새로고침 유지, 제목 수정, 삭제', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByRole('button', { name: '처음이신가요? 가입하기' }).click();
+  await page.getByLabel('이메일').fill(EMAIL);
+  await page.getByLabel('비밀번호').fill(PASSWORD);
+  await page.getByRole('button', { name: '가입하기' }).click();
+  await expect(page).toHaveURL(/\/$/);
+
+  await page.getByLabel('검사할 글').fill(TEXT);
+  await page.getByRole('button', { name: '검사' }).click();
+  await expect(page.getByTestId('score')).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/10-history-01-checked.png`, fullPage: true });
+
+  await page.getByRole('button', { name: '기록 저장' }).click();
+  await expect(page.getByText('저장됨')).toBeVisible();
+  await expect(page.getByRole('link', { name: '내 기록에서 보기' })).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/10-history-02-saved.png`, fullPage: true });
+
+  await page.getByRole('link', { name: EMAIL }).click();
+  await expect(page).toHaveURL(/\/me$/);
+  await expect(page.locator('.record-title')).toHaveText(DEFAULT_TITLE);
+  await page.screenshot({ path: `${SHOTS}/10-history-03-list.png`, fullPage: true });
+
+  await page.reload();
+  await expect(page.locator('.record-title')).toHaveText(DEFAULT_TITLE);
+  await page.screenshot({ path: `${SHOTS}/10-history-04-list-reload.png`, fullPage: true });
+
+  await page.locator('.record').click();
+  await expect(page).toHaveURL(/\/me\/[^/]+$/);
+  await expect(page.getByRole('heading', { name: DEFAULT_TITLE })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '걸린 항목' })).toBeVisible();
+  await expect(page.locator('.hits li').first()).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/10-history-05-detail.png`, fullPage: true });
+
+  await page.getByLabel('제목').fill(EDITED_TITLE);
+  await page.getByLabel('메모').fill('나중에 다시 볼 기록');
+  await page.getByRole('button', { name: '저장' }).click();
+  await expect(page.getByText('저장되었습니다.')).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/10-history-06-edited.png`, fullPage: true });
+
+  await page.getByRole('link', { name: '목록으로' }).click();
+  await expect(page).toHaveURL(/\/me$/);
+  await expect(page.locator('.record-title')).toHaveText(EDITED_TITLE);
+  await page.screenshot({ path: `${SHOTS}/10-history-07-list-updated.png`, fullPage: true });
+
+  await page.locator('.record').click();
+  await page.getByRole('button', { name: '삭제' }).click();
+  await expect(page.getByText('정말 삭제할까요?')).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/10-history-08-delete-confirm.png`, fullPage: true });
+
+  await page.getByRole('group', { name: '삭제 확인' }).getByRole('button', { name: '삭제' }).click();
+  await expect(page).toHaveURL(/\/me$/);
+  await expect(page.locator('.record')).toHaveCount(0);
+  await expect(page.getByText('아직 저장한 기록이 없습니다.')).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/10-history-09-deleted.png`, fullPage: true });
+});

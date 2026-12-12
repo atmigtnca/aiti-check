@@ -1,0 +1,66 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useAuthState } from '../auth/useAuth';
+import type { AnalysisResult } from '../engine/pipeline';
+import { MAX_TEXT_LENGTH } from '../history/checkModel';
+import { describeCheckError } from '../history/checkRepository';
+import { draftOf } from '../history/draft';
+import { useCheckRepository } from '../history/useChecks';
+import { useAnalysisState } from '../state/useAnalysisStore';
+
+/** 검사 결과를 내 기록에 저장하는 버튼. 로그인 상태에서만 보인다. */
+export function SavePanel({ result }: { result: AnalysisResult | null }) {
+  const { status, user } = useAuthState();
+  const state = useAnalysisState();
+  const repository = useCheckRepository();
+  const [pending, setPending] = useState(false);
+  const [saved, setSaved] = useState<{ id: string; result: AnalysisResult } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const tooLong = state.text.length > MAX_TEXT_LENGTH;
+
+  if (status !== 'signedIn' || !user) {
+    return <p className="muted">로그인하면 저장할 수 있습니다.</p>;
+  }
+
+  const uid = user.uid;
+
+  async function save(): Promise<void> {
+    if (pending || tooLong || !result) return;
+    setPending(true);
+    setError(null);
+    try {
+      const record = await repository.create(uid, draftOf(result, state.text));
+      setSaved({ id: record.id, result });
+    } catch (caught) {
+      setError(describeCheckError(caught));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <div className="save-panel">
+      <div className="row">
+        <button type="button" className="primary" onClick={() => void save()} disabled={pending || tooLong || !result}>
+          {pending ? '저장 중…' : '기록 저장'}
+        </button>
+        {saved && saved.result === result && (
+          <span>
+            <span className="good">저장됨</span> · <Link to={`/me/${saved.id}`}>내 기록에서 보기</Link>
+          </span>
+        )}
+      </div>
+      {tooLong && (
+        <p role="alert" className="warn">
+          원문이 20,000자를 넘어 저장할 수 없습니다.{' '}
+          <span className="muted">({state.text.length.toLocaleString('en-US')}자)</span>
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="warn">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}

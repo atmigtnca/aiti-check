@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
+import { CheckDetailPage } from './CheckDetailPage';
 import { CheckPage } from './CheckPage';
 import { LoginPage } from './LoginPage';
 import { MePage } from './MePage';
@@ -17,6 +18,14 @@ export function App() {
           element={
             <RequireAuth>
               <MePage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/me/:id"
+          element={
+            <RequireAuth>
+              <CheckDetailPage />
             </RequireAuth>
           }
         />
