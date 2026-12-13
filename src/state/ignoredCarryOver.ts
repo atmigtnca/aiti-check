@@ -8,11 +8,47 @@ function spotKey(spot: Spot, sentence: string): string {
   return `${spot.ruleId}\u0000${spot.text}\u0000${sentence}`;
 }
 
+function isSpot(span: unknown): span is Span {
+  if (span === null || typeof span !== 'object') return false;
+  const candidate = span as Record<string, unknown>;
+  return (
+    typeof candidate.ruleId === 'string' &&
+    typeof candidate.text === 'string' &&
+    typeof candidate.start === 'number' &&
+    Number.isFinite(candidate.start) &&
+    typeof candidate.end === 'number' &&
+    Number.isFinite(candidate.end)
+  );
+}
+
+function sentencesOf(result: AnalysisResult | null | undefined): readonly { text: string; spans: () => readonly Span[] }[] {
+  try {
+    const sentences = result?.doc?.sentences() as unknown;
+    if (!Array.isArray(sentences)) return [];
+    return sentences.filter((sentence) => {
+      const candidate = sentence as { text?: unknown; spans?: unknown } | null;
+      return candidate !== null && typeof candidate.text === 'string' && typeof candidate.spans === 'function';
+    }) as { text: string; spans: () => readonly Span[] }[];
+  } catch {
+    return [];
+  }
+}
+
+function spansOf(sentence: { text: string; spans: () => readonly Span[] }): readonly Span[] {
+  try {
+    const spans = sentence.spans() as unknown;
+    if (!Array.isArray(spans)) return [];
+    return spans.filter(isSpot);
+  } catch {
+    return [];
+  }
+}
+
 function ignoredOrdinals(previous: AnalysisResult, ignored: ReadonlySet<string>): Map<string, Set<number>> {
   const seen = new Map<string, number>();
   const marked = new Map<string, Set<number>>();
-  for (const sentence of previous.doc.sentences()) {
-    for (const span of sentence.spans()) {
+  for (const sentence of sentencesOf(previous)) {
+    for (const span of spansOf(sentence)) {
       const key = spotKey(span, sentence.text);
       const ordinal = seen.get(key) ?? 0;
       seen.set(key, ordinal + 1);
@@ -31,12 +67,13 @@ export function carryIgnored(
   ignored: ReadonlySet<string>,
 ): Set<string> {
   const carried = new Set<string>();
-  if (previous === null || ignored.size === 0) return carried;
+  if (previous === null || previous === undefined || !next) return carried;
+  if (!ignored || typeof ignored.has !== 'function' || typeof ignored.size !== 'number' || ignored.size === 0) return carried;
   const marked = ignoredOrdinals(previous, ignored);
   if (marked.size === 0) return carried;
   const seen = new Map<string, number>();
-  for (const sentence of next.doc.sentences()) {
-    for (const span of sentence.spans()) {
+  for (const sentence of sentencesOf(next)) {
+    for (const span of spansOf(sentence)) {
       const key = spotKey(span, sentence.text);
       const ordinal = seen.get(key) ?? 0;
       seen.set(key, ordinal + 1);
