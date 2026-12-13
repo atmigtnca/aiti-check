@@ -29,6 +29,30 @@ describe('순서 표지 열거 문서 경고', () => {
     expect(sequenceWarningsOf(AI_BLOG_PROSE[1]).map((warning) => warning.value)).toEqual([3]);
   });
 
+  it('표지에 조사 "는"이 붙은 변형도 순서대로 쓰이면 경고한다', () => {
+    const particleForm =
+      '먼저는 속도를 높였습니다. 다음으로는 가격을 낮췄습니다. 마지막으로는 디자인을 바꿨습니다. 결과가 좋았습니다.';
+    expect(sequenceWarningsOf(particleForm).map((warning) => warning.value)).toEqual([3]);
+    const afterParticles =
+      '우선은 속도를 높였습니다. 그다음으로는 가격을 낮췄습니다. 끝으로는 디자인을 바꿨습니다. 결과가 좋았습니다.';
+    expect(sequenceWarningsOf(afterParticles).map((warning) => warning.value)).toEqual([3]);
+    const openingClosing =
+      '처음에는 속도를 높였습니다. 두 번째로는 가격을 낮췄습니다. 마지막에는 디자인을 바꿨습니다. 결과가 좋았습니다.';
+    expect(sequenceWarningsOf(openingClosing).map((warning) => warning.value)).toEqual([3]);
+  });
+
+  it('"첫째로·둘째로" 번호 표지도 시작·중간 표지로 경고한다', () => {
+    const numbered =
+      '첫째로 속도를 높였습니다. 둘째로 가격을 낮췄습니다. 마지막으로 디자인을 바꿨습니다. 결과가 좋았습니다.';
+    expect(sequenceWarningsOf(numbered).map((warning) => warning.value)).toEqual([3]);
+  });
+
+  it('조사가 붙은 표지도 순서가 뒤집히면 경고하지 않는다', () => {
+    const reversed =
+      '마지막으로는 디자인을 바꿨습니다. 먼저는 속도를 높였습니다. 다음으로는 가격을 낮췄습니다. 결과가 좋았습니다.';
+    expect(sequenceWarningsOf(reversed)).toEqual([]);
+  });
+
   it('한 문장 안에 표지가 나란히 있는 글에서는 경고하지 않는다', () => {
     expect(sequenceWarningsOf('먼저 아이를 씻기고, 다음으로 이를 닦고, 마지막으로 책을 읽어 주었다.')).toEqual([]);
   });
