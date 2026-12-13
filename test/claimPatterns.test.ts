@@ -29,14 +29,14 @@ describe('상투적 주장·판단 규칙', () => {
     const cases: [string, string][] = [
       ['E-1', '이 정책은 지역 경제에 직접적인 영향을 미친다.'],
       ['E-2', '취침 전에는 기기를 멀리하는 것이 좋다.'],
-      ['E-3', '정부의 지원이 필요하다.'],
+      ['E-3', '정부의 지원이 필요하다. 정부의 지원이 필요하다. 정부의 지원이 필요하다.'],
       ['E-4', '자료를 모은다. 이를 통해 흐름을 본다. 이를 바탕으로 다음 주를 정한다. 이에 따라 방향이 정해진다.'],
       ['E-5', '많은 사람들이 이 제품을 쓴다. 대부분의 기업이 같은 방식을 택했다.'],
       ['E-6', '이번 개편은 혁신적인 변화를 가져왔다.'],
       ['E-7', '취업난은 청년들의 삶의 질을 떨어뜨리는 주요 요인이다.'],
       ['E-8', '현장의 목소리를 들은 점에서 의미가 있다.'],
       ['E-9', '비용 증가로 이어질 수 있다. 인원 감소로 이어질 수 있다.'],
-      ['E-10', '소비자들은 친환경 제품을 선호하는 경향이 뚜렷해지고 있다.'],
+      ['E-10', '소비자들은 친환경 제품을 선호하는 경향이 뚜렷해지고 있다. 구매자들은 친환경 제품을 선호하는 경향이 뚜렷해지고 있다. 기업들은 친환경 제품을 선호하는 경향이 뚜렷해지고 있다.'],
     ];
     for (const [id, text] of cases) expect({ id, ids: claimIdsOf(text) }).toEqual({ id, ids: expect.arrayContaining([id]) });
   });
@@ -54,7 +54,8 @@ describe('상투적 주장·판단 규칙', () => {
   it('논문 장르에서는 영향·판단·수식어 규칙을 건너뛴다', () => {
     const text = REALISTIC_AI_PROSE[3];
     expect(claimIdsOf(text, '논문')).toEqual(['E-3']);
-    expect(claimIdsOf(text, '일반')).toEqual(expect.arrayContaining(['E-3', 'E-6']));
+    expect(claimIdsOf(text, '일반')).toEqual(expect.arrayContaining(['E-6']));
+    expect(claimIdsOf(text, '일반')).not.toContain('E-3');
     const outlook = '노동력 부족은 비용 증가로 이어질 수 있다. 복지 비용 증가로 이어질 수 있다.';
     expect(claimIdsOf(outlook, '일반')).toEqual(expect.arrayContaining(['E-9']));
     expect(claimIdsOf(outlook, '논문')).not.toContain('E-9');

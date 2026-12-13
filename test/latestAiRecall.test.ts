@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { analyze } from '../src/engine/pipeline';
 import { LATEST_AI_PROSE, LATEST_HUMAN_PROSE } from './latestAiProse';
 
-const idsOf = (text: string): string[] => analyze(text).spans.map((span) => span.ruleId);
+const idsOf = (text: string, genre: '일반' | '보고서' = '일반'): string[] => analyze(text, genre).spans.map((span) => span.ruleId);
 
 describe('요즘 짧은 AI 글 인식', () => {
   it('최신 AI 표본 열 편 모두에서 걸린 곳이나 경고를 찾는다', () => {
@@ -23,8 +23,8 @@ describe('요즘 짧은 AI 글 인식', () => {
   });
 
   it('"선택이 아닌 필수" 수사도 E-3로 짚는다', () => {
-    expect(idsOf('데이터 기반 의사결정은 이제 선택이 아닌 필수다.')).toContain('E-3');
-    expect(idsOf('선택이 아닌 이유를 먼저 설명했다.')).not.toContain('E-3');
+    expect(idsOf('데이터 기반 의사결정은 이제 선택이 아닌 필수다.', '보고서')).toContain('E-3');
+    expect(idsOf('선택이 아닌 이유를 먼저 설명했다.', '보고서')).not.toContain('E-3');
   });
 
   it('"중요한 요소"와 "핵심 자산"도 E-7로 짚는다', () => {

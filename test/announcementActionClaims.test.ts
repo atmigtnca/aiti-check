@@ -18,11 +18,11 @@ describe('해법 상투구 E-3의 공고형 종결 제외', () => {
   });
 
   it('당위 요구와 구체 행동 진행은 그대로 짚는다', () => {
-    expect(e3Texts('지원을 강화해야 한다.')).toEqual(['지원을 강화']);
-    expect(e3Texts('접근이 필요하다.')).toEqual(['접근이 필요하']);
+    expect(e3Texts('지원을 강화해야 한다.', '보고서')).toEqual(['지원을 강화']);
+    expect(e3Texts('접근이 필요하다.', '보고서')).toEqual(['접근이 필요하']);
     expect(e3Texts('학교 밖 청소년 지원을 확대하는데 센터를 늘린다.', '보고서')[0]).toContain('지원을 확대');
     expect(e3Texts('소득지원을 확대하고 돌봄보장을 강화하겠습니다.', '메일')[0]).toContain('지원을 확대');
-    expect(e3Texts('물가 안정 대책이 요구된다.', '일반')[0]).toContain('대책이 요구된');
-    expect(e3Texts('정부는 지원을 강화할 계획이다.')[0]).toContain('지원을 강화');
+    expect(e3Texts('물가 안정 대책이 요구된다.', '보고서')[0]).toContain('대책이 요구된');
+    expect(e3Texts('정부는 지원을 강화할 계획이다.', '보고서')[0]).toContain('지원을 강화');
   });
 });

@@ -48,7 +48,7 @@ const HAEO_HUMAN_PROSE: readonly string[] = [
 describe('합니다체 활용형 검사', () => {
   it('합니다체로 쓴 AI 문장을 같은 규칙으로 짚는다', () => {
     for (const [text, ruleId] of POLITE_CASES) {
-      const ids = analyze(text).spans.map((span) => span.ruleId);
+      const ids = analyze(text, '보고서').spans.map((span) => span.ruleId);
       expect(ids, text).toContain(ruleId);
     }
   });
@@ -95,7 +95,7 @@ describe('합니다체 활용형 검사', () => {
 
   it('해요체로 쓴 AI 문장을 같은 규칙으로 짚는다', () => {
     for (const [text, ruleId] of HAEO_CASES) {
-      const ids = analyze(text).spans.map((span) => span.ruleId);
+      const ids = analyze(text, '보고서').spans.map((span) => span.ruleId);
       expect(ids, text).toContain(ruleId);
     }
   });
@@ -122,7 +122,7 @@ describe('합니다체 활용형 검사', () => {
 
   it('네요와 죠로 끝나는 문장도 같은 규칙으로 짚는다', () => {
     for (const [text, ruleId] of NEYO_CASES) {
-      const ids = analyze(text).spans.map((span) => span.ruleId);
+      const ids = analyze(text, '보고서').spans.map((span) => span.ruleId);
       expect(ids, text).toContain(ruleId);
     }
   });

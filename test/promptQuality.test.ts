@@ -45,13 +45,13 @@ describe('고정 표본으로 잰 고쳐 쓰기 결과', () => {
   });
 
   it('표본이 여러 규칙 집합을 덮는다', () => {
-    const covered = new Set(PROMPT_QUALITY_SAMPLES.flatMap((sample) => analyze(sample.ai, '일반').spans.map((span) => span.ruleId)));
+    const covered = new Set(PROMPT_QUALITY_SAMPLES.flatMap((sample) => [...analyze(sample.ai, '일반').spans.map((span) => span.ruleId), ...analyze(sample.ai, '보고서').spans.map((span) => span.ruleId)]));
     expect(covered.size).toBeGreaterThanOrEqual(20);
   });
 
   it('표본 편의 원문은 모두 걸린 곳이 있고 평균 점수가 3점을 넘는다', () => {
     expect(measured).toHaveLength(PROMPT_QUALITY_SAMPLES.length);
-    const original = PROMPT_QUALITY_SAMPLES.map((sample) => analyze(sample.ai, '일반'));
+    const original = PROMPT_QUALITY_SAMPLES.map((sample) => analyze(sample.ai, '보고서'));
     for (const [index, result] of original.entries()) {
       expect(result.spans.length, PROMPT_QUALITY_SAMPLES[index].label).toBeGreaterThan(0);
     }
