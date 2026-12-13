@@ -56,6 +56,7 @@ export class DetectHandler extends CheckHandler {
     const doc = ctx.doc!;
     const detectCtx = {
       doc,
+      genre: ctx.kit.genre,
       selector: ctx.kit.createPrescriptionSelector(),
       thresholds: ctx.kit.createThresholds(),
     };

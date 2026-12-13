@@ -152,6 +152,7 @@ VM 배포는 `deploy/setup-vm.sh`가 nginx와 `/etc/aiti/origin.pem`·`origin.ke
 - `lexicon.json`: 어휘 197개(id, headword, tier, regex, regex_exclude, 장르별 change_when·keep_when·how, skip_genres, restore, 예문)
 - `ai-tell-taxonomy.md`: 패턴 id·이름·심각도·처방 문구의 출처
 - 원본 규약: 정당 용법 제외 창(매치 앞뒤 12자), 직접 인용 안 어휘 제외, 패턴별 횟수 조건
+- 직접 정한 어휘 횟수 조건(`src/engine/rules/occurrenceScope.ts`): X-16 "~하는 편이 좋다·낫다"는 한 글에서 2회 이상일 때만 짚고, SM-02 "그야말로"는 일반·메일 글에서 2회 이상일 때만 짚는다. 보고서·논문에서는 원본 규칙대로 1회부터 짚는다.
 
 직접 만든 것
 - 패턴 25종(A-2, A-3, A-8, A-9, A-10, A-19, A-20, A-21, A-22, C-1, C-8, C-9, C-11, D-1, D-2, D-3, D-8, D-11, D-12, D-13, F-5, G-1, H-4, I-3, J-1)의 정규식과 횟수 조건 표현(`src/engine/rules/taxonomy.ts`). 이름·심각도·처방은 원본 taxonomy에서 옮겼고, D-13은 이 저장소의 AI 표본에서 확인한 상투어라 처방을 새로 썼다.
