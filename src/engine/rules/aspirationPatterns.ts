@@ -42,4 +42,14 @@ export const ASPIRATION_PATTERNS: PatternSpec[] = [
     minCount: 1,
     skipGenres: ['논문'],
   },
+  {
+    id: 'A-42',
+    name: '"달라질 수 있다" 막연한 변화·가능성 예고',
+    severity: 'S2',
+    prescription: '"달라질 수 있다", "할 수 있으므로"처럼 가능성만 예고하지 말고 무엇이 어떻게 달라지는지 조건·수치·시점으로 적는다. 달라질 것이 없으면 막연한 예고 문장을 지운다.',
+    regex: '(?:달라질\\s?수\\s?있(?:다|습니다|었다|고|어|으며|음)|수\\s?있으므로)',
+    scope: 'each',
+    minCount: 1,
+    skipGenres: [],
+  },
 ];
