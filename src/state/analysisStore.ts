@@ -53,13 +53,19 @@ export class AnalysisStore {
   getState = (): AnalysisState => this.state;
 
   subscribe = (listener: Listener): (() => void) => {
+    if (typeof listener !== 'function') return () => undefined;
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   };
 
   private set(patch: Partial<AnalysisState>): void {
     this.state = { ...this.state, ...patch, canUndo: this.history.canUndo() };
-    for (const l of this.listeners) l(this.state);
+    for (const listener of this.listeners) {
+      try {
+        listener(this.state);
+      } catch {
+      }
+    }
   }
 
   setText(text: string): void {
