@@ -129,3 +129,27 @@ describe('전후 비교', () => {
     expect(speech.meaningChanges.find((change) => change.kind === '말투')?.sentence).toBeUndefined();
   });
 });
+
+describe('본문 밖 숫자는 의미 변경으로 세지 않는다', () => {
+  it('인용 안 숫자가 바뀌면 인용 한 건으로만 짚는다', () => {
+    const changes = detectMeaningLoss('보고서는 "3일 만에 끝났다"고 했다.', '보고서는 "5일 만에 끝났다"고 했다.');
+    expect(changes).toEqual([{ kind: '인용', original: '3일 만에 끝났다' }]);
+  });
+
+  it('인용 밖 본문의 같은 숫자가 바뀌면 그대로 짚는다', () => {
+    const changes = detectMeaningLoss('그는 "3일"이라고 했다. 실제로는 3일 걸렸다.', '그는 "3일"이라고 했다. 실제로는 5일 걸렸다.');
+    expect(changes).toEqual([{ kind: '숫자', original: '3' }]);
+  });
+
+  it('코드 안 숫자와 링크 주소 숫자는 숫자 변경이 아니다', () => {
+    expect(detectMeaningLoss('버전은 `3.2`다.', '버전은 `3.4`다.')).toEqual([]);
+    expect(detectMeaningLoss('자료는 [문서](https://example.com/3)에 있다.', '자료는 [문서](https://example.com/4)에 있다.')).toEqual([]);
+  });
+
+  it('본문 숫자가 바뀌면 인용이 있어도 짚는다', () => {
+    const c = compare('그는 "내일 간다"고 했다. 매출은 30% 늘었다.', '그는 "내일 간다"고 했다. 매출은 40% 늘었다.');
+    expect(c.meaningChanges).toEqual([
+      { kind: '숫자', original: '30', sentence: { index: 2, before: '매출은 30% 늘었다.', after: '매출은 40% 늘었다.' } },
+    ]);
+  });
+});

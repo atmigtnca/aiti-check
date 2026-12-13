@@ -1,3 +1,4 @@
+import { intersectHidden, scanMarkup } from '../engine/markdown';
 import { type AnalysisResult, analyze } from '../engine/pipeline';
 import { lexiconEntries, LexiconRuleAdapter } from '../engine/rules/lexiconAdapter';
 import type { DocumentWarning, Genre, Rule, Span } from '../engine/types';
@@ -212,10 +213,18 @@ function hasInvertedPair(before: string, after: string): boolean {
   });
 }
 
+function numbersInProse(text: string): string[] {
+  const masked = text.replace(QUOTED, (match) => ' '.repeat(match.length));
+  const hidden = scanMarkup(masked).hidden;
+  return [...masked.matchAll(NUMBER)]
+    .filter((match) => !intersectHidden(hidden, match.index ?? 0, (match.index ?? 0) + match[0].length))
+    .map((match) => match[0]);
+}
+
 export function detectMeaningLoss(before: string, after: string): MeaningChange[] {
   const out: MeaningChange[] = [];
-  const pool = (after.match(NUMBER) ?? []).map(canonicalNumber);
-  for (const n of before.match(NUMBER) ?? []) {
+  const pool = numbersInProse(after).map(canonicalNumber);
+  for (const n of numbersInProse(before)) {
     const i = pool.indexOf(canonicalNumber(n));
     if (i >= 0) pool.splice(i, 1);
     else out.push({ kind: '숫자', original: n });
