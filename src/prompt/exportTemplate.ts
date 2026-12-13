@@ -5,6 +5,7 @@ import { repeatedRules } from '../engine/ruleFrequency';
 import { ruleScoreImpacts } from '../engine/scoreImpact';
 import type { DocumentWarning } from '../engine/types';
 import { type FixGroup, type RewritePrompt, type Target, fixGroups } from './promptBuilder';
+import { hasProtectedFacts, protectedFactLines, protectedFacts } from './protectedFacts';
 import { ruleBriefs } from './ruleBrief';
 
 export abstract class ExportTemplate<T, I> {
@@ -101,6 +102,7 @@ export class PromptExport extends ExportTemplate<RewritePrompt, FixGroup> {
       `장르: ${p.genre} / 강도: ${p.intensity}. ${INTENSITY_LINE[p.intensity]}`,
       '[지킬 것]',
       ...p.preserveRules.map((r) => `- ${r}`),
+      ...protectedFactLines(p.original),
       ...warnings,
       p.items.length
         ? [
@@ -131,10 +133,14 @@ export class PromptExport extends ExportTemplate<RewritePrompt, FixGroup> {
   }
   protected footer(): string {
     const frame = TARGET_FRAMES[this.data.target];
+    const factCheck = hasProtectedFacts(protectedFacts(this.data.original))
+      ? ['- 위에 적은 수치·날짜·인용·영문 표기를 원문 그대로 남겼는가']
+      : [];
     return [
       '[출력 전 확인]',
       '- 위 목록의 항목을 모두 반영했는가',
       ...(this.data.warnings.length ? ['- [문서 전체]의 지시를 함께 반영했는가'] : []),
+      ...factCheck,
       '- 원문에 없는 사실·예시·수치를 더하지 않았는가',
       '- 문장 순서와 말투를 그대로 두었는가',
       '',

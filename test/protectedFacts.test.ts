@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest';
+import { analyze } from '../src/engine/pipeline';
+import { FACT_LIMITS, protectedFactLines, protectedFacts } from '../src/prompt/protectedFacts';
+import { focusPrompt } from '../src/prompt/focusPrompt';
+import { rewritePrompt } from '../src/prompt/rewritePrompt';
+import { PROMPT_QUALITY_SAMPLES } from './promptQualityCorpus';
+
+describe('프롬프트가 지킬 사실 뽑기', () => {
+  it('단위·날짜·범위·소수·어림 부호를 수치 하나로 묶는다', () => {
+    const facts = protectedFacts('지난해 매출은 12% 늘었다. 2019년부터 2023년까지 1,200억 원을 썼다. 오차는 ±3.1%포인트다.');
+    expect(facts.numbers).toEqual(['12%', '2019년', '2023년', '1,200억 원', '±3.1%포인트']);
+  });
+
+  it('시간·거리·개수 단위와 한 자리 수의 단위를 그대로 남긴다', () => {
+    const facts = protectedFacts('0시 10분에 출발해 5킬로를 걸었고, 3가지 안을 비교했다.');
+    expect(facts.numbers).toEqual(['0시', '10분', '5킬로', '3가지']);
+  });
+
+  it('따옴표 모양과 상관없이 인용한 말을 그대로 뽑는다', () => {
+    const facts = protectedFacts('그는 "먼저 확인"이라고 했고, “다음 주”라며 「천천히」를 덧붙였다.');
+    expect(facts.quotes).toEqual(['"먼저 확인"', '“다음 주”', '「천천히」']);
+  });
+
+  it('인용 안의 수치는 인용으로만 남겨 같은 사실을 두 번 적지 않는다', () => {
+    const facts = protectedFacts('그는 "3명이 참석했다"고 말했다.');
+    expect(facts.quotes).toEqual(['"3명이 참석했다"']);
+    expect(facts.numbers).toEqual([]);
+  });
+
+  it('영문 표기는 대문자나 숫자가 든 것만 뽑고 그 안의 숫자를 따로 세지 않는다', () => {
+    const facts = protectedFacts('ESG 경영과 ChatGPT, GPT-4를 함께 봤고 gpt와 ok는 뺐다.');
+    expect(facts.terms).toEqual(['ESG', 'ChatGPT', 'GPT-4']);
+    expect(facts.numbers).toEqual([]);
+  });
+
+  it('같은 값을 한 번만 남기고, 목록 표시용 한 자리 수는 뽑지 않는다', () => {
+    const facts = protectedFacts('1) 첫째는 12%다. 2) 둘째도 12%다. 3) 셋째는 12%다.');
+    expect(facts.numbers).toEqual(['12%']);
+  });
+
+  it('수치·인용·영문 표기가 많은 글도 정해진 개수까지만 적고 나머지 수를 밝힌다', () => {
+    const many = Array.from({ length: 30 }, (_, index) => `${index + 1}%`).join(' ');
+    const facts = protectedFacts(many);
+    expect(facts.numbers).toHaveLength(30);
+    const line = protectedFactLines(many)[0];
+    expect((line.match(/%/g) ?? []).length).toBe(FACT_LIMITS.numbers);
+    expect(line).toContain(`외 ${30 - FACT_LIMITS.numbers}개`);
+  });
+
+  it('이모지 뒤에 오는 인용과 수치도 제자리에서 뽑는다', () => {
+    const facts = protectedFacts('😀 그는 "3명 참석"이라고 했고 12%를 강조했다.');
+    expect(facts.quotes).toEqual(['"3명 참석"']);
+    expect(facts.numbers).toEqual(['12%']);
+  });
+
+  it('지킬 사실이 없는 글에는 빈 줄을 만들지 않는다', () => {
+    expect(protectedFacts('오늘은 비가 온다.')).toEqual({ numbers: [], quotes: [], terms: [] });
+    expect(protectedFactLines('오늘은 비가 온다.')).toEqual([]);
+  });
+});
+
+describe('프롬프트에 지킬 사실 넣기', () => {
+  const doc = '지난해 판매는 12% 늘었다. 담당자는 "지방 국도가 문제"라고 말했다.';
+  const prompt = rewritePrompt(analyze(doc, '보고서'));
+
+  it('[지킬 것]에 원문의 수치와 인용을 그대로 적는다', () => {
+    expect(prompt).toContain('- 원문의 수치·날짜: 12%');
+    expect(prompt).toContain('- 원문의 인용: "지방 국도가 문제"');
+  });
+
+  it('출력 전 확인에 적어 둔 표기를 남겼는지 묻는다', () => {
+    expect(prompt).toContain('- 위에 적은 수치·날짜·인용·영문 표기를 원문 그대로 남겼는가');
+  });
+
+  it('지킬 사실이 없는 글에는 수치·인용 줄과 확인 줄을 넣지 않는다', () => {
+    const plain = rewritePrompt(analyze('결론적으로 이 교육은 효과적입니다.', '일반'));
+    expect(plain).not.toContain('원문의 수치·날짜');
+    expect(plain).not.toContain('원문의 인용');
+    expect(plain).not.toContain('위에 적은 수치');
+  });
+
+  it('한 문장 프롬프트에도 그 문장의 수치와 인용을 적는다', () => {
+    const focus = focusPrompt({ sentence: '매출은 12% 늘었고 "회복"이라는 말도 나왔다.', items: [] });
+    expect(focus).toContain('- 이 문장의 수치·날짜: 12%');
+    expect(focus).toContain('- 이 문장의 인용: "회복"');
+  });
+
+  it('고정 표본의 프롬프트에 붙는 사실 줄은 600자 안쪽이다', () => {
+    for (const sample of PROMPT_QUALITY_SAMPLES) {
+      const lines = protectedFactLines(sample.ai);
+      expect(lines.join('\n').length, sample.label).toBeLessThanOrEqual(600);
+      for (const line of lines) expect(rewritePrompt(analyze(sample.ai, '일반'))).toContain(line);
+    }
+  });
+});
