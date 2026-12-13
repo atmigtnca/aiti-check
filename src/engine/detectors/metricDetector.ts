@@ -1,4 +1,5 @@
 import type { ParagraphNode, SentenceNode } from '../document';
+import { sameEndingRunFor } from '../genre';
 import { describeSentenceNumbers, sentenceRangeOf } from '../sentenceRange';
 import type { DocumentWarning } from '../types';
 import type { DetectContext, Detector, DetectorOutput } from './detector';
@@ -65,7 +66,7 @@ export class MetricDetector implements Detector {
       }
       prev = end;
     }
-    if (maxRun >= t.sameEndingRun) {
+    if (maxRun >= sameEndingRunFor(t, text)) {
       const numbers = Array.from({ length: maxRun }, (_, offset) => bestStart + offset + 1);
       warnings.push({
         id: 'M-SAME-ENDING',

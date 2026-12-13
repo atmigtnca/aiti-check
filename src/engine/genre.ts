@@ -118,3 +118,13 @@ const KITS: Record<Genre, GenreKit> = {
 export function genreKit(genre: Genre): GenreKit {
   return KITS[genre];
 }
+
+const MAIL_CLOSING = /(?:부탁드립니다|감사합니다|감사드립니다|감사하겠습니다|고맙습니다|확인 부탁|회신 부탁|답변 부탁|주시기 바랍니다|주시길 바랍니다|주셔서 감사합니다|주셔서 고맙습니다)[.?!]?\s*$/;
+
+export function hasMailShape(text: string): boolean {
+  return MAIL_CLOSING.test(text.trim());
+}
+
+export function sameEndingRunFor(thresholds: Thresholds, text: string): number {
+  return hasMailShape(text) ? Math.max(thresholds.sameEndingRun, 6) : thresholds.sameEndingRun;
+}
