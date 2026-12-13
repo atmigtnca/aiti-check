@@ -72,6 +72,9 @@ export const WARNING_ACTIONS: Record<string, string> = {
     '평가로만 끝나는 문장은 주장 하나로 줄이고, 남은 주장에는 원문에 있는 구체적인 사실을 붙입니다. 원문에 없는 숫자·사례는 더하지 않습니다.',
   'M-MAIL-FORMULA':
     '인사·감사·요청 문장은 한 번만 남기고, 안내하는 문장에는 일정·수치·담당자 같은 구체적인 정보를 붙입니다. 원문에 없는 사실은 더하지 않습니다.',
+  'M-OPENER': '접속사로 시작하는 문장은 접속사를 지우거나 앞 문장에 이어 붙입니다. 문장 순서는 그대로 둡니다.',
+  'M-REPEAT-WORD': '같은 말이 되풀이된 문장은 두 번째부터 지시어나 구체적인 예로 바꿉니다. 수치와 고유명사는 그대로 둡니다.',
+  'M-META-QUESTION': '답을 유도하는 물음은 지우고 답을 바로 서술합니다. 물음이 필요한 곳이면 원문의 답을 그대로 옮깁니다.',
 };
 
 const withAction = (warning: DocumentWarning): string => [warning.message, WARNING_ACTIONS[warning.id]].filter(Boolean).join(' ');

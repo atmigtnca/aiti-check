@@ -54,14 +54,14 @@ describe('걸린 항목 복사문', () => {
     expect(digest.match(/^  처방: /gm)).toHaveLength(2);
   });
 
-  it('처방이 정해지지 않은 경고는 문구만 남기고 처방 줄을 만들지 않는다', () => {
+  it('같은 말 되풀이 경고에도 처방 줄을 만든다', () => {
     const digest = hitDigest(
       analyze(
         '현대 사회에서 스트레스는 피할 수 없는 문제이다. 많은 사람들이 다양한 방법으로 스트레스를 해소하고 있다. 운동은 스트레스를 줄이는 데 매우 효과적이다.',
       ),
     );
     expect(digest).toContain('- 같은 말 되풀이: ');
-    expect(digest).not.toMatch(/같은 말 되풀이:[^\n]*\n {2}처방:/);
+    expect(digest).toMatch(/같은 말 되풀이:[^\n]*\n {2}처방: 같은 말이 되풀이된 문장은/);
   });
 
   it('걸린 항목과 문서 경고가 모두 없으면 안내만 남는다', () => {
