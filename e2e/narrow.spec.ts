@@ -115,6 +115,12 @@ test.describe('390px 화면', () => {
     await page.getByRole('button', { name: '검사', exact: true }).click();
     await expect(page.getByTestId('score')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    const filterRight = await page.getByTestId('hit-filter').evaluate((element) => element.getBoundingClientRect().right);
+    expect(filterRight).toBeLessThanOrEqual(390);
+    const selectRights = await page.locator('.hit-filter select').evaluateAll((elements) =>
+      elements.map((element) => element.getBoundingClientRect().right),
+    );
+    for (const right of selectRights) expect(right).toBeLessThanOrEqual(390);
     await expectTouchTargets(page);
     await page.getByRole('button', { name: '프롬프트 복사', exact: true }).click();
     await expect(page.getByRole('button', { name: '복사됨' })).toBeVisible();
