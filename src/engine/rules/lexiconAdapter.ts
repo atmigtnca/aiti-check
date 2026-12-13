@@ -94,7 +94,9 @@ function coreStartingMatches(rx: RegExp, text: string, windowStart: number, wind
 
 function findRangesAcrossChunks(rx: RegExp, text: string): MatchRange[] {
   if (text.length <= SCAN_CORE_CHARS + SCAN_OVERLAP_CHARS) {
-    return [...text.matchAll(rx)].map((m) => ({ start: m.index, end: m.index + m[0].length }));
+    return [...text.matchAll(rx)]
+      .filter((m) => m[0].length > 0)
+      .map((m) => ({ start: m.index, end: m.index + m[0].length }));
   }
   const found = new Map<string, MatchRange>();
   for (let core = 0; core < text.length; core += SCAN_CORE_CHARS) {
