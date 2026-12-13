@@ -638,7 +638,10 @@ function invertedPairs(matches: readonly SentenceMatch[]): SentenceMatch[] {
   return found;
 }
 
-function numbersInProse(text: string): string[] {
+const NUMBER_UNIT =
+  /^\s?(%포인트|%p|퍼센트|%|포인트|킬로그램|킬로|미터|그램|시간|개월|학년|달러|원|명|사람|개|곳|대|건|회|번|배|위|점|차|년|월|일|시|분|초|주|톤|kg|km|cm|mm|℃|도)(?=$|[\s,.)!?;:…]|(?:입니다|이다|이며|이고|이었다|이었고|였고|였다|었다|으로|에서|부터|까지|이상|이하|정도|만큼|가량|씩|밖에|나|이나|이|가|은|는|을|를|만|에|의|와|과|도|다|요|로)(?![가-힣]))/;
+
+function numbersInProse(text: string): { raw: string; unit: string | null }[] {
   const masked = text.replace(QUOTED, (match) => ' '.repeat(match.length));
   const hidden = scanMarkup(masked).hidden;
   const found: { index: number; text: string; end: number }[] = [];
@@ -663,7 +666,7 @@ function numbersInProse(text: string): string[] {
     }
   }
   found.sort((a, b) => a.index - b.index);
-  return found.map((entry) => entry.text);
+  return found.map((entry) => ({ raw: entry.text, unit: NUMBER_UNIT.exec(masked.slice(entry.end))?.[1] ?? null }));
 }
 
 const TIME_WORDS =
@@ -739,18 +742,18 @@ function meaningFindings(
   const allAfterIndices = right.map((_, at) => at);
   const looseAfterIndices = allAfterIndices.filter((at) => !pairedAfter.has(at));
   const remainingNumbers = right.map((sentence) =>
-    numbersInProse(sentence).map((raw) => ({ raw, canonical: canonicalNumber(raw) })),
+    numbersInProse(sentence).map(({ raw, unit }) => ({ raw, unit, canonical: canonicalNumber(raw) })),
   );
-  const takeNumber = (canonical: string, targets: readonly number[]): boolean => {
+  const takeNumber = (canonical: string, targets: readonly number[]): { unit: string | null } | null => {
     for (const target of targets) {
       const entries = remainingNumbers[target];
       const index = entries.findIndex((entry) => entry.canonical === canonical);
       if (index >= 0) {
-        entries.splice(index, 1);
-        return true;
+        const [entry] = entries.splice(index, 1);
+        return entry;
       }
     }
-    return false;
+    return null;
   };
   const numberLeftoverByAfter = new Map<number, number>();
   for (let at = 0; at < left.length; at += 1) {
@@ -758,14 +761,29 @@ function meaningFindings(
     if (numbers.length === 0) continue;
     const pair = bestPair.get(at);
     const paired = pair !== undefined && pairSimilarity(pair.before, pair.after) >= MEANING_PAIR_SIMILARITY;
-    for (const raw of numbers) {
+    for (const { raw, unit } of numbers) {
       const canonical = canonicalNumber(raw);
-      const matched = paired
-        ? takeNumber(canonical, [pair.afterIndex]) || takeNumber(canonical, looseAfterIndices)
-        : takeNumber(canonical, allAfterIndices);
-      if (matched) continue;
-      out.push({ kind: '숫자', original: raw, beforeIndex: at, afterIndex: paired ? pair.afterIndex : null });
-      if (pair !== undefined) numberLeftoverByAfter.set(pair.afterIndex, (numberLeftoverByAfter.get(pair.afterIndex) ?? 0) + 1);
+      let matchedUnit: string | null | undefined;
+      let matched = false;
+      if (paired) {
+        const inPair = takeNumber(canonical, [pair!.afterIndex]);
+        if (inPair !== null) {
+          matched = true;
+          matchedUnit = inPair.unit;
+        } else {
+          matched = takeNumber(canonical, looseAfterIndices) !== null;
+        }
+      } else {
+        matched = takeNumber(canonical, allAfterIndices) !== null;
+      }
+      if (!matched) {
+        out.push({ kind: '숫자', original: raw, beforeIndex: at, afterIndex: paired ? pair.afterIndex : null });
+        if (pair !== undefined) numberLeftoverByAfter.set(pair.afterIndex, (numberLeftoverByAfter.get(pair.afterIndex) ?? 0) + 1);
+        continue;
+      }
+      if (matchedUnit !== undefined && unit !== null && matchedUnit !== null && unit !== matchedUnit) {
+        out.push({ kind: '숫자', original: raw + unit, beforeIndex: at, afterIndex: pair!.afterIndex });
+      }
     }
   }
   for (let at = 0; at < right.length; at += 1) {

@@ -463,3 +463,38 @@ describe('방향과 계절 단어는 짝 문장에서 맞댄다', () => {
     ]);
   });
 });
+
+describe('숫자 단위는 짝 문장에서 맞댄다', () => {
+  it('같은 값인데 단위가 명에서 곳으로 바뀌면 짚는다', () => {
+    const c = compare('참가자는 30명이었다. 자료는 준비됐다.', '참가자는 30곳이었다. 자료는 준비됐다.');
+    expect(c.meaningChanges).toEqual([
+      {
+        kind: '숫자',
+        original: '30명',
+        sentence: { index: 1, before: '참가자는 30명이었다.', after: '참가자는 30곳이었다.' },
+      },
+    ]);
+    expect(c.improved).toBe(false);
+  });
+
+  it('퍼센트가 원으로 바뀌면 짚는다', () => {
+    expect(detectMeaningLoss('매출은 30% 늘었다. 비용은 줄었다.', '매출은 30원 늘었다. 비용은 줄었다.')).toContainEqual({
+      kind: '숫자',
+      original: '30%',
+    });
+  });
+
+  it('글자로 풀어 쓴 같은 값과 같은 단위는 짚지 않는다', () => {
+    expect(detectMeaningLoss('학생이 열두 명 모였다. 회의가 길었다.', '학생이 12명 모였다. 회의가 길었다.')).toEqual([]);
+  });
+
+  it('짝 문장에서 단위만 사라지면 짚지 않는다', () => {
+    expect(detectMeaningLoss('매출은 30% 늘었다. 비용은 줄었다.', '매출은 30 늘었다. 비용은 줄었다.')).toEqual([]);
+  });
+
+  it('인용 안 단위가 바뀌면 단위로 두 번 짚지 않고 인용으로만 짚는다', () => {
+    expect(detectMeaningLoss('그는 "30명이 온다"고 했다.', '그는 "30곳이 온다"고 했다.')).toEqual([
+      { kind: '인용', original: '30명이 온다' },
+    ]);
+  });
+});
