@@ -166,6 +166,13 @@ export class MarkdownReportExport extends ExportTemplate<AnalysisResult, Analysi
     this.counted = visibleResult(data, ignored);
   }
 
+  render(): string {
+    const items = this.items();
+    const body = items.length ? items.map((item) => this.item(item)).join('\n') : this.empty();
+    const footer = this.footer();
+    return `${this.header()}\n${body}${footer ? `\n\n${footer}` : ''}`;
+  }
+
   protected header(): string {
     const r = this.counted;
     const lines = ['# AI 티 검사 결과', ''];
