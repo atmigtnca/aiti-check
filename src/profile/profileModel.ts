@@ -46,7 +46,7 @@ function asRecord(value: unknown): Record<string, unknown> {
 
 export function normalizeProfile(raw: Partial<Record<keyof ProfileDraft, unknown>>): ProfileDraft {
   const displayName = typeof raw.displayName === 'string' ? raw.displayName.trim() : '';
-  if (displayName.length > MAX_DISPLAY_NAME_LENGTH) {
+  if ([...displayName].length > MAX_DISPLAY_NAME_LENGTH) {
     throw new ProfileValidationError('displayName', `표시 이름은 ${MAX_DISPLAY_NAME_LENGTH}자까지 쓸 수 있습니다.`);
   }
   return {
@@ -56,10 +56,15 @@ export function normalizeProfile(raw: Partial<Record<keyof ProfileDraft, unknown
   };
 }
 
+function storedDisplayName(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  return [...value.trim()].slice(0, MAX_DISPLAY_NAME_LENGTH).join('');
+}
+
 export function profileFromStored(data: unknown): ProfileFields {
   const stored = asRecord(data);
   const draft = normalizeProfile({
-    displayName: stored.displayName,
+    displayName: storedDisplayName(stored.displayName),
     defaultGenre: stored.defaultGenre,
     defaultTarget: stored.defaultTarget,
   });
