@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import { analyze } from '../src/engine/pipeline';
+import { WARNING_ACTIONS } from '../src/prompt/exportTemplate';
+import { hitDigest } from '../src/prompt/hitDigest';
+import {
+  AI_BLOG_PROSE,
+  HUMAN_BLOG_PROSE,
+  HUMAN_MAIL_PROSE,
+  HUMAN_PARAGRAPH_PROSE,
+  HUMAN_PROSE,
+  HUMAN_REPORTED_PROSE,
+} from './qualityCorpus';
+
+const ENUMERATION =
+  '먼저 속도를 높였습니다. 다음으로 가격을 낮췄습니다. 마지막으로 디자인을 바꿨습니다. 이 변화는 우리 생활에 큰 영향을 줄 것입니다.';
+
+const sequenceWarningsOf = (text: string) => analyze(text).warnings.filter((warning) => warning.id === 'M-SEQUENCE');
+
+describe('순서 표지 열거 문서 경고', () => {
+  it('"먼저·다음으로·마지막으로"로 문장을 시작한 글에서 M-SEQUENCE 경고를 낸다', () => {
+    const warnings = sequenceWarningsOf(ENUMERATION);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0].name).toBe('순서 표지 열거');
+    expect(warnings[0].value).toBe(3);
+    expect(warnings[0].message).toContain('순서 표지');
+  });
+
+  it('재테크 블로그 표본처럼 실제 AI 글의 세 표지를 순서대로 쓰면 경고한다', () => {
+    expect(sequenceWarningsOf(AI_BLOG_PROSE[1]).map((warning) => warning.value)).toEqual([3]);
+  });
+
+  it('한 문장 안에 표지가 나란히 있는 글에서는 경고하지 않는다', () => {
+    expect(sequenceWarningsOf('먼저 아이를 씻기고, 다음으로 이를 닦고, 마지막으로 책을 읽어 주었다.')).toEqual([]);
+  });
+
+  it('문장 중간에 있는 표지로는 경고하지 않는다', () => {
+    expect(sequenceWarningsOf('속도를 먼저 높였습니다. 가격을 다음으로 낮췄습니다. 디자인을 마지막으로 바꿨습니다.')).toEqual(
+      [],
+    );
+  });
+
+  it('표지 순서가 뒤집힌 글에서는 경고하지 않는다', () => {
+    expect(sequenceWarningsOf('마지막으로 디자인을 바꿨습니다. 먼저 속도를 높였습니다. 다음으로 가격을 낮췄습니다.')).toEqual(
+      [],
+    );
+  });
+
+  it('시작 표지와 중간 표지만 있는 글에서는 경고하지 않는다', () => {
+    expect(sequenceWarningsOf('먼저 속도를 높였습니다. 다음으로 가격을 낮췄습니다. 품질을 확인했습니다.')).toEqual([]);
+  });
+
+  it('사람이 쓴 표본 서른두 편에서는 순서 표지 경고를 내지 않는다', () => {
+    const people = [
+      ...HUMAN_PROSE,
+      ...HUMAN_BLOG_PROSE,
+      ...HUMAN_MAIL_PROSE,
+      ...HUMAN_PARAGRAPH_PROSE,
+      ...HUMAN_REPORTED_PROSE,
+    ];
+    expect(people).toHaveLength(32);
+    expect(people.flatMap((text) => sequenceWarningsOf(text))).toEqual([]);
+  });
+
+  it('복사문 경고 줄에 순서 표지를 지우라는 처방을 붙인다', () => {
+    const result = analyze(ENUMERATION);
+    expect(hitDigest(result)).toContain(`처방: ${WARNING_ACTIONS['M-SEQUENCE']}`);
+  });
+});
