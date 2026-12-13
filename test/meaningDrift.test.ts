@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { compare, detectMeaningLoss } from '../src/compare/compare';
-import { ANTONYM_FLIPS, ANTONYM_KEPT, ANTONYM_SHIFTED, MEANING_KEPT, POLARITY_FLIPS, POLARITY_SHIFTED, SHIFTED_KEPT } from './meaningCorpus';
+import { ANTONYM_FLIPS, ANTONYM_KEPT, ANTONYM_SHIFTED, ANTONYM_SIZE_FLIPS, ANTONYM_SIZE_KEPT, MEANING_KEPT, POLARITY_FLIPS, POLARITY_SHIFTED, SHIFTED_KEPT } from './meaningCorpus';
 
 function polarityChanges(pair: { before: string; after: string }) {
   return detectMeaningLoss(pair.before, pair.after).filter((change) => change.kind === '부정');
@@ -74,6 +74,16 @@ describe('의미 변경 의심: 반대말', () => {
 
   it('뜻이 그대로인 반대말 표본 6쌍은 짚지 않는다', () => {
     expect(ANTONYM_KEPT.filter((pair) => antonymChanges(pair).length > 0)).toHaveLength(0);
+  });
+
+  it('크기가 커졌다/작아졌다·벌어졌다/좁혀졌다로 뒤집힌 표본 6쌍을 모두 짚고 방향을 적는다', () => {
+    expect(ANTONYM_SIZE_FLIPS.filter((pair) => antonymChanges(pair).length > 0)).toHaveLength(6);
+    expect(antonymChanges(ANTONYM_SIZE_FLIPS[0])).toEqual([{ kind: '부정', original: '커졌다 → 작아졌다' }]);
+    expect(antonymChanges(ANTONYM_SIZE_FLIPS[5])).toEqual([{ kind: '부정', original: '작아졌다 → 커졌다' }]);
+  });
+
+  it('크기 변화가 같은 방향인 표본 5쌍은 짚지 않는다', () => {
+    expect(ANTONYM_SIZE_KEPT.filter((pair) => antonymChanges(pair).length > 0)).toHaveLength(0);
   });
 
   it('반대말이 뒤집히면 점수가 줄어도 개선으로 치지 않고 그 문장을 짝지어 보여 준다', () => {

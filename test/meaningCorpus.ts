@@ -78,3 +78,20 @@ export const SHIFTED_KEPT: MeaningPair[] = [
   { before: '실효가 없다는 평가가 많다. 예산은 확정되지 않았다.', after: '평가가 이어졌다. 실효가 없다는 평가가 많다. 예산은 확정되지 않았다.' },
   { before: '지난해 판매는 12% 늘었다.', after: '올해 재고는 12% 줄었다. 지난해 판매는 12% 늘었다.' },
 ];
+
+export const ANTONYM_SIZE_FLIPS: MeaningPair[] = [
+  { before: '두 회사의 격차는 지난해보다 커졌다.', after: '두 회사의 격차는 지난해보다 작아졌다.' },
+  { before: '도시와 농촌의 소득 격차가 벌어졌다.', after: '도시와 농촌의 소득 격차가 좁혀졌다.' },
+  { before: '시장 규모는 꾸준히 커졌다.', after: '시장 규모는 꾸준히 작아졌다.' },
+  { before: '문제가 생각보다 빨리 커졌다.', after: '문제가 생각보다 빨리 작아졌다.' },
+  { before: '세대 간 인식 차이가 벌어지고 있다.', after: '세대 간 인식 차이가 좁혀지고 있다.' },
+  { before: '두 팀의 실력 차는 좁혀졌다.', after: '두 팀의 실력 차는 벌어졌다.' },
+];
+
+export const ANTONYM_SIZE_KEPT: MeaningPair[] = [
+  { before: '격차가 커졌다.', after: '격차가 더 벌어졌다.' },
+  { before: '시장이 작아졌다.', after: '시장이 줄어들었다.' },
+  { before: '문제가 커졌지만 대응도 빨라졌다.', after: '문제는 커졌지만 대응도 빨라졌다.' },
+  { before: '작은 마을에 큰 공장이 들어섰다.', after: '조그만 마을에 큰 공장이 들어섰다.' },
+  { before: '격차가 벌어지는 대신 비용은 줄었다.', after: '격차가 커지는 대신 비용은 줄었다.' },
+];
