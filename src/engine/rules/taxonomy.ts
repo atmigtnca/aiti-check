@@ -239,6 +239,15 @@ export const TAXONOMY_PATTERNS: TaxonomyPattern[] = [
     minCount: 1,
   },
   {
+    id: 'D-14',
+    name: '영향 전망 상투어',
+    severity: 'S2',
+    prescription: '"깊은 영향을 미칠 것으로 예상된다" 대신 무엇이 얼마나 달라졌는지 수치와 사례로 쓴다. 예측이면 누가 언제 무엇을 근거로 보는지 밝힌다.',
+    regex: '(?:깊은|막대한|지대한|큰)\\s?영향(?:을|이)?\\s?(?:미칠|미친|끼칠|끼친)\\s?것으로\\s?(?:예상|전망|판단|기대)(?:된다|됩니다)',
+    scope: 'each',
+    minCount: 1,
+  },
+  {
     id: 'D-12',
     name: '내용 없는 반론 문패',
     severity: 'S2',
