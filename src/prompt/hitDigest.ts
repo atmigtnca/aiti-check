@@ -1,7 +1,10 @@
 import { visibleResult } from '../engine/ignored';
 import type { AnalysisResult } from '../engine/pipeline';
 import { WARNING_ACTIONS } from './exportTemplate';
-import { fixGroups, fixItemsFrom, spanKey } from './promptBuilder';
+import { fixGroups, fixItemsFrom, spanKey, type FixItem } from './promptBuilder';
+import { ruleBriefs } from './ruleBrief';
+
+export const HIT_DIGEST_CHAR_MAX = 30_000;
 
 export function hasDigestItems(result: AnalysisResult, ignored: ReadonlySet<string> = new Set()): boolean {
   return result.warnings.length > 0 || fixItemsFrom(result, ignored).length > 0;
@@ -42,7 +45,28 @@ export function hitDigest(result: AnalysisResult, ignored: ReadonlySet<string> =
       return `문장 ${group.sentence} — "${group.sentenceText}"\n${lines.join('\n')}`;
     })
     .join('\n\n');
-  return `${header}\n\n${body}${warnings}`;
+  const full = `${header}\n\n${body}${warnings}`;
+  if (full.length <= HIT_DIGEST_CHAR_MAX) return full;
+  return summarizedDigest(header, warnings, items);
+}
+
+function summarizedDigest(header: string, warnings: string, items: readonly FixItem[]): string {
+  const briefs = ruleBriefs(items);
+  const intro = `작업 목록이 길어 ${items.length}개 항목을 규칙 ${briefs.length}가지로 묶었습니다.`;
+  const lines = [intro];
+  let used = header.length + intro.length + warnings.length + 2;
+  for (const brief of briefs) {
+    const score = `${brief.count}곳 ${brief.points}점`;
+    const line = brief.prescriptions.length ? `- ${brief.ruleName} ${score}: ${brief.prescriptions.join(' / ')}` : `- ${brief.ruleName} ${score}`;
+    const remaining = briefs.length - lines.length + 1;
+    const tail = remaining > 1 ? `\n- 외 ${remaining - 1}개 규칙` : '';
+    if (used + line.length + tail.length + 1 > HIT_DIGEST_CHAR_MAX) break;
+    lines.push(line);
+    used += line.length + 1;
+  }
+  const omitted = briefs.length - lines.length + 1;
+  if (omitted > 0) lines.push(`- 외 ${omitted}개 규칙`);
+  return `${header}\n\n${lines.join('\n')}${warnings}`;
 }
 
 function warningAction(id: string): string {
