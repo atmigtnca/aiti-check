@@ -17,11 +17,18 @@ export interface PatternInsertion {
   readonly caret: number;
 }
 
+function boundedIndex(value: number, fallback: number, length: number): number {
+  if (!Number.isFinite(value)) return fallback;
+  return Math.max(0, Math.min(Math.trunc(value), length));
+}
+
 export function insertPatternSnippet(value: string, snippet: string, start: number, end: number): PatternInsertion {
-  const from = Math.max(0, Math.min(start, value.length));
-  const to = Math.max(from, Math.min(end, value.length));
+  const text = typeof value === 'string' ? value : '';
+  const insertion = typeof snippet === 'string' ? snippet : '';
+  const from = boundedIndex(start, text.length, text.length);
+  const to = Math.max(from, boundedIndex(end, from, text.length));
   return {
-    pattern: value.slice(0, from) + snippet + value.slice(to),
-    caret: from + snippet.length,
+    pattern: text.slice(0, from) + insertion + text.slice(to),
+    caret: from + insertion.length,
   };
 }
