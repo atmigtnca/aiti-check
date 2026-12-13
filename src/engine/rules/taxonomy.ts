@@ -54,7 +54,7 @@ export const TAXONOMY_PATTERNS: TaxonomyPattern[] = [
   {
     id: 'A-19',
     name: '이중 조사 결합',
-    severity: 'S2',
+    severity: 'S3',
     prescription: '조사를 하나로 줄이거나 절로 풀어 쓴다. 예) "학교에서의 생활" → "학교 생활", "학교에서 지내는 일".',
     regex: '[가-힣](?:으로부터|로부터|에서|에로|으로|에)의(?![가-힣])',
     scope: 'each',
