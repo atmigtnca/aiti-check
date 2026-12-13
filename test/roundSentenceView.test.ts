@@ -110,6 +110,17 @@ describe('회차 문장 비교', () => {
     expect(view.rows[0]?.before).toContain('둘째 문장입니다.');
   });
 
+  it('글이 문자열이 아니면 빈 글로 보고 비교한다', () => {
+    const added = roundSentenceView(null as unknown as string, '새로 생긴 문장이다.');
+    expect(added.total).toBe(1);
+    expect(added.rows[0]).toMatchObject({ kind: '더함', afterNumber: 1 });
+    const numeric = roundSentenceView('남는 문장이다.', 42 as unknown as string);
+    expect(numeric.rows[0]).toMatchObject({ kind: '지움', beforeNumber: 1 });
+    const empty = roundSentenceView(undefined as unknown as string, undefined as unknown as string);
+    expect(empty.total).toBe(0);
+    expect(empty.summary).toBe('바뀐 문장 0개 · 그대로 0개');
+  });
+
   it('코드 블록 안만 바뀌면 바뀐 행이 없다', () => {
     const view = roundSentenceView(
       '첫 문장입니다. 둘째 문장입니다.\n\n```\n코드입니다\n```',
