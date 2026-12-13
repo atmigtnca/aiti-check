@@ -171,18 +171,28 @@ function nounStems(sentence: string): string[] {
 function repeatedNoun(paragraphs: readonly ParagraphNode[], minSentences: number, proseNumber: ReadonlyMap<SentenceNode, number>): RepeatedNoun | null {
   let best: RepeatedNoun | null = null;
   for (const paragraph of paragraphs) {
-    const hits = new Map<string, Set<number>>();
+    const hits = new Map<string, { local: number; number: number }[]>();
+    let localIndex = -1;
     for (const sentence of paragraph.sentences) {
       if (sentence.visible === '') continue;
+      localIndex += 1;
       const number = proseNumber.get(sentence)!;
       for (const stem of nounStems(sentence.visible)) {
-        const seen = hits.get(stem) ?? new Set<number>();
-        seen.add(number);
+        const seen = hits.get(stem) ?? [];
+        if (seen[seen.length - 1]?.local !== localIndex) seen.push({ local: localIndex, number });
         hits.set(stem, seen);
       }
     }
     for (const [stem, seen] of hits) {
-      if (seen.size >= minSentences && (!best || seen.size > best.sentences)) best = { stem, sentences: seen.size, numbers: [...seen] };
+      let runStart = 0;
+      for (let at = 1; at <= seen.length; at += 1) {
+        if (at < seen.length && seen[at].local === seen[at - 1].local + 1) continue;
+        const run = seen.slice(runStart, at);
+        if (run.length >= minSentences && (!best || run.length > best.sentences)) {
+          best = { stem, sentences: run.length, numbers: run.map((hit) => hit.number) };
+        }
+        runStart = at;
+      }
     }
   }
   return best;
