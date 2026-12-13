@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { compare, detectMeaningLoss } from '../src/compare/compare';
-import { ANTONYM_AHEAD_FLIPS, ANTONYM_AHEAD_KEPT, ANTONYM_FARTHER_SHIFTED, ANTONYM_FAR_SHIFTED, ANTONYM_FLIPS, ANTONYM_KEPT, ANTONYM_SHADOWED, ANTONYM_SHIFTED, ANTONYM_SHORT_FLIPS, ANTONYM_SHORT_KEPT, ANTONYM_SIZE_FLIPS, ANTONYM_SIZE_KEPT, FARTHER_SHIFTED_KEPT, FAR_SHIFTED_KEPT, MEANING_KEPT, MULTI_POLARITY_FLIPS, MULTI_POLARITY_KEPT, NEGATION_WORD_FLIPS, NEGATION_WORD_KEPT, POLARITY_FLIPS, POLARITY_SHIFTED, SHIFTED_KEPT } from './meaningCorpus';
+import { ANTONYM_AHEAD_FLIPS, ANTONYM_AHEAD_KEPT, ANTONYM_FARTHER_SHIFTED, ANTONYM_FAR_SHIFTED, ANTONYM_FLIPS, ANTONYM_KEPT, ANTONYM_SHADOWED, ANTONYM_SHIFTED, ANTONYM_SHORT_FLIPS, ANTONYM_SHORT_KEPT, ANTONYM_SIZE_FLIPS, ANTONYM_SIZE_KEPT, FARTHER_SHIFTED_KEPT, FAR_SHIFTED_KEPT, MEANING_KEPT, MULTI_POLARITY_FLIPS, MULTI_POLARITY_KEPT, NEGATION_RUDE_FLIPS, NEGATION_RUDE_KEPT, NEGATION_WORD_FLIPS, NEGATION_WORD_KEPT, POLARITY_FLIPS, POLARITY_SHIFTED, SHIFTED_KEPT } from './meaningCorpus';
 
 function polarityChanges(pair: { before: string; after: string }) {
   return detectMeaningLoss(pair.before, pair.after).filter((change) => change.kind === '부정');
@@ -65,6 +65,16 @@ describe('의미 변경 의심: 부정 표현', () => {
   it('없애다·못지않게·못생긴 낱말 속 표지는 부정으로 세지 않는다', () => {
     expect(NEGATION_WORD_KEPT.filter((pair) => polarityChanges(pair).length > 0)).toHaveLength(0);
     expect(NEGATION_WORD_FLIPS.filter((pair) => polarityChanges(pair).length > 0)).toHaveLength(3);
+  });
+
+  it('못하게 굴다·못되게 대하다처럼 무례함을 뜻하는 꼴은 부정으로 세지 않는다', () => {
+    expect(NEGATION_RUDE_KEPT.filter((pair) => polarityChanges(pair).length > 0)).toHaveLength(0);
+    expect(detectMeaningLoss('그는 못하게 굴었다.', '그는 무례하게 굴었다.')).toEqual([]);
+  });
+
+  it('못하게 했다·못 가게 했다처럼 행동을 막는 못은 그대로 부정으로 센다', () => {
+    expect(NEGATION_RUDE_FLIPS.filter((pair) => polarityChanges(pair).length > 0)).toHaveLength(5);
+    expect(polarityChanges(NEGATION_RUDE_FLIPS[0])).toEqual([{ kind: '부정', original: '1곳 → 2곳' }]);
   });
 });
 

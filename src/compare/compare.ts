@@ -163,7 +163,7 @@ function speechLevelOf(text: string): '존댓말' | '반말' | '섞임' {
   return '섞임';
 }
 
-const NEGATION_CUE = /않|못(?!\s*지\s*않|생)|아니|없(?!애|앴|앤)/g;
+const NEGATION_CUE = /않|못(?!\s*지\s*않|생|\s*(?:하게|되게)\s*(?:굴|대하|대했|말하|말했|응대|행동하|행동했|대접하|대접했))|아니|없(?!애|앴|앤)/g;
 
 function negationCueCount(text: string): number {
   return (text.replace(QUOTED, ' ').match(NEGATION_CUE) ?? []).length;

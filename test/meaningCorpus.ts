@@ -144,6 +144,27 @@ export const NEGATION_WORD_KEPT: MeaningPair[] = [
   { before: '오염 물질을 없애는 방법을 찾았다.', after: '오염 물질을 제거하는 방법을 찾았다.' },
 ];
 
+export const NEGATION_RUDE_KEPT: MeaningPair[] = [
+  { before: '그는 못하게 굴었다.', after: '그는 무례하게 굴었다.' },
+  { before: '그는 못되게 굴었다.', after: '그는 무례하게 굴었다.' },
+  { before: '그는 못되게 대했다.', after: '그는 무례하게 대했다.' },
+  { before: '그는 못하게 대했다.', after: '그는 무례하게 대했다.' },
+  { before: '그녀는 못하게 말했다.', after: '그녀는 무례하게 말했다.' },
+  { before: '그는 못된 말을 했다.', after: '그는 무례한 말을 했다.' },
+  { before: '그는 못할 짓을 했다.', after: '그는 무례한 짓을 했다.' },
+  { before: '어른을 못되게 대했다.', after: '어른을 무례하게 대했다.' },
+  { before: '그는 못하게 응대했다.', after: '그는 무례하게 응대했다.' },
+  { before: '그는 못되게 행동했다.', after: '그는 무례하게 행동했다.' },
+];
+
+export const NEGATION_RUDE_FLIPS: MeaningPair[] = [
+  { before: '나가지 못하게 했다.', after: '나가지 못하게 하지 않았다.' },
+  { before: '그는 못하게 했다.', after: '그는 하게 했다.' },
+  { before: '그는 나가지 못하게 말했다.', after: '그는 나가지 못하게 하지 않았다.' },
+  { before: '그는 못 가게 했다.', after: '그는 가게 했다.' },
+  { before: '그 일을 못 했다.', after: '그 일을 잘했다.' },
+];
+
 export const NEGATION_WORD_FLIPS: MeaningPair[] = [
   { before: '그는 쓰레기를 없애지 않았다.', after: '그는 쓰레기를 없애 버렸다.' },
   { before: '그는 끝내 가지 못했다.', after: '그는 끝내 갔다.' },
