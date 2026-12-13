@@ -11,12 +11,20 @@ export interface ListCriteria {
 
 const QUERY_DISPLAY_LIMIT = 40;
 const QUERY_WHITESPACE = /[\s\x00-\x1f\x7f]+/gu;
+const QUERY_INVISIBLE = /\p{Cf}/gu;
+const QUERY_JOINERS = new Set([String.fromCodePoint(0x200c), String.fromCodePoint(0x200d)]);
+const QUERY_QUOTES = /[“”]/g;
+const graphemeSegmenter = new Intl.Segmenter('ko', { granularity: 'grapheme' });
 
 function shownQuery(query: string): string {
-  const folded = query.replace(QUERY_WHITESPACE, ' ').trim();
-  const chars = [...folded];
-  if (chars.length <= QUERY_DISPLAY_LIMIT) return folded;
-  return `${chars.slice(0, QUERY_DISPLAY_LIMIT).join('')}…`;
+  const folded = query
+    .replace(QUERY_INVISIBLE, (char) => (QUERY_JOINERS.has(char) ? char : ''))
+    .replace(QUERY_WHITESPACE, ' ')
+    .trim()
+    .replace(QUERY_QUOTES, '"');
+  const graphemes = [...graphemeSegmenter.segment(folded)].map((part) => part.segment);
+  if (graphemes.length <= QUERY_DISPLAY_LIMIT) return folded;
+  return `${graphemes.slice(0, QUERY_DISPLAY_LIMIT).join('')}…`;
 }
 
 export function listCriteria({ query, genre, grade, sort }: ListCriteria): string {
