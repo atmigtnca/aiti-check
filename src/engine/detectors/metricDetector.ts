@@ -38,7 +38,7 @@ export class MetricDetector implements Detector {
     const connectives = text.match(CONNECTIVE)?.length ?? 0;
     const withComma = text.match(CONNECTIVE_COMMA)?.length ?? 0;
     const connRatio = connectives === 0 ? 0 : withComma / connectives;
-    if (withComma >= 2 && connRatio > t.connectiveCommaRatio) {
+    if (withComma >= 3 && connRatio > t.connectiveCommaRatio) {
       warnings.push({ id: 'M-CONN-COMMA', name: '연결어미 뒤 쉼표 비율', value: round(connRatio), message: `연결어미 ${connectives}개 중 ${withComma}개 뒤에 쉼표가 있습니다.` });
     }
 
