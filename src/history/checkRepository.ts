@@ -16,8 +16,16 @@ export interface CheckRepository {
 }
 
 export function describeCheckError(error: unknown): string {
-  if (error instanceof CheckValidationError) return error.message;
-  if (error instanceof RoundValidationError) return error.message;
-  if (error instanceof CheckStoreError) return error.message;
+  try {
+    if (
+      error instanceof CheckValidationError ||
+      error instanceof RoundValidationError ||
+      error instanceof CheckStoreError
+    ) {
+      return typeof error.message === 'string' && error.message !== '' ? error.message : GENERIC_STORE_MESSAGE;
+    }
+  } catch {
+    return GENERIC_STORE_MESSAGE;
+  }
   return GENERIC_STORE_MESSAGE;
 }
