@@ -50,6 +50,15 @@ describe('장르별 패턴 문턱', () => {
     expect(hitsOf(D2_SINGLE, '일반', 'D-2')).toHaveLength(1);
   });
 
+  it('논문에서는 의의 과장이 한 번이면 걸리지 않고 두 번이면 걸린다', () => {
+    expect(hitsOf(D2_SINGLE, '논문', 'D-2')).toEqual([]);
+    expect(hitsOf(D2_DOUBLE, '논문', 'D-2')).toHaveLength(2);
+  });
+
+  it('논문에서는 주목할 만하다는 의의 과장이 한 번이면 걸리지 않는다', () => {
+    expect(hitsOf('향가 연구에서 주목할 만하다. 자료를 더 모은다.', '논문', 'D-2')).toEqual([]);
+  });
+
   it('보고서에서는 추측 종결이 두 번이면 걸리지 않고 세 번이면 걸린다', () => {
     expect(hitsOf(G1_TWICE, '보고서', 'G-1')).toEqual([]);
     expect(hitsOf(G1_THRICE, '보고서', 'G-1')).toHaveLength(3);
