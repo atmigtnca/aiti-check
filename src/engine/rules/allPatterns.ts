@@ -1,6 +1,12 @@
 import { CLAIM_PATTERNS } from './claimPatterns';
 import { CLOSING_PATTERNS } from './closingPatterns';
 import type { PatternSpec } from './patternSpec';
+import { PROMO_PROSE_PATTERNS } from './promoProsePatterns';
 import { TAXONOMY_PATTERNS } from './taxonomy';
 
-export const ALL_PATTERNS: PatternSpec[] = [...TAXONOMY_PATTERNS, ...CLAIM_PATTERNS, ...CLOSING_PATTERNS];
+export const ALL_PATTERNS: PatternSpec[] = [
+  ...TAXONOMY_PATTERNS,
+  ...CLAIM_PATTERNS,
+  ...CLOSING_PATTERNS,
+  ...PROMO_PROSE_PATTERNS,
+];
