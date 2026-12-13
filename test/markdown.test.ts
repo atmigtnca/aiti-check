@@ -205,6 +205,25 @@ describe('마크다운 본문 경계', () => {
     expect(analyze('&lt;pre&gt;본문입니다.').bodyChars).toBe('<pre>본문입니다.'.length);
   });
 
+  it('template과 textarea 안 글자는 본문으로 세지 않는다', () => {
+    const templated = analyze('<template>' + flagged + '</template> 본문입니다.');
+    expect(templated.doc.prose()).toBe('본문입니다.');
+    expect(templated.spans).toEqual([]);
+    expect(analyze('<textarea rows="3">' + flagged + '</textarea> 본문입니다.').doc.prose()).toBe('본문입니다.');
+    expect(analyze('<textarea rows="3">' + flagged).doc.prose()).toBe('');
+    const after = analyze('<template>숨은 글자입니다.</template>\n\n' + flagged);
+    expect(after.spans.map((span) => span.ruleId)).toContain('AST-35');
+    expect(after.bodyChars).toBe(flagged.replace(/\s/g, '').length);
+    expect(analyze('<template><template>숨은 글자입니다.</template></template> 본문입니다.').doc.prose()).toBe('본문입니다.');
+  });
+
+  it('== 강조 표지는 벗기고 안 글자는 본문으로 읽는다', () => {
+    const result = analyze('==' + flagged + '==');
+    expect(result.doc.proseSentences().map((sentence) => sentence.visible)).toEqual([flagged]);
+    expect(result.bodyChars).toBe(flagged.replace(/\s/g, '').length);
+    expect(result.spans.map((span) => span.ruleId)).toContain('AST-35');
+  });
+
   it('닫는 태그가 없는 코드 요소는 문서 끝까지 본문에서 뺀다', () => {
     const unclosed = '<pre>\n' + flagged + '\n\n본문입니다.';
     const result = analyze(unclosed);

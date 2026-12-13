@@ -14,7 +14,7 @@ export interface MarkupScan {
 const INLINE_CODE_RUN = '`';
 const HTML_TAG_NAME_START = /[A-Za-z]/;
 const HTML_TAG_LIMIT = 2000;
-const CODE_ELEMENT_OPEN = /<(pre|code|script|style)\b[^<>]*>/gi;
+const CODE_ELEMENT_OPEN = /<(pre|code|script|style|template|textarea)\b[^<>]*>/gi;
 const IMAGE = /!\[[^\]\n]*\]\([^)\n]*\)/g;
 const LINK_TARGET_FALLBACK = /\]\([^)\n]*\)/g;
 const REFERENCE_TARGET = /\]\[[^\]\n]*\]/g;
@@ -36,7 +36,7 @@ const MARKERS = [
   /^[ \t]*(?:>[ \t]?)+/gm,
   /^ {0,3}#{1,6}[ \t]+/gm,
   /^[ \t]*(?:[-*+]|\d{1,3}[.)])(?:[ \t]+|$)/gm,
-  /\*\*|__|~~|\*/g,
+  /==|\*\*|__|~~|\*/g,
   /[[\]]/g,
 ];
 const ESCAPES = /\\([\\`*_{}[\]()#+\-.!>~|])/g;
