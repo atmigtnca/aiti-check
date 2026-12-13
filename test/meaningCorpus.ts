@@ -95,3 +95,8 @@ export const ANTONYM_SIZE_KEPT: MeaningPair[] = [
   { before: '작은 마을에 큰 공장이 들어섰다.', after: '조그만 마을에 큰 공장이 들어섰다.' },
   { before: '격차가 벌어지는 대신 비용은 줄었다.', after: '격차가 커지는 대신 비용은 줄었다.' },
 ];
+
+export const ANTONYM_SHADOWED: MeaningPair[] = [
+  { before: '매출이 30% 늘었다.', after: '매출이 30% 줄었다. 매출이 30% 늘었다.' },
+  { before: '이 시스템의 처리 속도는 빠르다.', after: '이 시스템은 느리다. 이 시스템의 처리 속도는 빠르다.' },
+];
