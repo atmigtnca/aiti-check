@@ -30,7 +30,8 @@ export function detailHits(record: StoredHits, sentences: readonly SentenceSpans
 
 export function hitCountNotice(hits: DetailHits): string {
   if (hits.source === 'stored') {
-    return `저장할 때 ${hits.storedCount}곳이 걸렸고 지금 규칙으로는 걸리는 곳이 없습니다. 저장 당시 목록을 보여 줍니다.`;
+    const head = `저장할 때 ${hits.storedCount}곳이 걸렸고 지금 규칙으로는 걸리는 곳이 없습니다. 저장 당시 목록을 보여 줍니다.`;
+    return hits.hits.length < hits.storedCount ? `${head} 저장 당시 상위 ${hits.hits.length}곳만 남겼습니다.` : head;
   }
   if (hits.storedCount === hits.currentCount) return `지금 규칙으로 ${hits.currentCount}곳이 걸렸습니다.`;
   return `저장할 때는 ${hits.storedCount}곳, 지금 규칙으로는 ${hits.currentCount}곳입니다. 규칙이 바뀌었을 수 있습니다.`;
