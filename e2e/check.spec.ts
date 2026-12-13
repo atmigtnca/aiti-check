@@ -89,14 +89,15 @@ test('검사, 원문 수정 시 결과 잠금, 다시 검사, 프롬프트 복�
   await expect(hitRow).toContainText(/[0-9]+개/);
   await expect(hitRow).toContainText('0개');
   await expect(hitRow).toContainText(/-[0-9]+개/);
-  await expect(page.getByTestId('compare-remaining')).toContainText('고친 글에 남은 AI 티가 없습니다.');
-  await expect(page.getByRole('button', { name: '남은 곳 프롬프트 복사' })).toHaveCount(0);
+  await expect(page.getByTestId('compare-remaining')).toContainText('문장별 지적은 없지만 문서 경고 1건이 남았습니다.');
+  await expect(page.getByTestId('compare-remaining')).toContainText('구체적 근거 없는 단언');
+  await expect(page.getByRole('button', { name: '남은 곳 프롬프트 복사' })).toHaveCount(1);
   await page.getByRole('button', { name: '비교 결과 복사' }).click();
   await expect(page.getByText('비교 결과를 복사했습니다.')).toBeVisible();
   const compareText = await page.evaluate(() => navigator.clipboard.readText());
   expect(compareText).toContain('AI 티 전후 비교');
   expect(compareText).toContain('판정: 개선');
-  expect(compareText).toContain('고친 글에 남은 AI 티: 없음');
+  expect(compareText).toContain('고친 글에 남은 AI 티: 문장별 없음 · 문서 경고 1건(구체적 근거 없는 단언)');
   await page.screenshot({ path: `${SHOTS}/11-check-04-compared.png`, fullPage: true });
 
   await page.getByLabel('고친 글').fill('이 문제에 있어 중요하다. 결론적으로 설계에서 핵심이다.');

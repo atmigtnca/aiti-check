@@ -21,7 +21,8 @@ describe('전후 비교 복사문', () => {
     );
     expect(digest).toContain('줄어든 항목:');
     expect(digest).toContain('A-3');
-    expect(digest).toContain('고친 글에 남은 AI 티: 없음');
+    expect(digest).toContain(`고친 글에 남은 AI 티: 문장별 없음 · 문서 경고 ${comparison.after.warnings.length}건(`);
+    for (const warning of comparison.after.warnings) expect(digest).toContain(warning.name);
   });
 
   it('남은 규칙이 있으면 건수와 횟수를 적고, 의미 변경·새 티도 함께 적는다', () => {
