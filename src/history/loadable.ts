@@ -1,3 +1,5 @@
+const FALLBACK_MESSAGE = '불러오지 못했습니다. 잠시 후 다시 시도해 주세요.';
+
 export type LoadState<T> =
   | { status: 'loading' }
   | { status: 'ready'; value: T }
@@ -16,6 +18,7 @@ export class LoadableResource<T> {
   getState = (): LoadState<T> => this.state;
 
   subscribe = (listener: () => void): (() => void) => {
+    if (typeof listener !== 'function') return () => undefined;
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   };
@@ -27,13 +30,19 @@ export class LoadableResource<T> {
       const value = await this.read();
       if (run === this.runId) this.emit({ status: 'ready', value });
     } catch (error) {
-      if (run === this.runId) this.emit({ status: 'error', message: this.toMessage(error), code: codeOf(error) });
+      if (run === this.runId) this.emit({ status: 'error', message: messageOf(this.toMessage, error), code: codeOf(error) });
     }
   };
 
   change = (mutate: (value: T) => T): void => {
-    if (this.state.status !== 'ready') return;
-    this.emit({ status: 'ready', value: mutate(this.state.value) });
+    if (this.state.status !== 'ready' || typeof mutate !== 'function') return;
+    let value: T;
+    try {
+      value = mutate(this.state.value);
+    } catch {
+      return;
+    }
+    this.emit({ status: 'ready', value });
   };
 
   private emit(next: LoadState<T>): void {
@@ -47,7 +56,20 @@ export class LoadableResource<T> {
   }
 }
 
+function messageOf(toMessage: (error: unknown) => string, error: unknown): string {
+  try {
+    const message = toMessage(error);
+    return typeof message === 'string' && message.length > 0 ? message : FALLBACK_MESSAGE;
+  } catch {
+    return FALLBACK_MESSAGE;
+  }
+}
+
 function codeOf(error: unknown): string {
-  const code = (error as { code?: unknown } | null)?.code;
-  return typeof code === 'string' ? code : 'unknown';
+  try {
+    const code = (error as { code?: unknown } | null)?.code;
+    return typeof code === 'string' ? code : 'unknown';
+  } catch {
+    return 'unknown';
+  }
 }
