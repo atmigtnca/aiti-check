@@ -1,4 +1,5 @@
 import { DocumentNode, buildDocument } from './document';
+import { AbstractAssertionDetector } from './detectors/abstractionDetector';
 import type { Detector } from './detectors/detector';
 import { LexiconDetector } from './detectors/lexiconDetector';
 import { MetaDiscourseDetector } from './detectors/metaDetector';
@@ -160,7 +161,13 @@ export function buildChain(detectors: Detector[]): CheckHandler {
 }
 
 export function defaultDetectors(): Detector[] {
-  return [new LexiconDetector(lexiconRules), new PatternDetector(ALL_PATTERNS), new MetricDetector(), new MetaDiscourseDetector()];
+  return [
+    new LexiconDetector(lexiconRules),
+    new PatternDetector(ALL_PATTERNS),
+    new MetricDetector(),
+    new MetaDiscourseDetector(),
+    new AbstractAssertionDetector(),
+  ];
 }
 
 const ruleIndex = new Map<string, Rule>(lexiconRules.map((r) => [r.id, r]));
