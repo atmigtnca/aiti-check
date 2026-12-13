@@ -23,7 +23,7 @@ const item = (ruleId: string, name: string, points: number, prescription: string
   sentenceText: '문장',
   expression,
   ruleName: `${ruleId} ${name}`,
-  prescription,
+  prescriptions: [prescription],
   points,
 });
 

@@ -19,7 +19,10 @@ export function hitDigest(result: AnalysisResult, ignored: ReadonlySet<string> =
   if (items.length === 0) return `${header}\n\n걸린 항목이 없습니다.${warnings}`;
   const body = fixGroups(items)
     .map((group) => {
-      const lines = group.items.map((item) => `  - ${item.ruleName} "${item.expression}"\n    처방: ${item.prescription}`);
+      const lines = group.items.map((item) => {
+        const prescriptions = item.prescriptions.map((prescription) => `\n    처방: ${prescription}`).join('');
+        return `  - ${item.ruleName} "${item.expression}"${prescriptions}`;
+      });
       return `문장 ${group.sentence} — "${group.sentenceText}"\n${lines.join('\n')}`;
     })
     .join('\n\n');
