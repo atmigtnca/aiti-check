@@ -32,6 +32,8 @@ const ANSWER_LEAD = /^(?:바로\s|그것은\s|그게\s?바로\s|답은\s|정답�
 const STRATEGY_WORD = /(?:방법|기준|원칙|전략|습관|방식|차이|핵심|자세|점검|요소|역할|의미|실천|활용|접근|해법|비결|선택|중요|과제|문제|방향|목표|메시지)/;
 const DISCOURSE_LEAD = /^(?:그렇다면|그러면|그런데|그래서)/;
 
+const INVITATION_OPENER = /^(혹시|당신도|여러분도)/;
+const SHARED_CONCERN = /(고민|걱정|어렵|어려|힘들|힘듦|불안|피곤|피로|스트레스)/;
 const QUESTION_MIN_DOC_CHARS = 60;
 const QUESTION_MIN_SENTENCES = 4;
 
@@ -112,8 +114,18 @@ export class MetaDiscourseDetector implements Detector {
               : [],
           )
         : [];
+    const invitationQuestions =
+      ctx.genre === '일반'
+        ? prose.flatMap((sentence, index) =>
+            INVITATION_OPENER.test(sentence.visible) &&
+            SHARED_CONCERN.test(sentence.visible) &&
+            QUESTION_TAIL.test(sentence.visible)
+              ? [index + 1]
+              : [],
+          )
+        : [];
     const longEnough = prose.length >= QUESTION_MIN_SENTENCES && ctx.doc.bodyChars() >= QUESTION_MIN_DOC_CHARS;
-    const questions = [...new Set([...(longEnough ? strategyQuestions : []), ...pairQuestions])].sort(
+    const questions = [...new Set([...(longEnough ? strategyQuestions : []), ...pairQuestions, ...invitationQuestions])].sort(
       (a, b) => a - b,
     );
     if (questions.length > 0) {
