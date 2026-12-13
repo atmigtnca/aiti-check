@@ -6,6 +6,7 @@ import { MailFormulaDetector } from './detectors/mailFormulaDetector';
 import { MetaDiscourseDetector } from './detectors/metaDetector';
 import { MetricDetector } from './detectors/metricDetector';
 import { PatternDetector } from './detectors/patternDetector';
+import { ParagraphUniformityDetector } from './detectors/paragraphUniformityDetector';
 import { ReportSecondThisDetector } from './detectors/reportSecondThisDetector';
 import { SequenceMarkerDetector } from './detectors/sequenceMarkerDetector';
 import { RuleDetector } from './detectors/ruleDetector';
@@ -170,6 +171,7 @@ export function defaultDetectors(): Detector[] {
     new LexiconDetector(lexiconRules),
     new PatternDetector(ALL_PATTERNS),
     new MetricDetector(),
+    new ParagraphUniformityDetector(),
     new SequenceMarkerDetector(),
     new MetaDiscourseDetector(),
     new ReportSecondThisDetector(),
