@@ -34,5 +34,19 @@ export function comparisonSummary(comparison: Comparison): SummaryRow[] {
     },
     { label: '걸린 곳', before: count(before.spans.length), after: count(after.spans.length), change: `${signed(hits)}개`, tone: toneOf(hits) },
     { label: '문서 경고', before: count(before.warnings.length), after: count(after.warnings.length), change: `${signed(warnings)}개`, tone: toneOf(warnings) },
+    {
+      label: '본문 글자 수',
+      before: `${before.doc.bodyChars()}자`,
+      after: `${after.doc.bodyChars()}자`,
+      change: `${signed(after.doc.bodyChars() - before.doc.bodyChars())}자`,
+      tone: 'same',
+    },
+    {
+      label: '문장 수',
+      before: count(before.doc.proseSentences().length),
+      after: count(after.doc.proseSentences().length),
+      change: `${signed(after.doc.proseSentences().length - before.doc.proseSentences().length)}개`,
+      tone: 'same',
+    },
   ];
 }
