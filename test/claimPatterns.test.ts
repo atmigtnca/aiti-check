@@ -35,7 +35,7 @@ describe('상투적 주장·판단 규칙', () => {
       ['E-6', '이번 개편은 혁신적인 변화를 가져왔다.'],
       ['E-7', '취업난은 청년들의 삶의 질을 떨어뜨리는 주요 요인이다.'],
       ['E-8', '현장의 목소리를 들은 점에서 의미가 있다.'],
-      ['E-9', '비용 증가로 이어질 수 있다.'],
+      ['E-9', '비용 증가로 이어질 수 있다. 인원 감소로 이어질 수 있다.'],
       ['E-10', '소비자들은 친환경 제품을 선호하는 경향이 뚜렷해지고 있다.'],
     ];
     for (const [id, text] of cases) expect({ id, ids: claimIdsOf(text) }).toEqual({ id, ids: expect.arrayContaining([id]) });
@@ -54,7 +54,10 @@ describe('상투적 주장·판단 규칙', () => {
   it('논문 장르에서는 영향·판단·수식어 규칙을 건너뛴다', () => {
     const text = REALISTIC_AI_PROSE[3];
     expect(claimIdsOf(text, '논문')).toEqual(['E-3']);
-    expect(claimIdsOf(text, '일반')).toEqual(expect.arrayContaining(['E-3', 'E-6', 'E-9']));
+    expect(claimIdsOf(text, '일반')).toEqual(expect.arrayContaining(['E-3', 'E-6']));
+    const outlook = '노동력 부족은 비용 증가로 이어질 수 있다. 복지 비용 증가로 이어질 수 있다.';
+    expect(claimIdsOf(outlook, '일반')).toEqual(expect.arrayContaining(['E-9']));
+    expect(claimIdsOf(outlook, '논문')).not.toContain('E-9');
   });
 
   it('규칙 목록에 새 패턴 열 개가 처방과 함께 들어간다', () => {
