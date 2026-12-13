@@ -128,12 +128,18 @@ const CONTACT_PATTERNS: readonly RegExp[] = [
   /(?:\+\d{1,3}-\d{2,3}-|0\d{1,3}-)\d{3,4}-\d{4}/g,
 ];
 
-const MERIDIEM_TIME = '(?:오전|오후|아침|저녁|밤|새벽)\\s?\\d{1,2}\\s?시(?:\\s?\\d{1,2}\\s?분(?:\\s?\\d{1,2}\\s?초)?)?';
+const CLOCK_MINUTES = `(?:\\d{1,2}\\s?분(?:\\s?\\d{1,2}\\s?초)?|반${FACT_TAIL})`;
+const HOUR_TAIL = `(?:\\s?${CLOCK_MINUTES})?`;
+const MERIDIEM_TIME = `(?:오전|오후|아침|저녁|밤|새벽)\\s?\\d{1,2}\\s?시(?![간])${HOUR_TAIL}`;
+const PLAIN_CLOCK = `(?<!\\d)\\d{1,2}\\s?시(?![간])${HOUR_TAIL}`;
+const SPELLED_CLOCK = `(?<![가-힣])${NATIVE_NUMERAL}\\s?시(?![간])${HOUR_TAIL}`;
+const SPELLED_DURATION = `(?<![가-힣])${NATIVE_NUMERAL}\\s?시간(?:\\s?(?:\\d+\\s?분(?:\\s?\\d+\\s?초)?|반${FACT_TAIL}))?`;
+const DURATION_CHAIN = `(?<!\\d)(?:\\d+\\s?(?:년|개월|주|일|시간|분|초)\\s?)+(?:반${FACT_TAIL}|간${FACT_TAIL})?(?!\\s?의\\s?\\d)`;
 const CLOCK_TIME = '\\d{1,2}:\\d{2}(?::\\d{2})?';
 const ISO_DATE = '(?:\\d{4}-\\d{1,2}-\\d{1,2}|\\d{4}/\\d{1,2}/\\d{1,2}|\\d{4}\\.\\s?\\d{1,2}\\.\\s?\\d{1,2})';
 const KOREAN_DATE = '(?:\\d{4}\\s?년\\s?\\d{1,2}\\s?월\\s?\\d{1,2}\\s?일|\\d{1,2}\\s?월\\s?\\d{1,2}\\s?일)';
 const DATE_TIME = new RegExp(
-  `(?:${ISO_DATE}|${KOREAN_DATE})(?:\\s?(?:${MERIDIEM_TIME}|${CLOCK_TIME}))?|${MERIDIEM_TIME}|${CLOCK_TIME}|\\d+\\s?(?:개월간|주일간|년간|일간)`,
+  `(?:${ISO_DATE}|${KOREAN_DATE})(?:\\s?(?:${MERIDIEM_TIME}|${PLAIN_CLOCK}|${SPELLED_CLOCK}|${CLOCK_TIME}))?|${MERIDIEM_TIME}|${PLAIN_CLOCK}|${SPELLED_CLOCK}|${CLOCK_TIME}|${SPELLED_DURATION}|${DURATION_CHAIN}`,
   'g',
 );
 
