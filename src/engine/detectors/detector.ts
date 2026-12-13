@@ -26,7 +26,7 @@ export function toSpan(rule: Rule, start: number, end: number, ctx: DetectContex
     name: rule.name,
     start,
     end,
-    text: ctx.doc.text.slice(start, end),
+    text: ctx.doc.text.slice(start, end).replace(/[ \t]*\n[ \t]*/g, ' '),
     severity,
     tier: rule.tier,
     weight,
