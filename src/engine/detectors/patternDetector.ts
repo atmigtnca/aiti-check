@@ -29,13 +29,17 @@ export class PatternDetector implements Detector {
       } else {
         hits = all.length >= min ? all : [];
       }
-      const severity: Severity = p.escalatingSeverity?.find((s) => hits.length >= s.atLeast)?.severity ?? p.severity;
+      const escalated: Severity = p.escalatingSeverity?.find((s) => hits.length >= s.atLeast)?.severity ?? p.severity;
+      const stepDown = ctx.thresholds.patternSeverityStepDown?.[p.id] ?? 0;
+      const steps = Number.isFinite(stepDown) ? Math.max(0, Math.trunc(stepDown)) : 0;
+      const severity: Severity = SEVERITY_ORDER[Math.min(SEVERITY_ORDER.length - 1, SEVERITY_ORDER.indexOf(escalated) + steps)] ?? escalated;
       return hits.map((m) => toSpan(rule, m.start, m.end, ctx, spanWeight({ source: 'pattern', severity }), severity, m.display));
     });
     return { spans, warnings: [] };
   }
 }
 
+const SEVERITY_ORDER: readonly Severity[] = ['S1', 'S2', 'S3'];
 const EXCLUDE_CONTEXT_CHARS = 12;
 const SENTENCE_LEADING_MARKS = /[\s([{\u201c\u201d\u2018\u2019\u300c\u300d\u300e\u300f\u3010\u3011\u3008\u3009\u300a\u300b\uff08\uff09\uff3b\uff3d\uff5b\uff5d"'’)\]}\u2014\u2013\u2015]/;
 const excludeContexts = new Map<string, RegExp>();

@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+import { analyze } from '../src/engine/pipeline';
+import { genreKit } from '../src/engine/genre';
+import type { Genre } from '../src/engine/types';
+
+const THREE = '하고, 먹으며, 자지만, 끝.';
+const SIX = '하고, 먹으며, 자지만, 놀고, 쉬며, 일하지만, 끝.';
+
+const c11 = (genre: Genre, text: string) => analyze(text, genre).spans.filter((s) => s.ruleId === 'C-11');
+
+describe('논문 연결어미 쉼표 심각도 강등', () => {
+  it('논문에서는 세 번이면 S3로 한 단계 낮게 센다', () => {
+    const hits = c11('논문', THREE);
+    expect(hits).toHaveLength(3);
+    expect(hits.every((s) => s.severity === 'S3')).toBe(true);
+    expect(hits.every((s) => s.weight === 1)).toBe(true);
+  });
+
+  it('논문에서는 여섯 번이면 S2로 한 단계 낮게 센다', () => {
+    const hits = c11('논문', SIX);
+    expect(hits).toHaveLength(6);
+    expect(hits.every((s) => s.severity === 'S2')).toBe(true);
+    expect(hits.every((s) => s.weight === 2)).toBe(true);
+  });
+
+  it('일반·보고서·메일에서는 종전대로 S2와 S1으로 센다', () => {
+    for (const genre of ['일반', '보고서', '메일'] as const) {
+      expect(c11(genre, THREE).every((s) => s.severity === 'S2')).toBe(true);
+      expect(c11(genre, SIX).every((s) => s.severity === 'S1')).toBe(true);
+    }
+  });
+
+  it('논문 키트만 C-11 강등 한 단계를 적고 다른 키트는 적지 않는다', () => {
+    expect(genreKit('논문').createThresholds().patternSeverityStepDown['C-11']).toBe(1);
+    expect(genreKit('일반').createThresholds().patternSeverityStepDown['C-11']).toBeUndefined();
+    expect(genreKit('보고서').createThresholds().patternSeverityStepDown['C-11']).toBeUndefined();
+    expect(genreKit('메일').createThresholds().patternSeverityStepDown['C-11']).toBeUndefined();
+  });
+});
