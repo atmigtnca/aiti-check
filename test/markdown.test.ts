@@ -389,6 +389,23 @@ describe('마크다운 본문 경계', () => {
     expect(analyze('\\$$E = mc^2$$ 입니다. 본문입니다.').doc.prose()).toContain('E = mc^2');
   });
 
+  it('www 주소는 본문으로 세지 않고 뒤 조사는 본문으로 둔다', () => {
+    const attached = analyze('www.example.com/guide를 참고하십시오. 본문입니다.');
+    expect(attached.doc.proseSentences().map((sentence) => sentence.visible)).toEqual(['를 참고하십시오.', '본문입니다.']);
+    expect(attached.bodyChars).toBe(14);
+    expect(analyze('자세한 내용은 www.example.com에서 확인하십시오.').doc.proseSentences().map((sentence) => sentence.visible)).toEqual(['자세한 내용은 에서 확인하십시오.']);
+    const ended = analyze('주소입니다 www.example.com. 다음 문장입니다.');
+    expect(ended.doc.proseSentences()).toHaveLength(2);
+    expect(ended.doc.prose()).not.toContain('example.com');
+    expect(analyze('WWW.EXAMPLE.COM/GUIDE를 참고하십시오.').doc.prose()).toBe('를 참고하십시오.');
+    expect(analyze('www.example.com/guide를 참고하십시오.').spans).toEqual([]);
+  });
+
+  it('도메인 모양이 아닌 www 낱말은 본문으로 둔다', () => {
+    expect(analyze('www.example 입니다. 본문입니다.').doc.proseSentences().map((sentence) => sentence.visible)).toEqual(['www.example 입니다.', '본문입니다.']);
+    expect(analyze('awww.example.com 입니다. 본문입니다.').doc.prose()).toContain('awww.example.com');
+  });
+
   it('코드와 표만 있는 글은 본문 글자 수가 0이라 점수가 0점이다', () => {
     const result = analyze('```\n' + 'const value = 1;\n'.repeat(30) + '```');
     expect(result.bodyChars).toBe(0);
