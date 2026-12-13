@@ -65,7 +65,7 @@ export const TAXONOMY_PATTERNS: TaxonomyPattern[] = [
     name: '연결어미 뒤 쉼표',
     severity: 'S1',
     prescription: '연결어미 뒤 쉼표를 일괄 제거. 호흡이 길면 마침표로 끊는다. 한 문서 6회 이상 S1, 3~5회 S2.',
-    regex: '[가-힣](?:고|며|지만|면서|아서|어서|는데),',
+    regex: '[가-힣](?:고|며|지만|면서|아서|어서),',
     scope: 'document',
     minCount: 3,
     escalatingSeverity: [
