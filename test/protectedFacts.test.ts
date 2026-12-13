@@ -171,7 +171,7 @@ describe('프롬프트가 지킬 사실 뽑기', () => {
   });
 
   it('비율은 시계 시각으로 세지 않고 인용 안 연락처는 인용으로만 남긴다', () => {
-    expect(protectedFacts('가격은 3.15달러이고 비율은 1:2다.').numbers).toEqual(['3.15달러']);
+    expect(protectedFacts('가격은 3.15달러이고 비율은 1:2다.').numbers).toEqual(['3.15달러', '1:2']);
     const quoted = protectedFacts('그는 "연락처는 010-1234-5678"이라고 적었다.');
     expect(quoted.quotes).toEqual(['"연락처는 010-1234-5678"']);
     expect(quoted.contacts).toEqual([]);
@@ -180,6 +180,71 @@ describe('프롬프트가 지킬 사실 뽑기', () => {
 
   it('연락처에만 있는 글도 지킬 사실 줄에 연락처를 적는다', () => {
     expect(protectedFactLines('연락처는 010-1234-5678이다.')).toEqual(['- 원문의 연락처·주소: 010-1234-5678']);
+  });
+
+  it('억·만·조 규모가 이어진 돈과 인원을 수치 하나로 묶는다', () => {
+    expect(protectedFacts('인구는 1억 2천만 명이고 예산은 3조 5천억 원이며 인원은 2만 3천 명이다.').numbers).toEqual([
+      '1억 2천만 명',
+      '3조 5천억 원',
+      '2만 3천 명',
+    ]);
+    expect(protectedFacts('수입은 1억2천만 원이다.').numbers).toEqual(['1억2천만 원']);
+    expect(protectedFacts('돈은 3조 원이다.').numbers).toEqual(['3조 원']);
+  });
+
+  it('통화 기호를 수치에서 떼지 않고 남긴다', () => {
+    expect(protectedFacts('수입은 ₩1,234,567이고 가격은 $1,234.56이며 수수료는 €500이다.').numbers).toEqual([
+      '₩1,234,567',
+      '$1,234.56',
+      '€500',
+    ]);
+  });
+
+  it('하이픈 범위는 단위가 붙을 때만 묶고 뺄셈은 묶지 않는다', () => {
+    expect(protectedFacts('인원은 3-5명이고 증가율은 10-20%이며 기간은 2024-2026년이다.').numbers).toEqual([
+      '3-5명',
+      '10-20%',
+      '2024-2026년',
+    ]);
+    expect(protectedFacts('뺄셈은 3-5를 계산한다.').numbers).toEqual([]);
+    expect(protectedFacts('마감은 2024-03-15이다.').numbers).toEqual(['2024-03-15']);
+  });
+
+  it('한글로 쓴 분수도 분수 하나로 남기고 분으로 조각내지 않는다', () => {
+    expect(protectedFacts('분수는 삼분의 일이고 나머지는 이분의 일이며 사분의 삼이다.').numbers).toEqual([
+      '삼분의 일',
+      '이분의 일',
+      '사분의 삼',
+    ]);
+  });
+
+  it('영하와 마이너스 말과 빠진 단위까지 수치에 붙여 남긴다', () => {
+    expect(protectedFacts('기온은 영하 10도였고 차이는 마이너스 3도이며 물은 2리터이고 거리는 5킬로미터이고 온도는 36.5°C이다.').numbers).toEqual([
+      '영하 10도',
+      '마이너스 3도',
+      '2리터',
+      '5킬로미터',
+      '36.5°C',
+    ]);
+  });
+
+  it('비율과 연월을 한 항목으로 남기고 시계 시각은 그대로 둔다', () => {
+    expect(protectedFacts('화면 비율은 16:9이고 출시는 2024년 3월에 했으며 점수는 3:2로 이겼다.').numbers).toEqual([
+      '16:9',
+      '2024년 3월',
+      '3:2',
+    ]);
+    expect(protectedFacts('시간은 14:30이다.').numbers).toEqual(['14:30']);
+  });
+
+  it('공백으로 나눈 국제 전화번호와 국내 전화번호도 연락처로 남긴다', () => {
+    expect(protectedFacts('전화는 +82 10-1234-5678이다.').contacts).toEqual(['+82 10-1234-5678']);
+    expect(protectedFacts('전화는 010 1234 5678이다.').contacts).toEqual(['010 1234 5678']);
+    expect(protectedFacts('전화는 010 1234 5678이다.').numbers).toEqual([]);
+  });
+
+  it('만 나이의 만을 수치로 세지 않고 조 단위 돈은 남긴다', () => {
+    expect(protectedFacts('나이는 만 24세이다.').numbers).toEqual(['24세']);
   });
 });
 
@@ -272,6 +337,11 @@ describe('프롬프트에 지킬 사실 넣기', () => {
   it('음수와 전각 숫자가 프롬프트 지킬 것 목록에 부호와 글자 그대로 들어간다', () => {
     const prompt = rewritePrompt(analyze('기온은 −3.5도였고 수입은 ２０２４년에 늘었다. 결론적으로 효과적입니다.', '보고서'));
     expect(prompt).toContain('- 원문의 수치·날짜: −3.5도, ２０２４년');
+  });
+
+  it('복합 규모와 통화 기호도 지킬 것 목록에 통째로 들어간다', () => {
+    const prompt = rewritePrompt(analyze('인구는 1억 2천만 명이고 수입은 ₩1,234,567이다. 결론적으로 효과적입니다.', '보고서'));
+    expect(prompt).toContain('- 원문의 수치·날짜: 1억 2천만 명, ₩1,234,567');
   });
 
   it('한 문장 프롬프트에도 그 문장의 수치와 인용을 적는다', () => {
