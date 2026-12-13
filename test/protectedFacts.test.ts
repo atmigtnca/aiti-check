@@ -251,6 +251,29 @@ describe('프롬프트에 지킬 사실 넣기', () => {
     expect(withRange).toContain('- 원문의 수치·날짜: 10시부터 11시까지, 세 시 삼십 분');
   });
 
+  it('유니코드 마이너스로 쓴 음수와 마이너스 범위를 부호째 남긴다', () => {
+    expect(protectedFacts('기온은 −3.5도였다.').numbers).toEqual(['−3.5도']);
+    expect(protectedFacts('기온은 −3도에서 −5도 사이였다.').numbers).toEqual(['−3도', '−5도']);
+    expect(protectedFacts('오차는 −3~−5도였다.').numbers).toEqual(['−3~−5도']);
+    expect(protectedFacts('수입은 −1,200억 원 줄었다.').numbers).toEqual(['−1,200억 원']);
+  });
+
+  it('숫자 사이 마이너스는 새 음수 범위로 묶지 않는다', () => {
+    expect(protectedFacts('3−5개씩 나눴다.').numbers).toEqual(['5개']);
+  });
+
+  it('전각 숫자를 원문 글자 그대로 수치·날짜·시각으로 남긴다', () => {
+    expect(protectedFacts('수입은 ２０２４년에 늘었다.').numbers).toEqual(['２０２４년']);
+    expect(protectedFacts('접수는 ２０２４년 ３월 １５일에 시작했다.').numbers).toEqual(['２０２４년 ３월 １５일']);
+    expect(protectedFacts('회의는 ９시 ３０분에 시작했다.').numbers).toEqual(['９시 ３０분']);
+    expect(protectedFacts('매출은 １２％ 늘었다.').numbers).toEqual(['１２％']);
+  });
+
+  it('음수와 전각 숫자가 프롬프트 지킬 것 목록에 부호와 글자 그대로 들어간다', () => {
+    const prompt = rewritePrompt(analyze('기온은 −3.5도였고 수입은 ２０２４년에 늘었다. 결론적으로 효과적입니다.', '보고서'));
+    expect(prompt).toContain('- 원문의 수치·날짜: −3.5도, ２０２４년');
+  });
+
   it('한 문장 프롬프트에도 그 문장의 수치와 인용을 적는다', () => {
     const focus = focusPrompt({ sentence: '매출은 12% 늘었고 "회복"이라는 말도 나왔다.', items: [] });
     expect(focus).toContain('- 이 문장의 수치·날짜: 12%');
