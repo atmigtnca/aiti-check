@@ -20,6 +20,7 @@ const OCCURRENCE_RULES: Readonly<Record<string, OccurrenceRule>> = {
   'L-53': { min: 2 },
   'L-59': { min: 2 },
   'L-65': { min: 2 },
+  'WEB-067': { min: 1, minInGenres: { 메일: 2 } },
 };
 
 export function occurrencesEnough(
