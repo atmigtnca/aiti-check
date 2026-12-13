@@ -43,6 +43,19 @@ describe('프롬프트 규칙 요약', () => {
     expect(out).toContain('- A-3 반복 어휘 2곳 5점: ' + prescription);
   });
 
+  it('같은 규칙이라도 겹친 다른 규칙의 이름이 규칙 요약에 남는다', () => {
+    const grouped: FixItem = {
+      ...item('F-5', '"~적 N" 복합 추상어 연쇄', 3, '추상 수식어를 구체적인 말로 바꾼다.', '혁신적인', 2),
+      ruleName: 'F-5 "~적 N" 복합 추상어 연쇄 · E-6 추상 수식어 "혁신적인/지속가능한"',
+    };
+    const briefs = ruleBriefs([item('F-5', '"~적 N" 복합 추상어 연쇄', 3, '막연한 수식을 줄인다.', '지속가능한', 1), grouped]);
+    expect(briefs).toHaveLength(1);
+    expect(briefs[0].ruleName).toContain('E-6 추상 수식어');
+    expect(briefs[0].prescriptions).toContain('추상 수식어를 구체적인 말로 바꾼다.');
+    const out = build('본문', [item('F-5', '"~적 N" 복합 추상어 연쇄', 3, '막연한 수식을 줄인다.', '지속가능한', 1), grouped]);
+    expect(out).toContain('E-6 추상 수식어');
+  });
+
   it('감점이 큰 규칙을 먼저 두고 같은 감점이면 걸린 수가 많은 쪽을 앞세운다', () => {
     const briefs = ruleBriefs([
       item('B-1', '작은 감점', 1, '처방 하나', '가', 3),
