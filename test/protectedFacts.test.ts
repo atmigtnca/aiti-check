@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { analyze } from '../src/engine/pipeline';
-import { FACT_LIMITS, protectedFactLines, protectedFacts } from '../src/prompt/protectedFacts';
+import { FACT_LIMITS, protectedFactKindLabels, protectedFactLines, protectedFacts } from '../src/prompt/protectedFacts';
 import { focusPrompt } from '../src/prompt/focusPrompt';
 import { rewritePrompt } from '../src/prompt/rewritePrompt';
 import { PROMPT_QUALITY_SAMPLES } from './promptQualityCorpus';
@@ -127,20 +127,43 @@ describe('프롬프트에 지킬 사실 넣기', () => {
   });
 
   it('출력 전 확인에 적어 둔 표기를 남겼는지 묻는다', () => {
-    expect(prompt).toContain('- 위에 적은 수치·날짜·인용·영문 표기를 원문 그대로 남겼는가');
+    expect(prompt).toContain('- 위에 적은 수치·날짜·인용: 원문 그대로 남겼는가');
   });
 
   it('한글로 쓴 수치도 지킬 것 목록과 출력 전 확인에 들어간다', () => {
     const spelled = rewritePrompt(analyze('지난해 매출은 삼백만 원이었고 직원 수는 두 배로 늘었다. 결론적으로 효과적입니다.', '보고서'));
     expect(spelled).toContain('- 원문의 수치·날짜: 삼백만 원, 두 배');
-    expect(spelled).toContain('- 위에 적은 수치·날짜·인용·영문 표기를 원문 그대로 남겼는가');
+    expect(spelled).toContain('- 위에 적은 수치·날짜: 원문 그대로 남겼는가');
   });
 
   it('날짜와 연락처도 지킬 것 목록에 통째로 들어간다', () => {
     const withFacts = rewritePrompt(analyze('마감은 2024-03-15이고 연락처는 010-1234-5678입니다. 결론적으로 효과적입니다.', '보고서'));
     expect(withFacts).toContain('- 원문의 수치·날짜: 2024-03-15');
     expect(withFacts).toContain('- 원문의 연락처·주소: 010-1234-5678');
-    expect(withFacts).toContain('- 위에 적은 수치·날짜·인용·영문 표기를 원문 그대로 남겼는가');
+    expect(withFacts).toContain('- 위에 적은 수치·날짜·연락처·주소: 원문 그대로 남겼는가');
+  });
+
+  it('연락처만 있는 글의 확인 줄은 연락처·주소만 짚는다', () => {
+    const mailOnly = rewritePrompt(analyze('문의는 hong@example.com으로 보내 주세요. 결론적으로 효과적입니다.', '일반'));
+    expect(mailOnly).toContain('- 원문의 연락처·주소: hong@example.com');
+    expect(mailOnly).toContain('- 위에 적은 연락처·주소: 원문 그대로 남겼는가');
+    expect(mailOnly).not.toContain('위에 적은 수치');
+  });
+
+  it('영문 표기만 있는 글의 확인 줄은 그 종류만 짚는다', () => {
+    const termOnly = rewritePrompt(analyze('이 도구는 ChatGPT와 함께 씁니다. 결론적으로 효과적입니다.', '일반'));
+    expect(termOnly).toContain('- 위에 적은 영문 표기: 원문 그대로 남겼는가');
+    expect(termOnly).not.toContain('위에 적은 수치');
+  });
+
+  it('지킬 사실 종류 이름은 종류 순서대로 돌려준다', () => {
+    expect(protectedFactKindLabels('지난해 매출은 12% 늘었다. 그는 "지방 국도가 문제"라고 말했다. 도구는 ChatGPT를 썼고 문의는 hong@example.com이다.')).toEqual([
+      '수치·날짜',
+      '인용',
+      '영문 표기',
+      '연락처·주소',
+    ]);
+    expect(protectedFactKindLabels('오늘은 비가 온다.')).toEqual([]);
   });
 
   it('지킬 사실이 없는 글에는 수치·인용 줄과 확인 줄을 넣지 않는다', () => {

@@ -236,8 +236,23 @@ export function protectedFacts(text: string): ProtectedFacts {
   return { numbers, quotes: quoted.values, terms, contacts: contactHits.map((hit) => hit.value) };
 }
 
-export function hasProtectedFacts(facts: ProtectedFacts): boolean {
-  return facts.numbers.length > 0 || facts.quotes.length > 0 || facts.terms.length > 0 || facts.contacts.length > 0;
+interface FactKind {
+  label: string;
+  values: readonly string[];
+  limit: number;
+}
+
+const factKindsOf = (facts: ProtectedFacts): FactKind[] => [
+  { label: '수치·날짜', values: facts.numbers, limit: FACT_LIMITS.numbers },
+  { label: '인용', values: facts.quotes, limit: FACT_LIMITS.quotes },
+  { label: '영문 표기', values: facts.terms, limit: FACT_LIMITS.terms },
+  { label: '연락처·주소', values: facts.contacts, limit: FACT_LIMITS.contacts },
+];
+
+const presentFactKinds = (text: string): FactKind[] => factKindsOf(protectedFacts(text)).filter((kind) => kind.values.length > 0);
+
+export function protectedFactKindLabels(text: string): string[] {
+  return presentFactKinds(text).map((kind) => kind.label);
 }
 
 const factLine = (label: string, values: readonly string[], limit: number): string => {
@@ -248,11 +263,5 @@ const factLine = (label: string, values: readonly string[], limit: number): stri
 };
 
 export function protectedFactLines(text: string, subject = '원문의'): string[] {
-  const facts = protectedFacts(text);
-  const lines: string[] = [];
-  if (facts.numbers.length > 0) lines.push(factLine(`${subject} 수치·날짜`, facts.numbers, FACT_LIMITS.numbers));
-  if (facts.quotes.length > 0) lines.push(factLine(`${subject} 인용`, facts.quotes, FACT_LIMITS.quotes));
-  if (facts.terms.length > 0) lines.push(factLine(`${subject} 영문 표기`, facts.terms, FACT_LIMITS.terms));
-  if (facts.contacts.length > 0) lines.push(factLine(`${subject} 연락처·주소`, facts.contacts, FACT_LIMITS.contacts));
-  return lines;
+  return presentFactKinds(text).map((kind) => factLine(`${subject} ${kind.label}`, kind.values, kind.limit));
 }
