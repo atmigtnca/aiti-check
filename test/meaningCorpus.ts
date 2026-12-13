@@ -373,6 +373,60 @@ export const ANTONYM_NEAR_KEPT: MeaningPair[] = [
   { before: '거리가 멀어졌다.', after: '거리가 한층 멀어졌다.' },
 ];
 
+export const ANTONYM_HOT_FLIPS: MeaningPair[] = [
+  { before: '방 안이 더워졌다.', after: '방 안이 추워졌다.' },
+  { before: '날이 더워지자 아이들이 지쳤다.', after: '날이 추워지자 아이들이 지쳤다.' },
+  { before: '여름이 더워진 탓에 사람들이 집에 머물렀다.', after: '여름이 추워진 탓에 사람들이 집에 머물렀다.' },
+  { before: '그는 더운 방에서 일했다.', after: '그는 추운 방에서 일했다.' },
+  { before: '밤이 더워지고 있다.', after: '밤이 추워지고 있다.' },
+  { before: '작년 여름은 더웠다.', after: '작년 여름은 추웠다.' },
+];
+
+export const ANTONYM_HOT_KEPT: MeaningPair[] = [
+  { before: '방이 더워졌다.', after: '방이 후텁지근해졌다.' },
+  { before: '날이 추웠다.', after: '날이 쌀쌀했다.' },
+  { before: '더운 날씨가 이어졌다.', after: '후텁지근한 날씨가 이어졌다.' },
+  { before: '추운 바람이 불었다.', after: '찬 바람이 불었다.' },
+  { before: '여름이 더워졌다.', after: '여름이 무더워졌다.' },
+  { before: '겨울이 추워졌다.', after: '겨울이 매서워졌다.' },
+];
+
+export const ANTONYM_BRIGHT_FLIPS: MeaningPair[] = [
+  { before: '방이 밝아졌다.', after: '방이 어두워졌다.' },
+  { before: '화면이 밝아지자 눈이 부셨다.', after: '화면이 어두워지자 눈이 부셨다.' },
+  { before: '며칠 새 날이 밝아졌다.', after: '며칠 새 날이 어두워졌다.' },
+  { before: '밝은 방에서 책을 읽었다.', after: '어두운 방에서 책을 읽었다.' },
+  { before: '밝아지고 있는 골목이 환했다.', after: '어두워지고 있는 골목이 환했다.' },
+  { before: '그날은 밝았다.', after: '그날은 어두웠다.' },
+];
+
+export const ANTONYM_BRIGHT_KEPT: MeaningPair[] = [
+  { before: '방이 밝아졌다.', after: '방이 환해졌다.' },
+  { before: '날이 어두워졌다.', after: '날이 저물었다.' },
+  { before: '밝은 하늘 아래 사진을 찍었다.', after: '환한 하늘 아래 사진을 찍었다.' },
+  { before: '어두운 골목이 무서웠다.', after: '깜깜한 골목이 무서웠다.' },
+  { before: '화면이 밝아졌다.', after: '화면이 선명해졌다.' },
+  { before: '밝았던 방 사진을 정리했다.', after: '환했던 방 사진을 정리했다.' },
+];
+
+export const ANTONYM_EASY_FLIPS: MeaningPair[] = [
+  { before: '문제가 쉬워졌다.', after: '문제가 어려워졌다.' },
+  { before: '길이 쉬워지자 초보자도 따라왔다.', after: '길이 어려워지자 초보자도 따라왔다.' },
+  { before: '쉬운 문제부터 풀었다.', after: '어려운 문제부터 풀었다.' },
+  { before: '일이 쉬워지고 있다.', after: '일이 어려워지고 있다.' },
+  { before: '시험이 쉬웠던 탓에 점수가 고르게 나왔다.', after: '시험이 어려웠던 탓에 점수가 고르게 나왔다.' },
+  { before: '그는 쉬운 길을 골랐다.', after: '그는 어려운 길을 골랐다.' },
+];
+
+export const ANTONYM_EASY_KEPT: MeaningPair[] = [
+  { before: '문제가 쉬워졌다.', after: '문제가 수월해졌다.' },
+  { before: '일이 어려워졌다.', after: '일이 버거워졌다.' },
+  { before: '쉬운 설명을 골랐다.', after: '간단한 설명을 골랐다.' },
+  { before: '어려운 결정을 내렸다.', after: '힘든 결정을 내렸다.' },
+  { before: '시험이 쉬웠다.', after: '시험이 만만했다.' },
+  { before: '길이 어려웠다.', after: '길이 험했다.' },
+];
+
 export const MULTI_POLARITY_KEPT: MeaningPair[] = [
   { before: '이 정책은 실효가 없다. 예산은 아직 확정되지 않았다.', after: '이 정책은 실효가 없다. 예산은 아직 확정되지 않았다.' },
   { before: '그는 가지 못했다. 오늘은 비가 온다.', after: '그는 끝내 가지 못했다. 오늘은 비가 온다.' },
