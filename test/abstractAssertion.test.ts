@@ -3,6 +3,7 @@ import { analyze } from '../src/engine/pipeline';
 import { WARNING_ACTIONS } from '../src/prompt/exportTemplate';
 import { rewritePrompt } from '../src/prompt/rewritePrompt';
 import { AI_ABSTRACT_ASSERTION_PROSE, HUMAN_ANCHORED_PROSE } from './abstractAssertionCorpus';
+import { AI_MAXIM_PROSE, AI_UNSUPPORTED_PAPER_PROSE, AI_UNSUPPORTED_REPORT_PROSE, HUMAN_FORMAL_GENRES, HUMAN_FORMAL_PROSE } from './abstractMaximCorpus';
 
 const abstractWarnings = (text: string, genre: '보고서' | '논문' | '일반' | '메일' = '일반') =>
   analyze(text, genre).warnings.filter((warning) => warning.id === 'M-ABSTRACT-ASSERTION');
@@ -23,7 +24,7 @@ describe('구체적 근거 없는 단언 경고', () => {
     expect(abstractWarnings('좋은 리더는 구성원의 의견을 존중합니다. 지난주 회의에서 팀장은 일정을 확인했습니다. 참석자는 네 명이었습니다.')).toEqual([]);
   });
 
-  it('보고서와 논문은 기여와 의의를 평가 문장으로 맺어도 경고하지 않는다', () => {
+  it('평가로 끝나는 문장만으로는 보고서와 논문을 경고하지 않는다', () => {
     const text = '디지털 전환은 기업의 경쟁력을 결정하는 핵심 요소이다. 데이터를 통해 새로운 가치를 창출할 수 있다. 유연한 조직 문화가 혁신을 이끈다.';
     expect(abstractWarnings(text, '보고서')).toEqual([]);
     expect(abstractWarnings(text, '논문')).toEqual([]);
@@ -33,6 +34,33 @@ describe('구체적 근거 없는 단언 경고', () => {
   it('AI 표본 세 편은 모두 경고하고 근거가 붙은 사람 표본 네 편은 경고하지 않는다', () => {
     for (const text of AI_ABSTRACT_ASSERTION_PROSE) expect(abstractWarnings(text), text).toHaveLength(1);
     for (const text of HUMAN_ANCHORED_PROSE) expect(abstractWarnings(text), text).toEqual([]);
+  });
+
+  it('상투 표현 없이 일반론만 늘어놓은 짧은 글도 경고한다', () => {
+    for (const text of AI_MAXIM_PROSE) {
+      expect(abstractWarnings(text), text).toMatchObject([{ id: 'M-ABSTRACT-ASSERTION' }]);
+    }
+    expect(abstractWarnings(AI_MAXIM_PROSE[1])[0].value).toBe(3);
+    expect(abstractWarnings(AI_MAXIM_PROSE[0])[0].message).toContain('일반론');
+  });
+
+  it('보고서에서 수치 없는 일반론이 세 문장 이상이고 60%를 넘으면 경고한다', () => {
+    for (const text of AI_UNSUPPORTED_REPORT_PROSE) expect(abstractWarnings(text, '보고서'), text).toHaveLength(1);
+  });
+
+  it('논문 초록이 자료 없이 권고만 세우면 경고한다', () => {
+    for (const text of AI_UNSUPPORTED_PAPER_PROSE) expect(abstractWarnings(text, '논문'), text).toMatchObject([{ id: 'M-ABSTRACT-ASSERTION' }]);
+  });
+
+  it('사람이 쓴 보고서와 논문은 수치·자료·관찰이 붙어 경고하지 않는다', () => {
+    HUMAN_FORMAL_PROSE.forEach((text, index) => expect(abstractWarnings(text, HUMAN_FORMAL_GENRES[index]), text).toEqual([]));
+  });
+
+  it('보고서에서 일반론이 세 문장에 못 미치거나 60%를 넘지 않으면 경고하지 않는다', () => {
+    const twoOfFour = '본 사업은 지역 경제 활성화에 기여할 것으로 기대된다. 주민 참여를 확대하는 것이 중요하다. 예산은 12억 원이다. 사업 기간은 3월부터 12월까지다.';
+    expect(abstractWarnings(twoOfFour, '보고서')).toEqual([]);
+    const twoOfThree = '주민 참여를 확대하는 것이 중요하다. 협력 체계를 구축해야 한다. 예산은 12억 원이다.';
+    expect(abstractWarnings(twoOfThree, '보고서')).toEqual([]);
   });
 
   it('고쳐 쓰기 프롬프트의 문서 전체 절에 경고와 고칠 행동을 적는다', () => {
