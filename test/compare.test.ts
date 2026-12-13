@@ -206,3 +206,30 @@ describe('본문 밖 숫자는 의미 변경으로 세지 않는다', () => {
     ]);
   });
 });
+
+describe('숫자는 제 문장 안에서 맞댄다', () => {
+  it('두 문장의 값이 함께 밀린 경우 변경 두 건을 센다', () => {
+    const changes = detectMeaningLoss('매출은 20% 늘었다. 비용은 30% 줄었다.', '매출은 30% 늘었다. 비용은 40% 줄었다.');
+    expect(changes).toEqual([
+      { kind: '숫자', original: '20' },
+      { kind: '숫자', original: '30' },
+    ]);
+  });
+
+  it('한 문장을 둘로 나눠도 숫자는 변경이 아니다', () => {
+    expect(detectMeaningLoss('매출은 20%이고 비용은 30%다.', '매출은 20%다. 비용은 30%다.')).toEqual([]);
+  });
+
+  it('두 문장을 하나로 합쳐도 숫자는 변경이 아니다', () => {
+    expect(detectMeaningLoss('매출은 20%다. 비용은 30%다.', '매출은 20%이고 비용은 30%다.')).toEqual([]);
+  });
+
+  it('문장 순서를 바꿔도 숫자는 변경이 아니다', () => {
+    expect(detectMeaningLoss('매출은 20% 늘었다. 비용은 30% 줄었다.', '비용은 30% 줄었다. 매출은 20% 늘었다.')).toEqual([]);
+  });
+
+  it('두 문장의 값이 서로 뒤바뀌면 두 건을 짚는다', () => {
+    const changes = detectMeaningLoss('매출은 20% 늘었다. 비용은 30% 줄었다.', '매출은 30% 늘었다. 비용은 20% 줄었다.');
+    expect(changes.map((change) => change.original)).toEqual(['20', '30']);
+  });
+});
