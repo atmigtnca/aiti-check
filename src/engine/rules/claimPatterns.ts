@@ -60,10 +60,11 @@ export const CLAIM_PATTERNS: (PatternSpec & { skipGenres: NonNullable<PatternSpe
     name: '추상 수식어 "혁신적인/지속가능한"',
     severity: 'S2',
     prescription: '"혁신적인", "다각적인" 수식어를 걷고 무엇이 어떻게 달라졌는지 쓴다. 형용사가 결론을 대신하지 않게 한다.',
-    regex: '(?:혁신적인?|획기적인?|다각적인?|포괄적인?|지속가능한|전략적인?)\\s?[가-힣]{2,6}',
+    regex: '(?:혁신적인?|획기적인?|다각적인?|포괄적인?|지속가능한|전략적인?)\\s?[가-힣]{2,6}(?<!으로|게|히)',
     scope: 'each',
     minCount: 1,
     skipGenres: ['논문'],
+    excludeContext: '포괄적경제동반자|혁신적\\s?성장',
   },
   {
     id: 'E-7',
