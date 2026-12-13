@@ -130,17 +130,18 @@ export class PromptExport extends ExportTemplate<RewritePrompt, FixGroup> {
   }
   protected empty(): string {
     return this.data.warnings.length
-      ? '- 문장별로 고칠 곳은 없습니다. 위 [문서 전체] 지시만 반영해 고쳐 주세요.'
-      : '- 표시된 곳이 없습니다. 글을 그대로 돌려주세요.';
+      ? '- 위 [문서 전체] 지시만 반영해 고쳐 주세요.'
+      : '- 글을 그대로 돌려주세요.';
   }
   protected footer(): string {
     const frame = TARGET_FRAMES[this.data.target];
     const factKinds = protectedFactKindLabels(this.data.original);
     const factCheck = factKinds.length > 0 ? [`- 위에 적은 ${factKinds.join('·')}: 원문 그대로 남겼는가`] : [];
+    const hasItems = this.data.items.length > 0;
     return [
       '[출력 전 확인]',
-      '- 위 목록의 항목을 모두 반영했는가',
-      ...(this.data.warnings.length ? ['- [문서 전체]의 지시를 함께 반영했는가'] : []),
+      ...(hasItems ? ['- 위 목록의 항목을 모두 반영했는가'] : []),
+      ...(this.data.warnings.length ? [`- [문서 전체]의 지시를 ${hasItems ? '함께 ' : ''}반영했는가`] : []),
       ...factCheck,
       '- 원문에 없는 사실·예시·수치를 더하지 않았는가',
       '- 문장 순서와 말투를 그대로 두었는가',
