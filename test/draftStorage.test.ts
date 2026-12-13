@@ -96,4 +96,27 @@ describe('초안 저장', () => {
     writeDraft(storage, { text: '가'.repeat(200_005), genre: '일반', revised: '' });
     expect(readDraft(storage)?.text).toHaveLength(200_000);
   });
+
+  it('경계에 놓인 이모지를 반으로 자르지 않고 코드포인트 20만 자까지만 남긴다', () => {
+    const storage = new MemoryStorage();
+    const text = `${'가'.repeat(199_999)}😀${'나'.repeat(10)}`;
+    writeDraft(storage, { text, genre: '일반', revised: '' });
+    const saved = readDraft(storage)?.text ?? '';
+    expect([...saved]).toHaveLength(200_000);
+    expect([...saved].at(-1)).toBe('😀');
+    expect(saved.endsWith('😀')).toBe(true);
+  });
+
+  it('저장이 성공하면 참을 거절하면 거짓을 돌려준다', () => {
+    const storage = new MemoryStorage();
+    expect(writeDraft(storage, SNAPSHOT)).toBe(true);
+    expect(writeDraft(storage, { text: '   ', genre: '일반', revised: '' })).toBe(true);
+    storage.failWrites = true;
+    expect(writeDraft(storage, SNAPSHOT)).toBe(false);
+    expect(clearDraft(storage)).toBe(true);
+    storage.removeItem = () => {
+      throw new Error('저장 공간을 쓸 수 없습니다.');
+    };
+    expect(clearDraft(storage)).toBe(false);
+  });
 });
