@@ -2,9 +2,13 @@ import { MAX_MEMO_LENGTH, MAX_TITLE_LENGTH, type CheckDraft } from './checkModel
 
 export type SaveFieldProblem = 'title' | 'memo' | null;
 
+function textOf(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
 export function saveFieldProblem(title: string, memo: string): SaveFieldProblem {
-  if ([...title.trim()].length > MAX_TITLE_LENGTH) return 'title';
-  if ([...memo].length > MAX_MEMO_LENGTH) return 'memo';
+  if ([...textOf(title).trim()].length > MAX_TITLE_LENGTH) return 'title';
+  if ([...textOf(memo)].length > MAX_MEMO_LENGTH) return 'memo';
   return null;
 }
 
@@ -15,6 +19,6 @@ export function saveFieldMessage(problem: SaveFieldProblem): string | null {
 }
 
 export function withSaveFields(draft: CheckDraft, title: string, memo: string): CheckDraft {
-  const trimmed = title.trim();
-  return { ...draft, title: trimmed === '' ? draft.title : trimmed, memo };
+  const trimmed = textOf(title).trim();
+  return { ...draft, title: trimmed === '' ? draft.title : trimmed, memo: textOf(memo) };
 }
