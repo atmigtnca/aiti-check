@@ -90,6 +90,32 @@ describe('Markdown 보고서 표', () => {
     expect(md).not.toContain('- A-3 ');
   });
 
+  it('무시한 지적을 빼면 보고서 머리에 무시 수와 되살린 점수를 적는다', () => {
+    const result = analyze('이 문제에 있어 중요하다. 설계에 있어서 핵심이다. 운영에 있어 필요하다.');
+    const ignored = new Set(result.spans.filter((span) => span.ruleId === 'A-3').map(spanKey));
+    const md = new MarkdownReportExport(result, null, ignored).render();
+    expect(md).toContain(
+      `- 무시한 지적: 3곳 뺌 · 모두 되살리면 걸린 곳 ${result.spans.length}개·${result.score.per100}점(${result.score.grade})`,
+    );
+    expect(md.indexOf('- 무시한 지적:')).toBeGreaterThan(md.indexOf('- 걸린 곳:'));
+  });
+
+  it('무시한 지적이 없으면 보고서 머리에 무시 줄을 넣지 않는다', () => {
+    const result = analyze('이 문제에 있어 중요하다. 설계에 있어서 핵심이다. 운영에 있어 필요하다.');
+    expect(new MarkdownReportExport(result).render()).not.toContain('- 무시한 지적:');
+    expect(new MarkdownReportExport(result, null, new Set(['없는 규칙:0'])).render()).not.toContain('- 무시한 지적:');
+  });
+
+  it('걸린 지적을 모두 무시해도 보고서 머리에 무시 수와 되살린 점수를 적는다', () => {
+    const result = analyze('이 문제에 있어 중요하다. 설계에 있어서 핵심이다.');
+    const ignored = new Set(result.spans.map(spanKey));
+    const md = new MarkdownReportExport(result, null, ignored).render();
+    expect(md).toContain('- 걸린 곳: 0개');
+    expect(md).toContain(
+      `- 무시한 지적: ${result.spans.length}곳 뺌 · 모두 되살리면 걸린 곳 ${result.spans.length}개·${result.score.per100}점(${result.score.grade})`,
+    );
+  });
+
   it('걸린 지적을 모두 무시하면 규칙별 감점 절도 넣지 않는다', () => {
     const result = analyze('이 문제에 있어 중요하다. 설계에 있어서 핵심이다.');
     const ignored = new Set(result.spans.map(spanKey));
