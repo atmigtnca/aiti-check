@@ -128,11 +128,11 @@ export class AnalysisStore {
       return;
     }
     this.set({ customRules: rules });
-    this.runAnalysis(this.state.resultSourceText ?? this.state.text, this.state.genre);
+    this.runAnalysis(this.state.text, this.state.genre);
   }
 
   setIgnored(ignored: ReadonlySet<string>): void {
-    this.set({ ignored, ignoredSourceText: ignored.size ? this.state.text : null });
+    this.set({ ignored, ignoredSourceText: ignored.size ? this.state.resultSourceText ?? this.state.text : null });
   }
 
   setRevised(revised: string): void {
