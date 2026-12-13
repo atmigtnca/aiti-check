@@ -68,4 +68,15 @@ export const CLOSING_PATTERNS: PatternSpec[] = [
     minCount: 1,
     skipGenres: [],
   },
+  {
+    id: 'A-39',
+    name: '"본 연구는" 자기지시 서술',
+    severity: 'S2',
+    prescription:
+      '"본 연구는 ~을 목적으로 한다"처럼 자기지시를 문두 공식으로 쓰지 말고 무엇을 밝혔는지 결과를 바로 적는다.',
+    regex: '(?:본\\s?연구는|본\\s?보고서는)',
+    scope: 'each',
+    minCount: 1,
+    skipGenres: ['일반', '보고서', '메일'],
+  },
 ];
