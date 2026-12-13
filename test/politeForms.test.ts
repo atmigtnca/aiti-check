@@ -15,6 +15,21 @@ const POLITE_CASES: readonly (readonly [string, string])[] = [
   ['이 정책은 성과가 분명합니다.', 'A-22'],
 ];
 
+const HAEO_CASES: readonly (readonly [string, string])[] = [
+  ['꾸준히 하는 것이 중요해요.', 'E-2'],
+  ['이 방법이 효과적이에요.', 'E-1'],
+  ['접근이 필요해요.', 'E-3'],
+  ['이 정책은 성과가 분명해요.', 'A-22'],
+  ['꾸준히 하는 것이 중요하겠습니다.', 'E-2'],
+  ['이 방법이 효과적일 겁니다.', 'E-1'],
+];
+
+const HAEO_HUMAN_PROSE: readonly string[] = [
+  '배송은 보통 이틀 걸려요. 제주와 도서 지역은 하루 더 걸려요. 주말에는 나가지 않아요.',
+  '제가 갔어요. 비가 왔어요. 밥을 먹었어요.',
+  '책이에요. 연필이에요. 지우개도 있어요.',
+];
+
 describe('합니다체 활용형 검사', () => {
   it('합니다체로 쓴 AI 문장을 같은 규칙으로 짚는다', () => {
     for (const [text, ruleId] of POLITE_CASES) {
@@ -61,5 +76,44 @@ describe('합니다체 활용형 검사', () => {
     expect(foldPoliteEndings('아닙니다')).toBe('아니다');
     expect(foldPoliteEndings('합리적입니다')).toBe('합리적이다');
     expect(foldPoliteEndings('영수증과 연필')).toBe('영수증과 연필');
+  });
+
+  it('해요체로 쓴 AI 문장을 같은 규칙으로 짚는다', () => {
+    for (const [text, ruleId] of HAEO_CASES) {
+      const ids = analyze(text).spans.map((span) => span.ruleId);
+      expect(ids, text).toContain(ruleId);
+    }
+  });
+
+  it('해요체 지적은 온전한 활용형을 가리키고 겠습니다형은 한 번만 센다', () => {
+    const haeyo = analyze('꾸준히 하는 것이 중요해요.').spans.find((span) => span.ruleId === 'E-2');
+    expect(haeyo?.text).toBe('것이 중요해요');
+    const future = analyze('꾸준히 하는 것이 중요하겠습니다.').spans.filter((span) => span.ruleId === 'E-2');
+    expect(future).toHaveLength(1);
+    expect(future[0]?.text).toBe('것이 중요하겠습니다');
+  });
+
+  it('할 수 있어요가 네 번이면 가능형 남발로 짚는다', () => {
+    const text = '시간을 줄일 수 있어요. 볼 수 있어요. 갈 수 있어요. 남을 수 있어요.';
+    const spans = analyze(text).spans.filter((span) => span.ruleId === 'A-10');
+    expect(spans).toHaveLength(4);
+    expect(spans[0]?.text).toBe('줄일 수 있어요');
+  });
+
+  it('사람이 쓴 해요체 문장에는 규칙이 걸리지 않는다', () => {
+    const spans = HAEO_HUMAN_PROSE.flatMap((text) => analyze(text).spans);
+    expect(spans.map((span) => `${span.ruleId}:${span.text}`)).toEqual([]);
+  });
+
+  it('접기 규칙은 해요체와 겠습니다형과 일 겁니다형도 바꾼다', () => {
+    expect(foldPoliteEndings('중요해요')).toBe('중요하다');
+    expect(foldPoliteEndings('효과적이에요')).toBe('효과적이다');
+    expect(foldPoliteEndings('책이에요')).toBe('책이다');
+    expect(foldPoliteEndings('확정돼요')).toBe('확정되다');
+    expect(foldPoliteEndings('먹어요')).toBe('먹다');
+    expect(foldPoliteEndings('좋아요')).toBe('좋다');
+    expect(foldPoliteEndings('중요하겠습니다')).toBe('중요하다');
+    expect(foldPoliteEndings('할 수 있겠습니다')).toBe('할 수 있다');
+    expect(foldPoliteEndings('효과적일 겁니다')).toBe('효과적이다');
   });
 });

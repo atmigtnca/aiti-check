@@ -2,10 +2,21 @@ import type { MatchRange, Rule } from '../types';
 
 const POLITE_ENDINGS: readonly (readonly [string, string])[] = [
   ['아닙니다', '아니다'],
+  ['하겠습니다', '하다'],
+  ['겠습니다', '다'],
   ['합니다', '하다'],
   ['됩니다', '되다'],
   ['입니다', '이다'],
+  ['이에요', '이다'],
+  ['돼요', '되다'],
+  ['해요', '하다'],
+  ['예요', '이다'],
+  ['겠어요', '다'],
+  ['일 겁니다', '이다'],
+  ['일겁니다', '이다'],
   ['습니다', '다'],
+  ['어요', '다'],
+  ['아요', '다'],
 ];
 
 interface FoldedText {
@@ -68,11 +79,12 @@ function fromFolded(folded: FoldedText, match: MatchRange): MatchRange {
 export function koreanFormMatches(rule: Rule, text: string): MatchRange[] {
   const folded = fold(text);
   if (folded.text === text) return rule.find(text);
+  const foldedRanges = rule.find(folded.text).map((match) => fromFolded(folded, match));
   const seen = new Map<string, MatchRange>();
-  for (const match of rule.find(text)) seen.set(`${match.start}:${match.end}`, match);
-  for (const match of rule.find(folded.text)) {
-    const range = fromFolded(folded, match);
-    seen.set(`${range.start}:${range.end}`, range);
+  for (const match of rule.find(text)) {
+    const contained = foldedRanges.some((range) => match.start >= range.start && match.end <= range.end);
+    if (!contained) seen.set(`${match.start}:${match.end}`, match);
   }
+  for (const range of foldedRanges) seen.set(`${range.start}:${range.end}`, range);
   return [...seen.values()];
 }
