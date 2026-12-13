@@ -89,7 +89,7 @@ export function fromStoredRound(id: string, data: unknown): ComparisonRound {
 }
 
 export function formatDelta(delta: number): string {
-  const rounded = Math.round(delta * 100) / 100;
+  const rounded = Math.round(asNumber(delta) * 100) / 100;
   return `${rounded > 0 ? '+' : ''}${rounded}`;
 }
 
@@ -114,13 +114,14 @@ export interface RoundTrend {
 
 export function roundTrend(rounds: readonly ComparisonRound[]): RoundTrend | null {
   if (rounds.length === 0) return null;
-  const firstScore = rounds[0].afterScore;
-  const latestScore = rounds[rounds.length - 1].afterScore;
+  const scores = rounds.map((round) => asNumber(round.afterScore));
+  const firstScore = scores[0];
+  const latestScore = scores[scores.length - 1];
   const delta = Math.round((latestScore - firstScore) * 100) / 100;
-  const bestIndex = rounds.reduce((best, round, index) => (round.afterScore < rounds[best].afterScore ? index : best), 0);
-  const steps = rounds.slice(1).map((round, index) => ({
+  const bestIndex = scores.reduce((best, score, index) => (score < scores[best] ? index : best), 0);
+  const steps = scores.slice(1).map((score, index) => ({
     round: index + 2,
-    delta: Math.round((round.afterScore - rounds[index].afterScore) * 100) / 100,
+    delta: Math.round((score - scores[index]) * 100) / 100,
   }));
   return {
     count: rounds.length,
@@ -129,20 +130,20 @@ export function roundTrend(rounds: readonly ComparisonRound[]): RoundTrend | nul
     delta,
     direction: delta < 0 ? '개선' : delta > 0 ? '악화' : '정체',
     bestIndex: bestIndex + 1,
-    bestScore: rounds[bestIndex].afterScore,
+    bestScore: scores[bestIndex],
     improvedCount: rounds.filter((round) => round.improved).length,
     steps,
   };
 }
 
 export function describeRoundTrend(trend: RoundTrend): string {
-  if (trend.count === 1) return `회차 1개 · 1회차 ${trend.latestScore}점`;
+  if (trend.count === 1) return `회차 1개 · 1회차 ${asNumber(trend.latestScore)}점`;
   const base =
     trend.direction === '개선'
-      ? `회차 ${trend.count}개 · 1회차 ${trend.firstScore}점에서 마지막 ${trend.latestScore}점으로 ${Math.abs(trend.delta)}점 줄었습니다`
+      ? `회차 ${trend.count}개 · 1회차 ${asNumber(trend.firstScore)}점에서 마지막 ${asNumber(trend.latestScore)}점으로 ${Math.abs(asNumber(trend.delta))}점 줄었습니다`
       : trend.direction === '악화'
-        ? `회차 ${trend.count}개 · 1회차 ${trend.firstScore}점에서 마지막 ${trend.latestScore}점으로 ${trend.delta}점 늘었습니다`
-        : `회차 ${trend.count}개 · 1회차와 마지막이 모두 ${trend.latestScore}점입니다`;
+        ? `회차 ${trend.count}개 · 1회차 ${asNumber(trend.firstScore)}점에서 마지막 ${asNumber(trend.latestScore)}점으로 ${asNumber(trend.delta)}점 늘었습니다`
+        : `회차 ${trend.count}개 · 1회차와 마지막이 모두 ${asNumber(trend.latestScore)}점입니다`;
   const reverses = trend.steps.some((step) => step.delta > 0) && trend.steps.some((step) => step.delta < 0);
   if (!reverses) return base;
   const changes = trend.steps.map((step) => `${step.round}회차 ${formatDelta(step.delta)}점`).join(' · ');
@@ -178,6 +179,7 @@ export function roundRemaining(text: string, genre: Genre, rules: readonly Rule[
 }
 
 export function formatRate(rate: number, estimated: boolean): string {
-  const percent = Math.round(rate * 1000) / 10;
+  const bounded = Math.min(1, Math.max(0, asNumber(rate)));
+  const percent = Math.round(bounded * 1000) / 10;
   return `${estimated ? '약 ' : ''}${percent}%`;
 }
