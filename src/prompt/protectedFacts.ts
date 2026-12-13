@@ -2,12 +2,14 @@ export interface ProtectedFacts {
   numbers: string[];
   quotes: string[];
   terms: string[];
+  contacts: string[];
 }
 
 export const FACT_LIMITS = {
   numbers: 24,
   quotes: 6,
   terms: 12,
+  contacts: 6,
 } as const;
 
 const QUOTE_BODIES: readonly RegExp[] = [
@@ -21,48 +23,48 @@ const QUOTE_BODIES: readonly RegExp[] = [
 const NUMBER_UNITS = [
   '%포인트',
   '%p',
-  '%',
-  '퍼센트',
-  '포인트',
   '억\\s?원',
   '만\\s?원',
   '억\\s?달러',
   '만\\s?달러',
-  '개',
-  '명',
-  '곳',
-  '원',
-  '달러',
-  '억',
-  '만',
-  '천',
-  '년',
+  '퍼센트',
+  '%',
+  '포인트',
   '개월',
+  '시간',
+  '킬로',
+  '미터',
+  '그램',
+  '학년',
+  '가지',
+  '톤',
+  '년',
   '월',
   '일',
   '시',
   '분',
   '초',
-  '시간',
   '주',
   '회',
   '번',
   '배',
   '위',
   '점',
-  '가지',
   '차',
   '살',
   '세',
-  '학년',
+  '원',
+  '달러',
+  '개',
+  '명',
+  '곳',
+  '억',
+  '만',
+  '천',
   'kg',
   'km',
   'cm',
   'mm',
-  '킬로',
-  '미터',
-  '그램',
-  '톤',
   '℃',
   '도',
 ].join('|');
@@ -70,9 +72,11 @@ const NUMBER_UNITS = [
 const KOREAN_COUNTERS = [
   '%포인트',
   '%p',
-  '%',
   '퍼센트',
+  '%',
   '포인트',
+  '개월',
+  '시간',
   '원',
   '달러',
   '명',
@@ -80,13 +84,11 @@ const KOREAN_COUNTERS = [
   '개',
   '곳',
   '년',
-  '개월',
   '월',
   '일',
   '시',
   '분',
   '초',
-  '시간',
   '주',
   '회',
   '번',
@@ -117,6 +119,66 @@ const RANGED_NUMBER = `(?:±\\s?)?\\d+(?:[.,]\\d+)*(?:\\s*[~–]\\s*\\d+(?:[.,]\
 const NUMBER = new RegExp(`${FRACTION_NUMBER}|${RANGED_NUMBER}|${SPELLED_NUMBER}`, 'g');
 
 const TERM = /[A-Za-z][A-Za-z0-9+#._-]*/g;
+
+const URL_CHARS = "[A-Za-z0-9\\-._~:/?#\\[\\]@!$&'()*+,;=%]";
+const CONTACT_PATTERNS: readonly RegExp[] = [
+  new RegExp(`https?://${URL_CHARS}+`, 'g'),
+  new RegExp(`www\\.[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)+${URL_CHARS}*`, 'g'),
+  /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g,
+  /(?:\+\d{1,3}-\d{2,3}-|0\d{1,3}-)\d{3,4}-\d{4}/g,
+];
+
+const MERIDIEM_TIME = '(?:오전|오후|아침|저녁|밤|새벽)\\s?\\d{1,2}\\s?시(?:\\s?\\d{1,2}\\s?분(?:\\s?\\d{1,2}\\s?초)?)?';
+const CLOCK_TIME = '\\d{1,2}:\\d{2}(?::\\d{2})?';
+const ISO_DATE = '(?:\\d{4}-\\d{1,2}-\\d{1,2}|\\d{4}/\\d{1,2}/\\d{1,2}|\\d{4}\\.\\s?\\d{1,2}\\.\\s?\\d{1,2})';
+const KOREAN_DATE = '(?:\\d{4}\\s?년\\s?\\d{1,2}\\s?월\\s?\\d{1,2}\\s?일|\\d{1,2}\\s?월\\s?\\d{1,2}\\s?일)';
+const DATE_TIME = new RegExp(
+  `(?:${ISO_DATE}|${KOREAN_DATE})(?:\\s?(?:${MERIDIEM_TIME}|${CLOCK_TIME}))?|${MERIDIEM_TIME}|${CLOCK_TIME}|\\d+\\s?(?:개월간|주일간|년간|일간)`,
+  'g',
+);
+
+interface FactHit {
+  start: number;
+  value: string;
+}
+
+const trimContact = (value: string): string => {
+  let end = value.length;
+  while (end > 0 && '.,;:!?'.includes(value[end - 1])) end -= 1;
+  while (end > 0 && value[end - 1] === ')') {
+    const shown = value.slice(0, end);
+    const opens = shown.split('(').length - 1;
+    const closes = shown.split(')').length - 1;
+    if (closes <= opens) break;
+    end -= 1;
+  }
+  return value.slice(0, end);
+};
+
+const collectMatches = (text: string, pattern: RegExp, clean: (value: string) => string = (value) => value.trim()): FactHit[] => {
+  const hits: FactHit[] = [];
+  for (const match of text.matchAll(pattern)) {
+    const value = clean(match[0]);
+    if (value) hits.push({ start: match.index ?? 0, value });
+  }
+  return hits;
+};
+
+const uniqueInOrder = (hits: readonly FactHit[]): FactHit[] => {
+  const seen = new Set<string>();
+  let coveredEnd = -1;
+  return [...hits]
+    .sort((left, right) => left.start - right.start)
+    .filter((hit) => {
+      if (hit.start < coveredEnd || seen.has(hit.value)) return false;
+      seen.add(hit.value);
+      coveredEnd = hit.start + hit.value.length;
+      return true;
+    });
+};
+
+const hitRanges = (hits: readonly FactHit[]): { start: number; end: number }[] =>
+  hits.map((hit) => ({ start: hit.start, end: hit.start + hit.value.length }));
 
 const mask = (text: string, ranges: readonly { start: number; end: number }[]): string => {
   if (ranges.length === 0) return text;
@@ -153,9 +215,13 @@ const quoteRanges = (text: string): { values: string[]; ranges: { start: number;
 export function protectedFacts(text: string): ProtectedFacts {
   const quoted = quoteRanges(text);
   const afterQuotes = mask(text, quoted.ranges);
+  const contactHits = uniqueInOrder(CONTACT_PATTERNS.flatMap((pattern) => collectMatches(afterQuotes, pattern, trimContact)));
+  const afterContacts = mask(afterQuotes, hitRanges(contactHits));
+  const dateHits = uniqueInOrder(collectMatches(afterContacts, DATE_TIME));
+  const afterDates = mask(afterContacts, hitRanges(dateHits));
   const terms: string[] = [];
   const termRanges: { start: number; end: number }[] = [];
-  for (const match of afterQuotes.matchAll(TERM)) {
+  for (const match of afterDates.matchAll(TERM)) {
     const value = match[0];
     if (value.length < 2 || value.length > 24) continue;
     if (!/[A-Z\d]/.test(value)) continue;
@@ -163,17 +229,15 @@ export function protectedFacts(text: string): ProtectedFacts {
     pushUnique(terms, value);
     termRanges.push({ start, end: start + value.length });
   }
-  const numbers: string[] = [];
-  for (const match of mask(afterQuotes, termRanges).matchAll(NUMBER)) {
-    const value = match[0].trim();
-    if (/^\d$/.test(value) || value.startsWith('이번')) continue;
-    pushUnique(numbers, value);
-  }
-  return { numbers, quotes: quoted.values, terms };
+  const numberHits = collectMatches(mask(afterDates, termRanges), NUMBER).filter(
+    (hit) => !/^\d$/.test(hit.value) && !hit.value.startsWith('이번'),
+  );
+  const numbers = uniqueInOrder([...dateHits, ...numberHits]).map((hit) => hit.value);
+  return { numbers, quotes: quoted.values, terms, contacts: contactHits.map((hit) => hit.value) };
 }
 
 export function hasProtectedFacts(facts: ProtectedFacts): boolean {
-  return facts.numbers.length > 0 || facts.quotes.length > 0 || facts.terms.length > 0;
+  return facts.numbers.length > 0 || facts.quotes.length > 0 || facts.terms.length > 0 || facts.contacts.length > 0;
 }
 
 const factLine = (label: string, values: readonly string[], limit: number): string => {
@@ -189,5 +253,6 @@ export function protectedFactLines(text: string, subject = '원문의'): string[
   if (facts.numbers.length > 0) lines.push(factLine(`${subject} 수치·날짜`, facts.numbers, FACT_LIMITS.numbers));
   if (facts.quotes.length > 0) lines.push(factLine(`${subject} 인용`, facts.quotes, FACT_LIMITS.quotes));
   if (facts.terms.length > 0) lines.push(factLine(`${subject} 영문 표기`, facts.terms, FACT_LIMITS.terms));
+  if (facts.contacts.length > 0) lines.push(factLine(`${subject} 연락처·주소`, facts.contacts, FACT_LIMITS.contacts));
   return lines;
 }

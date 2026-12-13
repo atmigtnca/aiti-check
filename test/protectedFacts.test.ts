@@ -68,8 +68,52 @@ describe('프롬프트가 지킬 사실 뽑기', () => {
   });
 
   it('지킬 사실이 없는 글에는 빈 줄을 만들지 않는다', () => {
-    expect(protectedFacts('오늘은 비가 온다.')).toEqual({ numbers: [], quotes: [], terms: [] });
+    expect(protectedFacts('오늘은 비가 온다.')).toEqual({ numbers: [], quotes: [], terms: [], contacts: [] });
     expect(protectedFactLines('오늘은 비가 온다.')).toEqual([]);
+  });
+
+  it('긴 날짜와 시각을 조각내지 않고 하나로 남긴다', () => {
+    expect(protectedFacts('행사는 2024년 3월 15일 오후 3시 30분에 열린다.').numbers).toEqual(['2024년 3월 15일 오후 3시 30분']);
+    expect(protectedFacts('마감은 2024-03-15이고 접수는 3월 15일부터다.').numbers).toEqual(['2024-03-15', '3월 15일']);
+  });
+
+  it('오전 오후를 떼지 않고 개월간을 개로 조각내지 않는다', () => {
+    expect(protectedFacts('회의는 오전 9시부터 오후 6시까지 이어졌고 3개월간 준비했다.').numbers).toEqual([
+      '오전 9시',
+      '오후 6시',
+      '3개월간',
+    ]);
+    expect(protectedFacts('준비 기간은 3개월이었다.').numbers).toEqual(['3개월']);
+    expect(protectedFacts('소요 시간은 3시간이었다.').numbers).toEqual(['3시간']);
+  });
+
+  it('전화번호와 메일 주소를 연락처로 통째로 남긴다', () => {
+    const facts = protectedFacts('연락처는 010-1234-5678이고 주소는 hong@example.com이다.');
+    expect(facts.contacts).toEqual(['010-1234-5678', 'hong@example.com']);
+    expect(facts.numbers).toEqual([]);
+    expect(facts.terms).toEqual([]);
+    expect(protectedFacts('전화 02-123-4567로 연락한다.').contacts).toEqual(['02-123-4567']);
+  });
+
+  it('주소 링크를 통째로 남기고 문장 끝 마침표는 떼어 낸다', () => {
+    expect(protectedFacts('자료는 https://example.com/reports/2024에서 받았고 www.example.org/guide를 봤다.').contacts).toEqual([
+      'https://example.com/reports/2024',
+      'www.example.org/guide',
+    ]);
+    expect(protectedFacts('자료는 https://example.com/a.').contacts).toEqual(['https://example.com/a']);
+    expect(protectedFacts('자료는 https://www.example.com/a를 참고했다.').contacts).toEqual(['https://www.example.com/a']);
+  });
+
+  it('비율은 시계 시각으로 세지 않고 인용 안 연락처는 인용으로만 남긴다', () => {
+    expect(protectedFacts('가격은 3.15달러이고 비율은 1:2다.').numbers).toEqual(['3.15달러']);
+    const quoted = protectedFacts('그는 "연락처는 010-1234-5678"이라고 적었다.');
+    expect(quoted.quotes).toEqual(['"연락처는 010-1234-5678"']);
+    expect(quoted.contacts).toEqual([]);
+    expect(quoted.numbers).toEqual([]);
+  });
+
+  it('연락처에만 있는 글도 지킬 사실 줄에 연락처를 적는다', () => {
+    expect(protectedFactLines('연락처는 010-1234-5678이다.')).toEqual(['- 원문의 연락처·주소: 010-1234-5678']);
   });
 });
 
@@ -90,6 +134,13 @@ describe('프롬프트에 지킬 사실 넣기', () => {
     const spelled = rewritePrompt(analyze('지난해 매출은 삼백만 원이었고 직원 수는 두 배로 늘었다. 결론적으로 효과적입니다.', '보고서'));
     expect(spelled).toContain('- 원문의 수치·날짜: 삼백만 원, 두 배');
     expect(spelled).toContain('- 위에 적은 수치·날짜·인용·영문 표기를 원문 그대로 남겼는가');
+  });
+
+  it('날짜와 연락처도 지킬 것 목록에 통째로 들어간다', () => {
+    const withFacts = rewritePrompt(analyze('마감은 2024-03-15이고 연락처는 010-1234-5678입니다. 결론적으로 효과적입니다.', '보고서'));
+    expect(withFacts).toContain('- 원문의 수치·날짜: 2024-03-15');
+    expect(withFacts).toContain('- 원문의 연락처·주소: 010-1234-5678');
+    expect(withFacts).toContain('- 위에 적은 수치·날짜·인용·영문 표기를 원문 그대로 남겼는가');
   });
 
   it('지킬 사실이 없는 글에는 수치·인용 줄과 확인 줄을 넣지 않는다', () => {
