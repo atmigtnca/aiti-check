@@ -17,6 +17,14 @@ describe('배포 버전 안내', () => {
     expect(isNewerVersion('1.0.1', '1.0.0')).toBe(true);
   });
 
+  it('버전 한쪽이 문자열이 아니면 빈 버전으로 보고 아주 긴 숫자 자리도 정밀하게 비교한다', () => {
+    expect(isNewerVersion(null as unknown as string, '1.2.3')).toBe(false);
+    expect(isNewerVersion(42 as unknown as string, '1.2.3')).toBe(false);
+    expect(isNewerVersion('2.0.0', undefined as unknown as string)).toBe(true);
+    expect(isNewerVersion('999999999999999999999.0.0', '999999999999999999998.0.0')).toBe(true);
+    expect(isNewerVersion('999999999999999999998.0.0', '999999999999999999999.0.0')).toBe(false);
+  });
+
   it('같거나 오래된 버전은 새 버전이 아니다', () => {
     expect(isNewerVersion('1.0.0', '1.0.0')).toBe(false);
     expect(isNewerVersion('1.0.0', '1.0.1')).toBe(false);
