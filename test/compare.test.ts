@@ -150,6 +150,39 @@ describe('전후 비교', () => {
   });
 });
 
+describe('숫자·인용 문장 짝은 닮은 문장에만 붙인다', () => {
+  const unrelatedPairs = [
+    { before: '첫 문장이다. 매출이 30% 늘었다.', after: '완전히 다른 글이다. 다른 얘기만 한다.' },
+    { before: '이 글은 초안이다. 참가자는 3,000명이었다.', after: '구성을 바꿨다. 날씨가 좋았다.' },
+    { before: '요약이다. 예산은 40억이었다. 끝이다.', after: '다른 글이다. 사람들이 모였다. 끝이다.' },
+    { before: '서론이다. 그는 "내일 간다"고 했다.', after: '서론을 고쳤다. 모두 웃었다.' },
+  ];
+
+  it('내용이 다른 문장을 숫자·인용 변경의 고친 문장으로 보여 주지 않는다', () => {
+    for (const pair of unrelatedPairs) {
+      const changes = compare(pair.before, pair.after).meaningChanges;
+      expect(changes.length).toBeGreaterThan(0);
+      expect(changes.map((change) => change.sentence?.after ?? null)).toEqual(changes.map(() => null));
+    }
+  });
+
+  it('숫자만 바뀐 짧은 문장도 제 짝을 그대로 보여 준다', () => {
+    const c = compare('값은 3개다.', '값은 5개다.');
+    expect(c.meaningChanges).toEqual([
+      { kind: '숫자', original: '3', sentence: { index: 1, before: '값은 3개다.', after: '값은 5개다.' } },
+    ]);
+  });
+
+  it('문장 일부를 고쳐도 숫자 자리가 남으면 짝을 보여 준다', () => {
+    const c = compare('결론적으로 매출이 30% 늘었다.', '매출이 40% 늘었다.');
+    expect(c.meaningChanges[0].sentence).toEqual({
+      index: 1,
+      before: '결론적으로 매출이 30% 늘었다.',
+      after: '매출이 40% 늘었다.',
+    });
+  });
+});
+
 describe('본문 밖 숫자는 의미 변경으로 세지 않는다', () => {
   it('인용 안 숫자가 바뀌면 인용 한 건으로만 짚는다', () => {
     const changes = detectMeaningLoss('보고서는 "3일 만에 끝났다"고 했다.', '보고서는 "5일 만에 끝났다"고 했다.');
