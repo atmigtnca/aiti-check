@@ -12,7 +12,6 @@ export interface MarkupScan {
 }
 
 const INLINE_CODE_RUN = '`';
-const HTML_COMMENT = /<!--[\s\S]*?-->/g;
 const HTML_TAG_NAME_START = /[A-Za-z]/;
 const HTML_TAG_LIMIT = 2000;
 const CODE_ELEMENT_OPEN = /<(pre|code|script|style)\b[^<>]*>/gi;
@@ -195,13 +194,61 @@ function rangesOf(text: string, pattern: RegExp, kind: MarkupKind): MarkupRange[
   return out;
 }
 
+function entityCharacter(decimal?: string, hex?: string, name?: string): string | undefined {
+  if (name !== undefined) return NAMED_ENTITIES[name];
+  const code = decimal !== undefined ? Number.parseInt(decimal, 10) : Number.parseInt(hex ?? '', 16);
+  if (!Number.isInteger(code) || code <= 0 || code > 0x10ffff) return undefined;
+  return String.fromCodePoint(code);
+}
+
 function decodeEntities(text: string): string {
-  return text.replace(ENTITY, (whole: string, decimal?: string, hex?: string, name?: string) => {
-    if (name !== undefined) return NAMED_ENTITIES[name] ?? whole;
-    const code = decimal !== undefined ? Number.parseInt(decimal, 10) : Number.parseInt(hex ?? '', 16);
-    if (!Number.isInteger(code) || code <= 0 || code > 0x10ffff) return whole;
-    return String.fromCodePoint(code);
-  });
+  return text.replace(ENTITY, (whole: string, decimal?: string, hex?: string, name?: string) => entityCharacter(decimal, hex, name) ?? whole);
+}
+
+function htmlCommentRanges(text: string): MarkupRange[] {
+  const out: MarkupRange[] = [];
+  let cursor = 0;
+  for (;;) {
+    const start = text.indexOf('<!--', cursor);
+    if (start === -1) return out;
+    const close = text.indexOf('-->', start + 2);
+    if (close === -1) {
+      out.push({ start, end: text.length, kind: 'html' });
+      return out;
+    }
+    out.push({ start, end: close + 3, kind: 'html' });
+    cursor = close + 3;
+  }
+}
+
+export interface MatchProjection {
+  readonly text: string;
+  readonly origin: readonly number[] | undefined;
+}
+
+export function matchProjection(text: string, hidden: readonly MarkupRange[]): MatchProjection {
+  let decoded = '';
+  const origin: number[] = [];
+  let cursor = 0;
+  let changed = false;
+  const appendFrom = (from: number, to: number) => {
+    decoded += text.slice(from, to);
+    for (let index = from; index < to; index++) origin.push(index);
+  };
+  for (const match of text.matchAll(ENTITY)) {
+    const start = match.index;
+    const character = entityCharacter(match[1], match[2], match[3]);
+    if (character === undefined || intersectHidden(hidden, start, start + 1)) continue;
+    appendFrom(cursor, start);
+    for (let index = 0; index < character.length; index++) origin.push(start);
+    decoded += character;
+    cursor = start + match[0].length;
+    changed = true;
+  }
+  if (!changed) return { text, origin: undefined };
+  appendFrom(cursor, text.length);
+  origin.push(text.length);
+  return { text: decoded, origin };
 }
 
 function lineRanges(text: string, lines: readonly SourceLine[], pattern: RegExp, kind: MarkupKind): MarkupRange[] {
@@ -298,7 +345,7 @@ export function scanMarkup(text: string): MarkupScan {
     ...fencedBlocks(text, lines),
     ...inlineCodeSpans(text),
     ...indentedBlocks(text, lines),
-    ...rangesOf(text, HTML_COMMENT, 'html'),
+    ...htmlCommentRanges(text),
     ...htmlTagRanges(text),
     ...codeElementRanges(text),
     ...rangesOf(text, IMAGE, 'link'),

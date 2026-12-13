@@ -1,5 +1,5 @@
-import { type MarkupRange, scanMarkup, visibleSlice } from './markdown';
-import type { Span } from './types';
+import { type MarkupRange, matchProjection, scanMarkup, visibleSlice } from './markdown';
+import type { MatchRange, Span } from './types';
 
 export interface AnalysisNode {
   readonly start: number;
@@ -76,8 +76,16 @@ export class DocumentNode extends CompositeNode {
     readonly paragraphs: ParagraphNode[],
     readonly hidden: readonly MarkupRange[],
     readonly hasMarkup: boolean,
+    readonly matchText: string,
+    private readonly matchOrigin: readonly number[] | undefined,
   ) {
     super(0, text.length);
+  }
+  originalRange(start: number, end: number): MatchRange {
+    if (this.matchOrigin === undefined) return { start, end };
+    const originStart = this.matchOrigin[start] ?? this.text.length;
+    const originEnd = Math.max(originStart + 1, this.matchOrigin[end] ?? this.text.length);
+    return { start: originStart, end: Math.min(originEnd, this.text.length) };
   }
   children(): AnalysisNode[] {
     return this.paragraphs;
@@ -131,7 +139,9 @@ function countTextChars(text: string): number {
 const PARAGRAPH_BREAK = /\n[ ]*\n+/g;
 const CLOSING_MARKS = '"\'\u201d\u2019)\\]\u300d\u300f\u3009\u300b\u3015\u3011\u00bb\u203a\uff5d\uff02';
 const FOOTNOTE_REF = '\\[\\^[^\\]\\n]{1,60}\\]';
-const SENTENCE_BREAK = new RegExp(`[.?!\u2026]+(?:[${CLOSING_MARKS}]|${FOOTNOTE_REF})*(?=\\s|$|<)|\\n|[\u3002\uff01\uff1f\uff61]+(?:[${CLOSING_MARKS}]|${FOOTNOTE_REF})*`, 'g');
+const ENTITY_TERMINAL = '(?:&#(?:46|33|63|8230);|&#[xX](?:2[eE]|21|3[fF]|2026);|&hellip;)';
+const ENTITY_SPACE = '(?:&#32;|&#[xX]20;|&nbsp;)';
+const SENTENCE_BREAK = new RegExp(`(?:[.?!\u2026]+|${ENTITY_TERMINAL})(?:[${CLOSING_MARKS}]|${FOOTNOTE_REF})*(?=(?:\\s|${ENTITY_SPACE})|$|<)|\\n|[\\u3002\\uff01\\uff1f\\uff61]+(?:[${CLOSING_MARKS}]|${FOOTNOTE_REF})*`, 'g');
 const CJK_TERMINALS = /^[\u3002\uff01\uff1f\uff61]/;
 const INITIALISM_TAIL = /[A-Za-z](?:\.[A-Za-z])+\.$/;
 const HARD_LINE_BREAK = /(?: {2,}|\\)$/;
@@ -252,5 +262,6 @@ export function buildDocument(text: string): DocumentNode {
     pushSentence(s, body.length);
     paragraphs.push(new ParagraphNode(pStart, pEnd, sentences));
   }
-  return new DocumentNode(text, paragraphs, hidden, hasMarkup);
+  const projection = matchProjection(text, hidden);
+  return new DocumentNode(text, paragraphs, hidden, hasMarkup, projection.text, projection.origin);
 }

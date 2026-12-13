@@ -94,12 +94,14 @@ interface QuotedRange {
 
 export class QuoteExclusionHandler extends CheckHandler {
   protected process(ctx: CheckContext): CheckContext {
-    const text = ctx.text ?? '';
-    const quotes: QuotedRange[] = [...text.matchAll(QUOTE)].map((m) => ({
-      start: m.index,
-      end: m.index + m[0].length,
-      reported: SPEECH_ATTRIBUTION.some((pattern) => pattern.test(text.slice(m.index + m[0].length))),
-    }));
+    const text = ctx.doc?.matchText ?? ctx.text ?? '';
+    const quotes: QuotedRange[] = [...text.matchAll(QUOTE)].map((m) => {
+      const range = ctx.doc ? ctx.doc.originalRange(m.index, m.index + m[0].length) : { start: m.index, end: m.index + m[0].length };
+      return {
+        ...range,
+        reported: SPEECH_ATTRIBUTION.some((pattern) => pattern.test(text.slice(m.index + m[0].length))),
+      };
+    });
     const spans = ctx.spans.filter((s) => {
       const quote = quotes.find((q) => s.start >= q.start && s.start < q.end);
       if (!quote) return true;

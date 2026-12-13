@@ -16,10 +16,11 @@ export class PatternDetector implements Detector {
   detect(ctx: DetectContext): DetectorOutput {
     const spans = this.compiled.flatMap(({ pattern: p, rule }) => {
       const min = ctx.thresholds.patternMinCount[p.id] ?? p.minCount;
-      const all = koreanFormMatches(rule, ctx.doc.text)
-        .filter((m) => withinPatternScope(p, ctx, m.start))
-        .filter((m) => !matchesContext(p.excludeContext, ctx.doc.text, m.start, m.end));
-      let hits: MatchRange[];
+      const all = koreanFormMatches(rule, ctx.doc.matchText)
+        .filter((m) => !matchesContext(p.excludeContext, ctx.doc.matchText, m.start, m.end))
+        .map((m) => ({ ...ctx.doc.originalRange(m.start, m.end), display: ctx.doc.matchText.slice(m.start, m.end) }))
+        .filter((m) => withinPatternScope(p, ctx, m.start));
+      let hits: (MatchRange & { display: string })[];
       if (p.scope === 'paragraph') {
         hits = ctx.doc.paragraphs.flatMap((para) => {
           const inPara = all.filter((m) => m.start >= para.start && m.start < para.end);
@@ -29,7 +30,7 @@ export class PatternDetector implements Detector {
         hits = all.length >= min ? all : [];
       }
       const severity: Severity = p.escalatingSeverity?.find((s) => hits.length >= s.atLeast)?.severity ?? p.severity;
-      return hits.map((m) => toSpan(rule, m.start, m.end, ctx, spanWeight({ source: 'pattern', severity }), severity));
+      return hits.map((m) => toSpan(rule, m.start, m.end, ctx, spanWeight({ source: 'pattern', severity }), severity, m.display));
     });
     return { spans, warnings: [] };
   }
