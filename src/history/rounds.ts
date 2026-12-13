@@ -1,6 +1,6 @@
 import type { Comparison } from '../compare/compare';
-import { analyze } from '../engine/pipeline';
-import type { Genre, Rule } from '../engine/types';
+import type { AnalysisResult } from '../engine/pipeline';
+import type { Rule } from '../engine/types';
 
 export const ROUND_TEXT_MAX = 20_000;
 export const ROUND_TEXT_LABEL = ROUND_TEXT_MAX.toLocaleString('en-US');
@@ -174,8 +174,7 @@ function topIds(counts: ReadonlyMap<string, number>, limit: number): string[] {
     .map(([id]) => id);
 }
 
-export function roundRemaining(text: string, genre: Genre, rules: readonly Rule[] = [], limit = 3): RoundRemaining {
-  const result = analyze(text, genre, undefined, rules);
+export function roundRemainingFromResult(result: AnalysisResult, limit = 3): RoundRemaining {
   const counts = new Map<string, number>();
   for (const span of result.spans) counts.set(span.ruleId, (counts.get(span.ruleId) ?? 0) + 1);
   const warningCounts = new Map<string, number>();

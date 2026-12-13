@@ -1,7 +1,6 @@
 import { intersectHidden, scanMarkup } from '../engine/markdown';
-import { type AnalysisResult, analyze } from '../engine/pipeline';
-import { lexiconEntries, LexiconRuleAdapter } from '../engine/rules/lexiconAdapter';
-import type { DocumentWarning, Genre, Rule, Span } from '../engine/types';
+import type { AnalysisResult } from '../engine/pipeline';
+import type { DocumentWarning, Genre, Span } from '../engine/types';
 
 export const CHANGE_WARN = 0.3;
 export const CHANGE_OVER = 0.5;
@@ -968,15 +967,6 @@ export function detectMeaningLoss(before: string, after: string): MeaningChange[
   }));
 }
 
-const restoreRules: Rule[] = lexiconEntries.filter((e) => e.restore).map((e) => new LexiconRuleAdapter(e).toRule());
-
-export function newRestoreTells(before: string, after: string): Comparison['newRestoreTells'] {
-  return restoreRules.flatMap((rule) => {
-    if (rule.find(before).length) return [];
-    return rule.find(after).map((m) => ({ ruleId: rule.id, name: rule.name, text: after.slice(m.start, m.end) }));
-  });
-}
-
 export function warningDeltas(before: DocumentWarning[], after: DocumentWarning[]): WarningDelta[] {
   const deltas = new Map<string, WarningDelta>();
   for (const warning of before) deltas.set(warning.id, { id: warning.id, name: warning.name, before: warning.value, after: 0 });
@@ -994,14 +984,11 @@ function countByRule(spans: Span[]): Map<string, { name: string; n: number }> {
   return m;
 }
 
-export function compare(
-  beforeText: string,
-  afterText: string,
-  genre: Genre = '일반',
-  rules: readonly Rule[] = [],
+export function compareAnalyses(
+  before: AnalysisResult,
+  after: AnalysisResult,
+  tells: Comparison['newRestoreTells'],
 ): Comparison {
-  const before = analyze(beforeText, genre, undefined, rules);
-  const after = analyze(afterText, genre, undefined, rules);
   const b = countByRule(before.spans);
   const a = countByRule(after.spans);
   const ids = new Set([...b.keys(), ...a.keys()]);
@@ -1022,7 +1009,6 @@ export function compare(
     rightSentences.map((sentence) => sentence.text),
   );
   const changes = findings.map((finding) => meaningChangeOf(finding, leftSentences, rightSentences));
-  const tells = newRestoreTells(before.text, after.text);
   const scoreDelta = Math.round((after.score.per100 - before.score.per100) * 100) / 100;
   const warningDelta = after.warnings.length - before.warnings.length;
   const hitsDelta = after.spans.length - before.spans.length;

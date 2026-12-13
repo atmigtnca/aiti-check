@@ -1,8 +1,13 @@
-import { describe, expect, it } from 'vitest';
-import { AnalysisStore } from '../src/state/analysisStore';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { AnalysisStore, loadEngine, loadEngineCompare } from '../src/state/analysisStore';
 import { RestoreAllIgnoresCommand, ToggleIgnoreCommand } from '../src/state/commands';
 import { spanKey } from '../src/prompt/promptBuilder';
 import { customRules } from '../src/engine/rules/customRule';
+
+beforeAll(async () => {
+  await loadEngine();
+  await loadEngineCompare();
+});
 
 describe('AnalysisStore', () => {
   it('구독자에게 상태 변경을 알리고 구독 해제 뒤에는 알리지 않는다', () => {

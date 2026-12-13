@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compare } from '../src/compare/compare';
+import { compare } from '../src/compare/engineCompare';
 import { analyze } from '../src/engine/pipeline';
 import { rewritePrompt } from '../src/prompt/rewritePrompt';
 import { PROMPT_QUALITY_SAMPLES } from './promptQualityCorpus';

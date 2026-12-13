@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { changeRate, compare, detectMeaningLoss, editDistance, measureChangeRate, newRestoreTells } from '../src/compare/compare';
+import { changeRate, detectMeaningLoss, editDistance, measureChangeRate } from '../src/compare/compare';
+import { compare, newRestoreTells } from '../src/compare/engineCompare';
 
 describe('전후 비교', () => {
   it('줄어든 항목과 점수 변화를 보여 주고, 의미 변경이 없으면 개선으로 친다', () => {

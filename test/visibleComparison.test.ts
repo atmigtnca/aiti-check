@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compare } from '../src/compare/compare';
+import { compare } from '../src/compare/engineCompare';
 import { compareDigest } from '../src/compare/compareDigest';
 import { comparisonImproved, visibleComparison } from '../src/compare/visibleComparison';
 import { analyze } from '../src/engine/pipeline';
