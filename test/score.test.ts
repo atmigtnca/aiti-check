@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { WEIGHTS, computeScore, gradeGap, spanWeight } from '../src/engine/score';
 
 describe('점수 공식', () => {
-  it('가중치는 S1 5, S2 2, S3 1, change 2, conditional 1, strong 4', () => {
-    expect(WEIGHTS).toEqual({ S1: 5, S2: 2, S3: 1, change: 2, conditional: 1, strong: 4 });
-    expect(spanWeight({ source: 'pattern', severity: 'S1' })).toBe(5);
+  it('가중치는 S1 6, S2 2, S3 0, change 2, conditional 1, strong 4', () => {
+    expect(WEIGHTS).toEqual({ S1: 6, S2: 2, S3: 0, change: 2, conditional: 1, strong: 4 });
+    expect(spanWeight({ source: 'pattern', severity: 'S1' })).toBe(6);
+    expect(spanWeight({ source: 'pattern', severity: 'S3' })).toBe(0);
     expect(spanWeight({ source: 'lexicon', tier: 'conditional' })).toBe(1);
     expect(spanWeight({ source: 'lexicon', tier: 'strong' })).toBe(4);
   });

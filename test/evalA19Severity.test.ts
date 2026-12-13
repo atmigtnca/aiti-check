@@ -15,8 +15,8 @@ describe('이중 조사 결합의 무게', () => {
   it('두 번 걸리면 두 번 다 S3로 셈', () => {
     const result = analyze('학교에서의 생활은 즐겁고 직장에서의 생활은 바쁘다.', '일반');
     expect(result.spans.map((span) => [span.ruleId, span.severity, span.weight])).toEqual([
-      ['A-19', 'S3', 1],
-      ['A-19', 'S3', 1],
+      ['A-19', 'S3', 0],
+      ['A-19', 'S3', 0],
     ]);
   });
 });

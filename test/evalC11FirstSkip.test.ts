@@ -16,7 +16,7 @@ describe('논문과 일반 연결어미 쉼표 첫 적중 제외', () => {
     expect(c11('논문', ONE)).toHaveLength(0);
     const hits = c11('논문', THREE);
     expect(hits.map((s) => s.text)).toEqual(['으며,', '자지만,']);
-    expect(hits.every((s) => s.severity === 'S3' && s.weight === 1)).toBe(true);
+    expect(hits.every((s) => s.severity === 'S3' && s.weight === 0)).toBe(true);
     expect(c11('논문', SIX)).toHaveLength(5);
   });
 

@@ -3,9 +3,9 @@ import type { Span } from './types';
 export type Grade = '낮음' | '보통' | '높음';
 
 export const WEIGHTS = {
-  S1: 5,
+  S1: 6,
   S2: 2,
-  S3: 1,
+  S3: 0,
   change: 2,
   conditional: 1,
   strong: 4,

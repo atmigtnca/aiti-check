@@ -9,7 +9,7 @@ describe('"그치지 않는다" 범위 확장의 무게', () => {
   it('범위 확장 마무리를 한 번이면 S1으로 셈', () => {
     const spans = spansOf('이 제안은 단순한 모방에 그치지 않는다.', '일반', 'A-28');
     expect(spans.map((span) => span.severity)).toEqual(['S1']);
-    expect(spans.map((span) => span.weight)).toEqual([5]);
+    expect(spans.map((span) => span.weight)).toEqual([6]);
   });
 
   it('쉼표로 잇는 범위 확장도 한 번이면 S1으로 셈', () => {
