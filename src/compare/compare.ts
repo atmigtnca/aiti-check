@@ -15,7 +15,7 @@ export interface RuleDelta {
 }
 
 export interface MeaningChange {
-  kind: '숫자' | '인용' | '말투' | '부정';
+  kind: '숫자' | '인용' | '말투' | '부정' | '시간';
   original: string;
   sentence?: { index: number; before: string; after: string | null };
 }
@@ -666,6 +666,21 @@ function numbersInProse(text: string): string[] {
   return found.map((entry) => entry.text);
 }
 
+const TIME_WORDS =
+  /(?<![가-힣])(?:월요일|화요일|수요일|목요일|금요일|토요일|일요일|오전|오후|아침|저녁|밤|새벽|어제|그제|오늘|내일|모레|글피)/g;
+
+function timeWordsIn(text: string): string[] {
+  const masked = text.replace(QUOTED, (match) => ' '.repeat(match.length));
+  const hidden = scanMarkup(masked).hidden;
+  const found: string[] = [];
+  for (const match of masked.matchAll(TIME_WORDS)) {
+    const start = match.index ?? 0;
+    if (intersectHidden(hidden, start, start + match[0].length)) continue;
+    found.push(match[0]);
+  }
+  return found;
+}
+
 interface MeaningFinding {
   kind: MeaningChange['kind'];
   original: string;
@@ -808,6 +823,54 @@ function meaningFindings(
         beforeIndex: pairedQuoteAfter.has(at) && partner !== undefined ? partner : null,
         afterIndex: at,
       });
+    }
+  }
+  const remainingTimes = right.map((sentence) => [...timeWordsIn(sentence)]);
+  const timePairOf = new Map<number, number>();
+  const pairedTimeAfter = new Set<number>();
+  const partnerOfTimeAfter = new Map<number, number>();
+  for (const pair of bestPair.values()) {
+    if (!partnerOfTimeAfter.has(pair.afterIndex)) partnerOfTimeAfter.set(pair.afterIndex, pair.beforeIndex);
+    if (pairSimilarity(pair.before, pair.after) < MEANING_PAIR_SIMILARITY) continue;
+    if (timePairOf.has(pair.beforeIndex)) continue;
+    timePairOf.set(pair.beforeIndex, pair.afterIndex);
+    pairedTimeAfter.add(pair.afterIndex);
+  }
+  const allTimeIndices = right.map((_, at) => at);
+  const looseTimeIndices = allTimeIndices.filter((at) => !pairedTimeAfter.has(at));
+  const takeTime = (word: string, targets: readonly number[]): boolean => {
+    for (const target of targets) {
+      const entries = remainingTimes[target];
+      const index = entries.indexOf(word);
+      if (index >= 0) {
+        entries.splice(index, 1);
+        return true;
+      }
+    }
+    return false;
+  };
+  const timeLeftoverByAfter = new Map<number, number>();
+  for (let at = 0; at < left.length; at += 1) {
+    const words = timeWordsIn(left[at]);
+    if (words.length === 0) continue;
+    const pairIndex = timePairOf.get(at);
+    for (const word of words) {
+      const matched =
+        pairIndex === undefined
+          ? takeTime(word, allTimeIndices)
+          : takeTime(word, [pairIndex]) || takeTime(word, looseTimeIndices);
+      if (matched) continue;
+      out.push({ kind: '시간', original: word, beforeIndex: at, afterIndex: pairIndex ?? null });
+      const partnerAfter = bestPair.get(at)?.afterIndex;
+      if (partnerAfter !== undefined) timeLeftoverByAfter.set(partnerAfter, (timeLeftoverByAfter.get(partnerAfter) ?? 0) + 1);
+    }
+  }
+  for (let at = 0; at < right.length; at += 1) {
+    if (!pairedTimeAfter.has(at)) continue;
+    const entries = remainingTimes[at].slice(timeLeftoverByAfter.get(at) ?? 0);
+    const partner = partnerOfTimeAfter.get(at);
+    for (const word of entries) {
+      out.push({ kind: '시간', original: word, beforeIndex: partner ?? null, afterIndex: at });
     }
   }
   const beforeLevel = speechLevelOf(beforeText);
