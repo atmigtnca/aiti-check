@@ -48,6 +48,7 @@ test('처리하지 못한 오류를 위 띠로 알리고 닫을 수 있다', asy
 
 test('다시 불러오기를 누르면 화면을 새로 연다', async ({ page }) => {
   await page.goto('/');
+  await expect(page.getByLabel('검사할 글')).toBeVisible();
   await page.evaluate(() => {
     void Promise.reject(new Error('unhandled'));
   });

@@ -11,6 +11,7 @@ test('긴 안내 문서의 목차에서 절로 바로 가고 다음 문서로 �
   await page.goto('/privacy');
   await expect(page).toHaveTitle('개인정보 처리방침 · AI 티 검사기');
   const toc = page.getByRole('navigation', { name: '이 문서의 목차' });
+  await expect(toc.getByRole('button').first()).toBeVisible();
   const sectionCount = await page.locator('.trust-section').count();
   expect(sectionCount).toBeGreaterThan(4);
   await expect(toc.getByRole('button')).toHaveCount(sectionCount);
@@ -33,12 +34,12 @@ test('긴 안내 문서의 목차에서 절로 바로 가고 다음 문서로 �
 test('첫 문서에는 이전 문서가 없고 마지막 문서에는 다음 문서가 없다', async ({ page }) => {
   await page.goto('/about');
   const nav = page.getByRole('navigation', { name: '다른 안내 문서' });
-  await expect(nav.getByRole('link', { name: '이전 문서' })).toHaveCount(0);
   await expect(nav.getByRole('link', { name: '다음 문서: 개인정보 처리방침' })).toBeVisible();
+  await expect(nav.getByRole('link', { name: '이전 문서' })).toHaveCount(0);
 
   await page.goto('/licenses');
-  await expect(nav.getByRole('link', { name: '다음 문서' })).toHaveCount(0);
   await expect(nav.getByRole('link', { name: '이전 문서: 이용 약관' })).toBeVisible();
+  await expect(nav.getByRole('link', { name: '다음 문서' })).toHaveCount(0);
 });
 
 test.describe('좁은 화면', () => {

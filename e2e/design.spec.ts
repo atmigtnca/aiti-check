@@ -50,6 +50,7 @@ test('1280px 화면에서 검사·결과·비교·목록·상세·규칙을 살�
   await page.screenshot({ path: `${SHOTS}/16-design-05-rules.png`, fullPage: true });
 
   await page.goto('/');
+  await expect(page.getByLabel('검사할 글')).toBeVisible();
   await page.keyboard.press('Tab');
   const focusedOutline = await page.evaluate(() => getComputedStyle(document.activeElement ?? document.body).outlineStyle);
   expect(focusedOutline).toBe('solid');
@@ -57,6 +58,7 @@ test('1280px 화면에서 검사·결과·비교·목록·상세·규칙을 살�
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.getByLabel('검사할 글').fill(TEXT);
   await page.getByRole('button', { name: '검사', exact: true }).click();
+  await expect(page.locator('.sentence').first()).toBeVisible();
   const motion = await page.evaluate(() => {
     const sentence = document.querySelector('.sentence');
     return sentence ? getComputedStyle(sentence).transitionDuration : '0s';

@@ -57,6 +57,7 @@ test('기록 상세의 걸린 항목이 처방을 읽히고 원문 형광펜으�
   await expect(groupSummary).toHaveText(/규칙 \d+가지 \d+곳을 묶어 보기/);
   await groupSummary.click();
   const groupRows = page.locator('.rule-groups li');
+  await expect(groupRows.first()).toBeVisible();
   expect(await groupRows.count()).toBeGreaterThan(1);
   await expect(groupRows.first()).toContainText('곳');
   await expect(groupRows.first().locator('.rx')).not.toBeEmpty();
