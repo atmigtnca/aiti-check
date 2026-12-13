@@ -20,10 +20,10 @@ const GENERAL_GENRES: readonly Genre[] = ['일반', '메일'];
 const REPORT_GENRES: readonly Genre[] = ['보고서', '논문'];
 const MIN_SENTENCES = 3;
 const MIN_ABSTRACT_SENTENCES = 2;
-const MIN_ABSTRACT_RATIO = 0.5;
+const MIN_ABSTRACT_RATIO = 0.4;
 const REPORT_MIN_SENTENCES = 3;
 const REPORT_MIN_MAXIMS = 3;
-const REPORT_MIN_RATIO = 0.6;
+const REPORT_MIN_RATIO = 0.5;
 const REPORT_PAIR_SENTENCES = 2;
 
 const plainClaimForm = (sentence: string): string =>
