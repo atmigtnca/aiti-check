@@ -14,7 +14,7 @@ export interface RuleDelta {
 }
 
 export interface MeaningChange {
-  kind: '숫자' | '인용' | '말투';
+  kind: '숫자' | '인용' | '말투' | '부정';
   original: string;
   sentence?: { index: number; before: string; after: string | null };
 }
@@ -155,6 +155,56 @@ function speechLevelOf(text: string): '존댓말' | '반말' | '섞임' {
   return '섞임';
 }
 
+const NEGATION_CUE = /않|못|아니|없/g;
+
+function negationCueCount(text: string): number {
+  return (text.replace(QUOTED, ' ').match(NEGATION_CUE) ?? []).length;
+}
+
+function bigrams(text: string): Set<string> {
+  const compact = text.replace(/[^\p{L}\p{N}]/gu, '');
+  const grams = new Set<string>();
+  for (let i = 0; i + 1 < compact.length; i += 1) grams.add(compact.slice(i, i + 2));
+  return grams;
+}
+
+function textSimilarity(a: string, b: string): number {
+  const left = bigrams(a);
+  const right = bigrams(b);
+  if (left.size === 0 || right.size === 0) return 0;
+  let shared = 0;
+  for (const gram of left) if (right.has(gram)) shared += 1;
+  return shared / Math.max(left.size, right.size);
+}
+
+const TRAILING_PARTICLES = /[지하가이를도은는들을에로]$/;
+
+function cueStems(text: string): string[] {
+  const plain = text.replace(QUOTED, ' ');
+  return [...plain.matchAll(NEGATION_CUE)].map((match) => {
+    let head = plain.slice(Math.max(0, match.index! - 8), match.index).replace(/\s/g, '');
+    head = head.replace(TRAILING_PARTICLES, '').replace(TRAILING_PARTICLES, '').replace(TRAILING_PARTICLES, '');
+    return head.slice(-2);
+  });
+}
+
+const INVERTED_PAIR_SIMILARITY = 0.6;
+
+function hasInvertedPair(before: string, after: string): boolean {
+  const left = before.split(/(?<=[.!?])\s+/);
+  const right = after.split(/(?<=[.!?])\s+/);
+  return left.some((sentence, index) => {
+    const other = right[index];
+    if (other === undefined) return false;
+    if (negationCueCount(sentence) === negationCueCount(other)) return false;
+    if (textSimilarity(sentence, other) >= INVERTED_PAIR_SIMILARITY) return true;
+    const leftStems = cueStems(sentence);
+    const rightStems = cueStems(other);
+    return leftStems.some((stem) => stem.length === 2 && other.includes(stem)) ||
+      rightStems.some((stem) => stem.length === 2 && sentence.includes(stem));
+  });
+}
+
 export function detectMeaningLoss(before: string, after: string): MeaningChange[] {
   const out: MeaningChange[] = [];
   const afterNums = after.match(NUMBER) ?? [];
@@ -173,6 +223,11 @@ export function detectMeaningLoss(before: string, after: string): MeaningChange[
   if (beforeLevel !== '섞임' && afterLevel !== '섞임' && beforeLevel !== afterLevel) {
     out.push({ kind: '말투', original: `${beforeLevel} → ${afterLevel}` });
   }
+  const beforeCues = negationCueCount(before);
+  const afterCues = negationCueCount(after);
+  if (beforeCues !== afterCues && hasInvertedPair(before, after)) {
+    out.push({ kind: '부정', original: `${beforeCues}곳 → ${afterCues}곳` });
+  }
   return out;
 }
 
@@ -188,10 +243,14 @@ export function newRestoreTells(before: string, after: string): Comparison['newR
 function locateSentence(before: AnalysisResult, after: AnalysisResult, change: MeaningChange): MeaningChange {
   if (change.kind === '말투') return change;
   const sentences = before.doc.sentences();
-  const position = sentences.findIndex((sentence) => sentence.text.includes(change.original));
+  const afterSentences = after.doc.sentences();
+  const position =
+    change.kind === '부정'
+      ? sentences.findIndex((sentence, index) => negationCueCount(sentence.text) !== negationCueCount(afterSentences[index]?.text ?? ''))
+      : sentences.findIndex((sentence) => sentence.text.includes(change.original));
   if (position < 0) return change;
   const target = sentences[position];
-  return { ...change, sentence: { index: target.index, before: target.text, after: after.doc.sentences()[position]?.text ?? null } };
+  return { ...change, sentence: { index: target.index, before: target.text, after: afterSentences[position]?.text ?? null } };
 }
 
 export function warningDeltas(before: DocumentWarning[], after: DocumentWarning[]): WarningDelta[] {
