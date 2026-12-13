@@ -352,17 +352,25 @@ function cueStems(text: string): string[] {
 
 const INVERTED_PAIR_SIMILARITY = 0.6;
 
-function invertedPair(matches: readonly SentenceMatch[]): SentenceMatch | null {
+function invertedPairs(matches: readonly SentenceMatch[]): SentenceMatch[] {
+  const found: SentenceMatch[] = [];
+  const seen = new Set<string>();
   for (const match of matches) {
-    if (negationCueCount(match.before) === negationCueCount(match.after)) continue;
-    if (textSimilarity(match.before, match.after) >= INVERTED_PAIR_SIMILARITY) return match;
+    const before = negationCueCount(match.before);
+    const after = negationCueCount(match.after);
+    if (before === after) continue;
+    const key = `${match.beforeIndex}:${match.afterIndex}`;
+    if (seen.has(key)) continue;
+    const similar = textSimilarity(match.before, match.after) >= INVERTED_PAIR_SIMILARITY;
     const leftStems = cueStems(match.before);
     const rightStems = cueStems(match.after);
-    const sharesCue = leftStems.some((stem) => stem.length === 2 && match.after.includes(stem)) ||
+    const sharesCue = similar || leftStems.some((stem) => stem.length === 2 && match.after.includes(stem)) ||
       rightStems.some((stem) => stem.length === 2 && match.before.includes(stem));
-    if (sharesCue) return match;
+    if (!sharesCue) continue;
+    seen.add(key);
+    found.push(match);
   }
-  return null;
+  return found;
 }
 
 function numbersInProse(text: string): string[] {
@@ -455,18 +463,13 @@ function meaningFindings(
   if (beforeLevel !== '섞임' && afterLevel !== '섞임' && beforeLevel !== afterLevel) {
     out.push({ kind: '말투', original: `${beforeLevel} → ${afterLevel}`, beforeIndex: null, afterIndex: null });
   }
-  const beforeCues = negationCueCount(beforeText);
-  const afterCues = negationCueCount(afterText);
-  if (beforeCues !== afterCues) {
-    const pair = invertedPair(matches);
-    if (pair) {
-      out.push({
-        kind: '부정',
-        original: `${beforeCues}곳 → ${afterCues}곳`,
-        beforeIndex: pair.beforeIndex,
-        afterIndex: pair.afterIndex,
-      });
-    }
+  for (const pair of invertedPairs(matches)) {
+    out.push({
+      kind: '부정',
+      original: `${negationCueCount(pair.before)}곳 → ${negationCueCount(pair.after)}곳`,
+      beforeIndex: pair.beforeIndex,
+      afterIndex: pair.afterIndex,
+    });
   }
   for (const flip of antonymFlips(matches)) {
     out.push({

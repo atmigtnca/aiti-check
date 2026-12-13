@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { compare, detectMeaningLoss } from '../src/compare/compare';
-import { ANTONYM_FAR_SHIFTED, ANTONYM_FLIPS, ANTONYM_KEPT, ANTONYM_SHADOWED, ANTONYM_SHIFTED, ANTONYM_SIZE_FLIPS, ANTONYM_SIZE_KEPT, FAR_SHIFTED_KEPT, MEANING_KEPT, POLARITY_FLIPS, POLARITY_SHIFTED, SHIFTED_KEPT } from './meaningCorpus';
+import { ANTONYM_FAR_SHIFTED, ANTONYM_FLIPS, ANTONYM_KEPT, ANTONYM_SHADOWED, ANTONYM_SHIFTED, ANTONYM_SIZE_FLIPS, ANTONYM_SIZE_KEPT, FAR_SHIFTED_KEPT, MEANING_KEPT, MULTI_POLARITY_FLIPS, MULTI_POLARITY_KEPT, POLARITY_FLIPS, POLARITY_SHIFTED, SHIFTED_KEPT } from './meaningCorpus';
 
 function polarityChanges(pair: { before: string; after: string }) {
   return detectMeaningLoss(pair.before, pair.after).filter((change) => change.kind === '부정');
@@ -156,5 +156,37 @@ describe('의미 변경 문장 짝', () => {
       before: '이 정책은 실효가 없다.',
       after: '이 정책은 실효가 있다.',
     });
+  });
+});
+
+describe('의미 변경 의심: 문장마다 뒤집힌 부정', () => {
+  it('부정이 뒤집힌 문장마다 한 건씩 짚는다', () => {
+    for (const pair of MULTI_POLARITY_FLIPS) {
+      const changes = compare(pair.before, pair.after).meaningChanges.filter((change) => change.kind === '부정');
+      expect(changes.length, pair.before).toBe(2);
+      expect(new Set(changes.map((change) => change.sentence?.index)).size, pair.before).toBe(2);
+    }
+  });
+
+  it('문서 전체 부정 수가 같아도 문장별로 뒤집혔으면 짚는다', () => {
+    const changes = polarityChanges(MULTI_POLARITY_FLIPS[4]);
+    expect(changes.map((change) => change.original)).toEqual(['1곳 → 0곳', '0곳 → 1곳']);
+  });
+
+  it('부정이 그대로인 표본은 짚지 않는다', () => {
+    expect(MULTI_POLARITY_KEPT.filter((pair) => polarityChanges(pair).length > 0)).toHaveLength(0);
+  });
+
+  it('짚은 문장은 원문과 고친 글의 제 문장을 함께 보여 준다', () => {
+    const pair = MULTI_POLARITY_FLIPS[0];
+    const changes = compare(pair.before, pair.after).meaningChanges.filter((change) => change.kind === '부정');
+    expect(changes.map((change) => change.sentence?.before)).toEqual([
+      '이 정책은 실효가 없다.',
+      '예산은 아직 확정되지 않았다.',
+    ]);
+    expect(changes.map((change) => change.sentence?.after)).toEqual([
+      '이 정책은 실효가 있다.',
+      '예산은 이미 확정되었다.',
+    ]);
   });
 });
