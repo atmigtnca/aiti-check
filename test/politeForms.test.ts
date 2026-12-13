@@ -50,7 +50,7 @@ describe('합니다체 활용형 검사', () => {
 
   it('합니다체 AI 표본에서 걸린 곳을 찾는 글이 늘어난다', () => {
     const caught = POLITE_AI_PROSE.filter((text) => analyze(text).spans.length > 0);
-    expect(caught).toHaveLength(3);
+    expect(caught).toHaveLength(5);
   });
 
   it('접기 규칙은 합니다·됩니다·입니다·습니다만 바꾼다', () => {
