@@ -10,6 +10,7 @@ export interface ExclusionPolicy {
 
 export interface Thresholds {
   patternMinCount: Record<string, number>;
+  patternSeverityStepDown: Record<string, number>;
   commaSentenceRatio: number;
   connectiveCommaRatio: number;
   sameEndingRun: number;
@@ -27,6 +28,7 @@ export interface GenreKit {
 
 const BASE_THRESHOLDS: Thresholds = {
   patternMinCount: {},
+  patternSeverityStepDown: {},
   commaSentenceRatio: 0.65,
   connectiveCommaRatio: 0.2,
   sameEndingRun: 4,
@@ -76,7 +78,12 @@ export class PaperKit implements GenreKit {
     return new SkipListPolicy('논문', PAPER_CONVENTIONAL_SKIPS);
   }
   createThresholds(): Thresholds {
-    return { ...BASE_THRESHOLDS, patternMinCount: { 'A-3': 4, 'I-3': 4, 'D-1': 2, 'E-4': 3 }, sameEndingRun: 8 };
+    return {
+      ...BASE_THRESHOLDS,
+      patternMinCount: { 'A-3': 4, 'I-3': 4, 'D-1': 2, 'E-4': 3 },
+      patternSeverityStepDown: { 'C-11': 1 },
+      sameEndingRun: 8,
+    };
   }
 }
 
