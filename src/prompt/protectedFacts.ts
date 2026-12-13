@@ -25,16 +25,22 @@ const NUMBER_UNITS = [
   '%p',
   '억\\s?원',
   '만\\s?원',
+  '조\\s?원',
   '억\\s?달러',
   '만\\s?달러',
+  '조\\s?달러',
   '퍼센트',
   '%',
   '포인트',
   '개월',
   '시간',
+  '센티미터',
+  '밀리미터',
+  '킬로미터',
   '킬로',
   '미터',
   '그램',
+  '리터',
   '학년',
   '가지',
   '톤',
@@ -61,11 +67,20 @@ const NUMBER_UNITS = [
   '억',
   '만',
   '천',
+  '조',
+  '백',
+  '십',
   'kg',
   'km',
   'cm',
   'mm',
   '℃',
+  '°C',
+  '°F',
+  'm²',
+  'm³',
+  'km²',
+  'cm²',
   '도',
 ].join('|');
 
@@ -113,10 +128,14 @@ const SINO_NUMERAL = `${SINO_DIGIT}?\\s?(?:${SCALE_DIGIT}\\s?)+${SINO_DIGIT}?(?:
 const NATIVE_NUMERAL = '(?:한|두|세|네|다섯|여섯|일곱|여덟|아홉|열\\s?[한두세]?)';
 const KOREAN_RUN = `(?:${SINO_NUMERAL}|${NATIVE_NUMERAL}|${SINO_DIGIT})(?:\\s?(?:${SINO_DIGIT}|${SCALE_DIGIT}|[한두세네다섯여섯일곱여덟아홉열]))*`;
 const SPELLED_NUMBER = `(?<![가-힣])(?:${KOREAN_RUN}\\s?(?:${KOREAN_COUNTERS})${FACT_TAIL}|${SINO_NUMERAL}[만억조]?${FACT_TAIL}|절반${FACT_TAIL})`;
-const FRACTION_NUMBER = `(?:\\d+\\s*/\\s*\\d+|\\d+분의\\s?\\d+)(?:\\s?(?:${NUMBER_UNITS}))?`;
-const RANGED_NUMBER = `(?<!\\d)(?:±\\s?|−\\s?)?\\d+(?:[.,]\\d+)*(?:\\s*[~–]\\s?(?:±\\s?|−\\s?)?\\d+(?:[.,]\\d+)*)?(?:\\s?(?:${NUMBER_UNITS}))?`;
+const SPELLED_FRACTION = `[일이삼사오육칠팔구]\\s?분의\\s?[일이삼사오육칠팔구]`;
+const FRACTION_NUMBER = `(?:${SPELLED_FRACTION}|\\d+\\s*/\\s*\\d+|\\d+분의\\s?\\d+)(?:\\s?(?:${NUMBER_UNITS}))?`;
+const COMPOUND_SCALE = `\\d+(?:[.,]\\d+)*\\s?(?:조|억|만)(?:\\s?\\d+(?:[.,]\\d+)*(?:천|백|십)?\\s?(?:조|억|만)?)+(?:\\s?(?:${NUMBER_UNITS}))?`;
+const HYPHEN_RANGE = `\\d+(?:[.,]\\d+)*\\s?-\\s?\\d+(?:[.,]\\d+)*(?:\\s?(?:${NUMBER_UNITS}))`;
+const RATIO_NUMBER = `\\d+\\s?:\\s?\\d+`;
+const RANGED_NUMBER = `(?<!\\d)(?:±\\s?|−\\s?|영하\\s?|마이너스\\s?|[₩$€¥£]\\s?)?\\d+(?:[.,]\\d+)*(?:\\s*[~–]\\s?(?:±\\s?|−\\s?)?\\d+(?:[.,]\\d+)*)?(?:\\s?(?:${NUMBER_UNITS}))?`;
 
-const NUMBER = new RegExp(`${FRACTION_NUMBER}|${RANGED_NUMBER}|${SPELLED_NUMBER}`, 'g');
+const NUMBER = new RegExp(`${COMPOUND_SCALE}|${FRACTION_NUMBER}|${HYPHEN_RANGE}|${RATIO_NUMBER}|${RANGED_NUMBER}|${SPELLED_NUMBER}`, 'g');
 
 const TERM = /[A-Za-z][A-Za-z0-9+#._-]*/g;
 
@@ -126,6 +145,8 @@ const CONTACT_PATTERNS: readonly RegExp[] = [
   new RegExp(`www\\.[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)+${URL_CHARS}*`, 'g'),
   /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g,
   /(?:\+\d{1,3}-\d{2,3}-|0\d{1,3}-)\d{3,4}-\d{4}/g,
+  /\+\d{1,3}\s\d{2,3}-\d{3,4}-\d{4}/g,
+  /0\d{1,3}\s\d{3,4}\s\d{4}/g,
 ];
 
 const SPELLED_MINUTES = `(?:${SINO_NUMERAL}|${NATIVE_NUMERAL}|${SINO_DIGIT})\\s?분(?:\\s?(?:\\d{1,2}\\s?초|${SINO_NUMERAL}\\s?초))?`;
@@ -141,13 +162,13 @@ const CLOCK_TIME = '\\d{1,2}:\\d{2}(?::\\d{2})?';
 const ISO_DATE = '(?:\\d{4}-\\d{1,2}-\\d{1,2}|\\d{4}/\\d{1,2}/\\d{1,2}|\\d{4}\\.\\s?\\d{1,2}\\.\\s?\\d{1,2})';
 const KOREAN_DATE = '(?:\\d{4}\\s?년\\s?\\d{1,2}\\s?월\\s?\\d{1,2}\\s?일|\\d{1,2}\\s?월\\s?\\d{1,2}\\s?일)';
 const CLOCK_TOKEN = `(?:${MERIDIEM_TIME}|${MERIDIEM_SPELLED_TIME}|${PLAIN_CLOCK}|${SPELLED_CLOCK}|${CLOCK_TIME})`;
-const DATE_TOKEN = `(?:(?:${ISO_DATE}|${KOREAN_DATE})(?:\\s?${CLOCK_TOKEN})?)`;
-const SHORT_DAY_TIME = `\\d{1,2}\\s?일(?:\\s?${CLOCK_TOKEN})?`;
 const YEAR_MONTH = `\\d{4}\\s?년\\s?\\d{1,2}\\s?월`;
+const DATE_TOKEN = `(?:(?:${ISO_DATE}|${KOREAN_DATE}|${YEAR_MONTH})(?:\\s?${CLOCK_TOKEN})?)`;
+const SHORT_DAY_TIME = `\\d{1,2}\\s?일(?:\\s?${CLOCK_TOKEN})?`;
 const RANGE_ENDPOINT = `(?:${DATE_TOKEN}|${SHORT_DAY_TIME}|${YEAR_MONTH}|\\d{4}\\s?년|${CLOCK_TOKEN})`;
 const DATE_OR_CLOCK_RANGE = `${RANGE_ENDPOINT}\\s?부터\\s?${RANGE_ENDPOINT}\\s?까지`;
 const DATE_TIME = new RegExp(
-  `${DATE_OR_CLOCK_RANGE}|(?:${ISO_DATE}|${KOREAN_DATE})(?:\\s?${CLOCK_TOKEN})?|${CLOCK_TOKEN}|${SPELLED_DURATION}|${DURATION_CHAIN}`,
+  `${DATE_OR_CLOCK_RANGE}|${HYPHEN_RANGE}|(?:${ISO_DATE}|${KOREAN_DATE}|${YEAR_MONTH})(?:\\s?${CLOCK_TOKEN})?|${CLOCK_TOKEN}|${SPELLED_DURATION}|${DURATION_CHAIN}`,
   'g',
 );
 
