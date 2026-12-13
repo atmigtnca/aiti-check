@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { compare, detectMeaningLoss } from '../src/compare/compare';
-import { ANTONYM_FLIPS, ANTONYM_KEPT, MEANING_KEPT, POLARITY_FLIPS } from './meaningCorpus';
+import { ANTONYM_FLIPS, ANTONYM_KEPT, ANTONYM_SHIFTED, MEANING_KEPT, POLARITY_FLIPS, POLARITY_SHIFTED, SHIFTED_KEPT } from './meaningCorpus';
 
 function polarityChanges(pair: { before: string; after: string }) {
   return detectMeaningLoss(pair.before, pair.after).filter((change) => change.kind === '부정');
@@ -94,6 +94,33 @@ describe('의미 변경 의심: 반대말', () => {
     expect(detectMeaningLoss('비용은 크게 줄었다. 품질은 좋아졌다.', '비용은 크게 줄었다. 품질은 나빠졌다.')).toEqual([
       { kind: '부정', original: '좋아졌다 → 나빠졌다' },
     ]);
+  });
+});
+
+describe('의미 변경 의심: 자리가 밀린 문장', () => {
+  it('앞에 문장이 끼어들어 자리가 밀려도 반대말 뒤집힘을 짚는다', () => {
+    expect(ANTONYM_SHIFTED.filter((pair) => antonymChanges(pair).length > 0)).toHaveLength(6);
+    expect(antonymChanges(ANTONYM_SHIFTED[0])).toEqual([{ kind: '부정', original: '늘었다 → 줄었다' }]);
+  });
+
+  it('앞에 문장이 끼어들어 자리가 밀려도 부정 뒤집힘을 짚는다', () => {
+    expect(POLARITY_SHIFTED.filter((pair) => polarityChanges(pair).length > 0)).toHaveLength(6);
+  });
+
+  it('자리가 밀려도 뜻이 그대로인 표본 7쌍은 짚지 않는다', () => {
+    expect(SHIFTED_KEPT.filter((pair) => polarityChanges(pair).length > 0)).toHaveLength(0);
+  });
+
+  it('밀린 자리의 문장을 짝지어 보여 준다', () => {
+    const c = compare('판매량은 크게 늘었다.', '보고서가 나왔다. 판매량은 크게 줄었다.');
+    expect(c.meaningChanges).toEqual([
+      {
+        kind: '부정',
+        original: '늘었다 → 줄었다',
+        sentence: { index: 1, before: '판매량은 크게 늘었다.', after: '판매량은 크게 줄었다.' },
+      },
+    ]);
+    expect(c.improved).toBe(false);
   });
 });
 
