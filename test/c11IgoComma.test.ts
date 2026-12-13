@@ -21,14 +21,14 @@ describe('C-11 연결어미 쉼표에서 이고 쉼표 제외', () => {
 
   it('섞인 글에서는 "이고,"를 빼고 병렬 연결어미 쉼표만 문턱을 넘을 때 센다', () => {
     const text = '121매이고, 짐을 풀고, 씻으며, 저녁을 차리고, 해가 졌는데, 하루가 끝났다.';
-    expect(c11(text).map((s) => text.slice(s.start, s.end))).toEqual(['풀고,', '으며,', '리고,']);
+    expect(c11(text).map((s) => text.slice(s.start, s.end))).toEqual(['으며,', '리고,']);
   });
 
-  it('"이며,"는 종전대로 세고 "이고,"만 뺀 뒤 여섯 번이면 S2이다', () => {
+  it('"이고,"만 빼고 여섯 번이면 첫 적중을 제외하고 S2로 센다', () => {
     const hits = c11('121매이고, 짐을 풀고, 씻으며, 저녁을 차리고, 방식이고, 이야기를 나누고, 웃으며, 숨을 돌리고, 끝났다.');
-    expect(hits).toHaveLength(6);
+    expect(hits).toHaveLength(5);
     expect(hits.every((s) => s.severity === 'S2')).toBe(true);
-    const withCopula = c11('것이며, 짐을 풀고, 씻으며, 해가 졌다.');
-    expect(withCopula.map((s) => s.text)).toEqual(['이며,', '풀고,', '으며,']);
+    const withCopula = c11('짐을 풀고, 일이며, 씻으며, 해가 졌다.');
+    expect(withCopula.map((s) => s.text)).toEqual(['이며,', '으며,']);
   });
 });

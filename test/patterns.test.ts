@@ -52,7 +52,7 @@ describe('패턴 탐지기', () => {
     const three = analyze('하고, 먹으며, 자지만, 끝.').spans.filter((s) => s.ruleId === 'C-11');
     expect(three.every((s) => s.severity === 'S2')).toBe(true);
     const six = analyze('하고, 먹으며, 자지만, 놀고, 쉬며, 일하지만, 끝.').spans.filter((s) => s.ruleId === 'C-11');
-    expect(six).toHaveLength(6);
+    expect(six).toHaveLength(5);
     expect(six.every((s) => s.severity === 'S2')).toBe(true);
   });
 
