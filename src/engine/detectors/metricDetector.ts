@@ -1,7 +1,7 @@
 import type { ParagraphNode, SentenceNode } from '../document';
 import { sameEndingRunFor } from '../genre';
 import { describeSentenceNumbers, sentenceRangeOf } from '../sentenceRange';
-import type { DocumentWarning } from '../types';
+import type { DocumentWarning, Span } from '../types';
 import type { DetectContext, Detector, DetectorOutput } from './detector';
 
 const CONNECTIVE_COMMA = /[가-힣](?:고|며|지만|면서|아서|어서|는데),/g;
@@ -20,6 +20,12 @@ const ORDINAL_OPENERS = ['첫째', '둘째', '셋째', '넷째', '다섯째'];
 const ORDINAL_OPENER = /^(?:첫째|둘째|셋째|넷째|다섯째)(?:\s?[,.]|\s?(?:은|는|이|가|도|로|만|부터|까지)|\s?$)/;
 const SHORT_PARAGRAPH_RATIO = 0.75;
 const SHORT_PARAGRAPH_MIN_PARAGRAPHS = 4;
+const UNIFORM_SCORE_MIN_SENTENCES = 5;
+const UNIFORM_SCORE_MAX_CV = 0.4;
+const UNIFORM_SCORE_MIN_TYPE_TOKEN_RATIO = 0.85;
+const UNIFORM_SCORE_SEVERITY = 'S2' as const;
+const UNIFORM_SCORE_WEIGHT = 2;
+const UNIFORM_SCORE_PRESCRIPTION = '문장 길이를 섞습니다. 짧게 끊을 문장과 정보를 붙여 늘릴 문장을 고릅니다.';
 
 export class MetricDetector implements Detector {
   readonly name = 'metric';
@@ -77,13 +83,36 @@ export class MetricDetector implements Detector {
       });
     }
 
-    if (sentences.length >= 5) {
+    const spans: Span[] = [];
+    if (sentences.length >= UNIFORM_SCORE_MIN_SENTENCES) {
       const lens = sentences.map((s) => s.length);
       const mean = lens.reduce((a, b) => a + b, 0) / lens.length;
       const sd = Math.sqrt(lens.reduce((a, b) => a + (b - mean) ** 2, 0) / lens.length);
       const cv = mean === 0 ? 0 : sd / mean;
       if (cv < t.lengthUniformityCv) {
         warnings.push({ id: 'M-UNIFORM', name: '문장 길이 균일성', value: round(cv), message: `문장 길이가 고릅니다(변동계수 ${round(cv)}).` });
+      }
+      const words = text.match(/[가-힣]+/g) ?? [];
+      const typeTokenRatio = words.length === 0 ? 0 : new Set(words).size / words.length;
+      if (cv < UNIFORM_SCORE_MAX_CV && typeTokenRatio > UNIFORM_SCORE_MIN_TYPE_TOKEN_RATIO) {
+        const representative = prose[lens.reduce((best, len, index) => (Math.abs(len - mean) < Math.abs(lens[best] - mean) ? index : best), 0)];
+        let start = representative.start;
+        let end = representative.end;
+        while (start < end && /\s/.test(ctx.doc.text[start] ?? '')) start += 1;
+        while (end > start && /\s/.test(ctx.doc.text[end - 1] ?? '')) end -= 1;
+        if (end > start) {
+          spans.push({
+            ruleId: 'M-UNIFORM',
+            source: 'pattern',
+            name: '문장 길이 균일성',
+            start,
+            end,
+            text: ctx.doc.text.slice(start, end),
+            severity: UNIFORM_SCORE_SEVERITY,
+            weight: UNIFORM_SCORE_WEIGHT,
+            prescription: UNIFORM_SCORE_PRESCRIPTION,
+          });
+        }
       }
     }
 
@@ -141,7 +170,7 @@ export class MetricDetector implements Detector {
         sentenceRange: sentenceRangeOf(repeated.numbers),
       });
     }
-    return { spans: [], warnings };
+    return { spans, warnings };
   }
 }
 
