@@ -2,11 +2,23 @@ import type { SentenceRange } from './types';
 
 const MAX_RUNS = 6;
 
-export function sentenceRangeOf(numbers: readonly number[]): SentenceRange | undefined {
-  if (numbers.length === 0) return undefined;
-  let first = numbers[0];
-  let last = numbers[0];
+function sentenceNumbersOf(numbers: readonly number[]): number[] {
+  if (!Array.isArray(numbers)) return [];
+  const valid: number[] = [];
   for (const number of numbers) {
+    if (typeof number !== 'number' || !Number.isFinite(number)) continue;
+    const sentence = Math.trunc(number);
+    if (sentence >= 1) valid.push(sentence);
+  }
+  return valid;
+}
+
+export function sentenceRangeOf(numbers: readonly number[]): SentenceRange | undefined {
+  const valid = sentenceNumbersOf(numbers);
+  if (valid.length === 0) return undefined;
+  let first = valid[0];
+  let last = valid[0];
+  for (const number of valid) {
     if (number < first) first = number;
     if (number > last) last = number;
   }
@@ -14,9 +26,10 @@ export function sentenceRangeOf(numbers: readonly number[]): SentenceRange | und
 }
 
 export function describeSentenceNumbers(numbers: readonly number[]): string {
-  if (numbers.length === 0) return '';
+  const valid = sentenceNumbersOf(numbers);
+  if (valid.length === 0) return '';
   const runs: Array<[number, number]> = [];
-  for (const number of [...numbers].sort((a, b) => a - b)) {
+  for (const number of [...valid].sort((a, b) => a - b)) {
     const current = runs[runs.length - 1];
     if (current && number <= current[1] + 1) {
       current[1] = Math.max(current[1], number);
