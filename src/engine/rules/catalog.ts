@@ -1,6 +1,6 @@
 import { type Genre } from '../types';
+import { ALL_PATTERNS } from './allPatterns';
 import { lexiconEntries } from './lexiconAdapter';
-import { TAXONOMY_PATTERNS } from './taxonomy';
 
 export type RuleKind = '패턴' | '어휘';
 export type RuleKindFilter = RuleKind | '전체';
@@ -19,13 +19,13 @@ const TIER_LABELS: Record<string, string> = {
   conditional: '조건부 어휘',
 };
 
-const PATTERN_RULES: CatalogRule[] = TAXONOMY_PATTERNS.map((pattern) => ({
+const PATTERN_RULES: CatalogRule[] = ALL_PATTERNS.map((pattern) => ({
   id: pattern.id,
   name: pattern.name,
   kind: '패턴',
   level: pattern.severity,
   prescription: pattern.prescription,
-  skipGenres: [],
+  skipGenres: pattern.skipGenres ?? [],
 }));
 
 export function ruleCatalog(genre: Genre): CatalogRule[] {

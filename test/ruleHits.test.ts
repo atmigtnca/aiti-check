@@ -7,7 +7,8 @@ describe('지금 검사한 글에서 걸린 규칙 세기', () => {
     const result = analyze('결론적으로 이 정책은 효과적이다. 결론적으로 더 많은 검토가 필요하다. 결론적으로 성과를 얻었다.', '일반');
     const counts = ruleHitCounts(result.spans);
     expect(counts.get('D-1')).toBe(3);
-    expect([...counts.keys()]).toEqual(['D-1']);
+    expect(counts.get('E-1')).toBe(1);
+    expect([...counts.keys()]).toEqual(['D-1', 'E-1']);
   });
 
   it('걸린 곳이 없으면 횟수도 합계도 0이다', () => {

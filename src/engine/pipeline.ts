@@ -8,8 +8,8 @@ import { RuleDetector } from './detectors/ruleDetector';
 import { type GenreKit, genreKit } from './genre';
 import { sanitize } from './hygiene';
 import { intersectHidden } from './markdown';
+import { ALL_PATTERNS } from './rules/allPatterns';
 import { loadLexiconRules } from './rules/lexiconAdapter';
-import { TAXONOMY_PATTERNS } from './rules/taxonomy';
 import { type Score, computeScore } from './score';
 import type { DocumentWarning, Genre, Rule, Span } from './types';
 
@@ -140,11 +140,11 @@ export function buildChain(detectors: Detector[]): CheckHandler {
 }
 
 export function defaultDetectors(): Detector[] {
-  return [new LexiconDetector(lexiconRules), new PatternDetector(TAXONOMY_PATTERNS), new MetricDetector(), new MetaDiscourseDetector()];
+  return [new LexiconDetector(lexiconRules), new PatternDetector(ALL_PATTERNS), new MetricDetector(), new MetaDiscourseDetector()];
 }
 
 const ruleIndex = new Map<string, Rule>(lexiconRules.map((r) => [r.id, r]));
-for (const p of TAXONOMY_PATTERNS) ruleIndex.set(p.id, { id: p.id, source: 'pattern', name: p.name, severity: p.severity, prescription: {}, skipGenres: [], restore: false, find: () => [] });
+for (const p of ALL_PATTERNS) ruleIndex.set(p.id, { id: p.id, source: 'pattern', name: p.name, severity: p.severity, prescription: {}, skipGenres: p.skipGenres ?? [], restore: false, find: () => [] });
 
 export function analyze(
   input: string,

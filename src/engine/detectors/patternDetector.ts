@@ -1,21 +1,24 @@
 import { spanWeight } from '../score';
-import type { TaxonomyPattern } from '../rules/taxonomy';
+import type { PatternSpec } from '../rules/patternSpec';
 import { TaxonomyRuleAdapter } from '../rules/patternAdapter';
 import type { MatchRange, Rule, Severity } from '../types';
 import { type DetectContext, type Detector, type DetectorOutput, toSpan } from './detector';
 
 export class PatternDetector implements Detector {
   readonly name = 'pattern';
-  private readonly compiled: { pattern: TaxonomyPattern; rule: Rule }[];
+  private readonly compiled: { pattern: PatternSpec; rule: Rule }[];
 
-  constructor(patterns: TaxonomyPattern[]) {
+  constructor(patterns: readonly PatternSpec[]) {
     this.compiled = patterns.map((pattern) => ({ pattern, rule: new TaxonomyRuleAdapter(pattern).toRule() }));
   }
 
   detect(ctx: DetectContext): DetectorOutput {
     const spans = this.compiled.flatMap(({ pattern: p, rule }) => {
       const min = ctx.thresholds.patternMinCount[p.id] ?? p.minCount;
-      const all = rule.find(ctx.doc.text).filter((m) => withinPatternScope(p, ctx.doc.text, m.start));
+      const all = rule
+        .find(ctx.doc.text)
+        .filter((m) => withinPatternScope(p, ctx.doc.text, m.start))
+        .filter((m) => !matchesContext(p.excludeContext, ctx.doc.text, m.start, m.end));
       let hits: MatchRange[];
       if (p.scope === 'paragraph') {
         hits = ctx.doc.paragraphs.flatMap((para) => {
@@ -32,7 +35,23 @@ export class PatternDetector implements Detector {
   }
 }
 
-function withinPatternScope(pattern: TaxonomyPattern, text: string, start: number): boolean {
+const EXCLUDE_CONTEXT_CHARS = 12;
+const excludeContexts = new Map<string, RegExp>();
+
+function compiledExclude(source: string): RegExp {
+  const cached = excludeContexts.get(source);
+  if (cached !== undefined) return cached;
+  const compiled = new RegExp(source);
+  excludeContexts.set(source, compiled);
+  return compiled;
+}
+
+function matchesContext(source: string | undefined, text: string, start: number, end: number): boolean {
+  if (source === undefined) return false;
+  return compiledExclude(source).test(text.slice(Math.max(0, start - EXCLUDE_CONTEXT_CHARS), end + EXCLUDE_CONTEXT_CHARS));
+}
+
+function withinPatternScope(pattern: PatternSpec, text: string, start: number): boolean {
   if (pattern.positionFrom !== undefined && start < text.length * pattern.positionFrom) return false;
   if (!pattern.requiresSentenceStart) return true;
   let before = start - 1;
