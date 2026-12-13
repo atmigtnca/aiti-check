@@ -1,6 +1,7 @@
 import type { PriorityItem, PrioritySentence } from '../engine/priority';
 import { INTENSITY_LINE, TARGET_FRAMES } from './exportTemplate';
 import type { Intensity, Target } from './promptBuilder';
+import { protectedFactLines } from './protectedFacts';
 
 export interface FocusPromptInput {
   sentence: string;
@@ -23,6 +24,7 @@ export function focusPrompt({ sentence, items, target = 'ChatGPT', intensity = '
     '아래 한 문장만 고칩니다. 다른 문장과 문단은 다루지 않습니다.',
     '[지킬 것]',
     ...KEEP_RULES.map((rule) => `- ${rule}`),
+    ...protectedFactLines(sentence, '이 문장의'),
     '[고칠 곳]',
     ...items.map((item) => `- "${item.expression}" (${item.ruleId} ${item.ruleName}): ${item.prescription}`),
     '[문장]',
