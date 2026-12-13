@@ -32,6 +32,6 @@ export const SHORT_PROSE_PATTERNS: PatternSpec[] = [
     regex: '(?:가속화|극대화|고도화|증폭)(?:되|돼|됩|됨|하|합|한|할|했|함|시|시키)(?:니다|니까|는|고|여|어|었|겠|면)?',
     scope: 'each',
     minCount: 1,
-    skipGenres: [],
+    skipGenres: ['메일'],
   },
 ];
