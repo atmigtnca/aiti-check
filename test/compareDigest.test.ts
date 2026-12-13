@@ -73,6 +73,29 @@ describe('전후 비교 복사문', () => {
     expect(digest).toContain('새로 생긴 항목: 없음');
   });
 
+  it('무시한 지적을 줄어든·새로 생긴 항목에서 빼고 무시 수를 적는다', () => {
+    const comparison = compare(CLEAN, BEFORE, '일반');
+    expect(comparison.added.length).toBeGreaterThan(0);
+    const addedRule = comparison.added[0].ruleId;
+    const ignored = ignoringRule(new Set(), comparison.after.spans, addedRule);
+    const digest = compareDigest(comparison, ignored);
+    const lines = digest.split('\n');
+    expect(ignored.size).toBeGreaterThan(0);
+    expect(digest).toContain(`무시한 지적 ${ignored.size}곳 뺌`);
+    expect(lines.find((text) => text.startsWith('새로 생긴 항목:'))).not.toContain(addedRule);
+    expect(lines.find((text) => text.startsWith('줄어든 항목:'))).not.toContain(addedRule);
+    expect(lines.find((text) => text.startsWith('새로 생긴 AI 티:')) ?? '').not.toContain(addedRule);
+  });
+
+  it('무시한 지적이 없으면 무시 수를 적지 않고 항목은 원래 비교를 그대로 쓴다', () => {
+    const comparison = compare(CLEAN, BEFORE, '일반');
+    const digest = compareDigest(comparison);
+    expect(digest).not.toContain('무시한 지적');
+    for (const delta of [...comparison.reduced, ...comparison.added]) {
+      expect(digest).toContain(`${delta.ruleId} ${delta.before}→${delta.after}`);
+    }
+  });
+
   it('문서 경고 변화를 한 줄로 적고, 변화가 없으면 줄을 넣지 않는다', () => {
     const comparison = compare('그는 갑니다. 그는 봅니다. 그는 잡니다. 그는 먹습니다.', '그는 갔다. 그녀는 보았다. 아이는 잤다. 우리는 먹었다.');
     const digest = compareDigest(comparison);
