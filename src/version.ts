@@ -11,15 +11,19 @@ export function parseVersionPayload(raw: unknown): string | null {
   return /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(version) ? version : null;
 }
 
-function numericParts(version: string): number[] {
-  return version.split(/[-+]/)[0].split('.').slice(0, 3).map((part) => Number.parseInt(part, 10) || 0);
+function numericParts(version: string): bigint[] {
+  return version
+    .split(/[-+]/)[0]
+    .split('.')
+    .slice(0, 3)
+    .map((part) => (/^\d+$/.test(part) ? BigInt(part) : 0n));
 }
 
 export function isNewerVersion(remote: string, current: string): boolean {
-  const a = numericParts(remote);
-  const b = numericParts(current);
+  const a = numericParts(typeof remote === 'string' ? remote : '');
+  const b = numericParts(typeof current === 'string' ? current : '');
   for (let i = 0; i < 3; i += 1) {
-    if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0);
+    if ((a[i] ?? 0n) !== (b[i] ?? 0n)) return (a[i] ?? 0n) > (b[i] ?? 0n);
   }
   return false;
 }
