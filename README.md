@@ -27,7 +27,7 @@ GitHub Actions(`.github/workflows/ci.yml`)가 push·PR마다 `npm ci`, `npm test
 
 빌드는 저장소 변수 `VITE_FIREBASE_*`로 실제 프로젝트 값을 넣고 `VITE_USE_EMULATOR`는 비운다. Firebase 배포는 `FIREBASE_SERVICE_ACCOUNT` 서비스 계정으로 `aiti-check-202513715` 프로젝트에 규칙(`firestore.rules`)과 인덱스(`firestore.indexes.json`)만 올린다. Auth 승인 도메인 목록에 `aiti.atmigtnca.dev`가 없으면 기존 목록을 유지한 채 더한다. Functions·Storage·Hosting·App Hosting은 쓰지 않으므로 Spark 요금제 안에서 돈다.
 
-VM 배포는 `deploy/setup-vm.sh`가 nginx와 `/etc/aiti/origin.pem`·`origin.key`를 갖추고, `deploy/publish.sh`가 `dist`를 `/var/www/aiti/releases/<태그>`에 풀어 `/var/www/aiti/current` 링크를 바꾼다. 링크를 바꾼 뒤 `nginx -t`나 reload가 실패하면 이전 릴리스로 되돌리고, 성공하면 최근 5개 릴리스만 남긴다. `https://aiti.atmigtnca.dev`는 443에서 `deploy/nginx/aiti.conf`의 인증서로, `http://aiti.atmigtnca.dev`는 같은 파일을 80에서 서빙한다. `/assets/`는 1년 immutable, `index.html`은 no-cache다.
+VM 배포는 `deploy/setup-vm.sh`가 nginx와 `/etc/aiti/origin.pem`·`origin.key`를 갖추고, `deploy/publish.sh`가 `dist`를 `/var/www/aiti/releases/<태그>`에 풀어 `/var/www/aiti/current` 링크를 바꾼다. 링크를 바꾼 뒤 `deploy/live-headers.sh`가 `AITI_PUBLIC_URL`(없으면 `https://aiti.atmigtnca.dev`)의 실제 응답에서 HSTS·CSP·nosniff·Referrer-Policy 같은 보안 헤더를 확인하고, `nginx -t`나 reload, 헤더 확인이 실패하면 이전 릴리스로 되돌린다. 성공하면 최근 5개 릴리스만 남긴다. `https://aiti.atmigtnca.dev`는 443에서 `deploy/nginx/aiti.conf`의 인증서로, `http://aiti.atmigtnca.dev`는 같은 파일을 80에서 서빙한다. `/assets/`는 1년 immutable, `index.html`은 no-cache다.
 
 필요한 저장소 시크릿은 `FIREBASE_SERVICE_ACCOUNT`, `DEPLOY_SSH_KEY`, `DEPLOY_HOST`, `DEPLOY_PORT`(없으면 22), `ORIGIN_CERT`, `ORIGIN_KEY`이고, 저장소 변수는 `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`다. GitHub Release에는 `aiti-<태그>.zip`으로 빌드 결과를 붙인다.
 
