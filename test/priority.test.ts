@@ -130,4 +130,19 @@ describe('먼저 고칠 문장', () => {
     expect(reduced.rules).not.toContain(first.ruleId);
     expect(reduced.rules).toContain(second.ruleId);
   });
+
+  it('한 자리를 두 규칙이 짚으면 두 규칙 이름과 처방을 모두 들고 있다', () => {
+    const result = analyze('이는 대표적인 사례라고 할 수 있습니다. 이 방식은 효과적이라고 할 수 있습니다.', '일반');
+    const priorities = prioritySentences(result, new Set(), Number.POSITIVE_INFINITY);
+    const overlapped = priorities.flatMap((sentence) => sentence.items).filter((item) => item.prescriptions.length > 1);
+    expect(overlapped).toHaveLength(2);
+    for (const item of overlapped) {
+      expect(item.labels).toContain('D-1 결산·요약 상투구');
+      expect(item.labels).toContain('WEB-078 ~라고 할 수 있습니다·~로 볼 수 있습니다');
+      expect(item.prescriptions).toContain('결산 문장을 지우거나 앞 문단의 구체 결론으로 대신한다.');
+      expect(item.prescriptions).toContain(
+        "삭제: 형식적 꼬리만 떼어 '~이다'로 끝낸다. 판단 유보가 담긴 완곡은 그대로 둔다.",
+      );
+    }
+  });
 });

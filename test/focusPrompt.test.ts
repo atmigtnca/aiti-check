@@ -8,12 +8,16 @@ const ITEMS: PriorityItem[] = [
     ruleId: 'D-2',
     ruleName: '군더더기',
     prescription: '문장에서 뜻을 더하지 않는 "에 있어"를 지웁니다.',
+    labels: ['D-2 군더더기'],
+    prescriptions: ['문장에서 뜻을 더하지 않는 "에 있어"를 지웁니다.'],
   },
   {
     expression: '결론적으로',
     ruleId: 'A-3',
     ruleName: '결론 도입',
     prescription: '"결론적으로"를 지우고 바로 결론을 씁니다.',
+    labels: ['A-3 결론 도입'],
+    prescriptions: ['"결론적으로"를 지우고 바로 결론을 씁니다.'],
   },
 ];
 
@@ -53,6 +57,24 @@ describe('문장 하나 고치기 프롬프트', () => {
     expect(focusPrompt({ ...input, target: 'ChatGPT' }).split('\n')[0]).toBe('당신은 한국어 원고를 다듬는 편집자입니다.');
     expect(focusPrompt({ ...input, target: 'Claude' }).split('\n')[0]).toContain('<original>');
     expect(focusPrompt({ ...input, target: '기타' }).split('\n')[0]).toBe('한국어 원고를 다듬는 편집자로서 작업하세요.');
+  });
+
+  it('한 자리를 두 규칙이 짚으면 두 규칙 이름과 처방을 모두 적는다', () => {
+    const overlapped: PriorityItem = {
+      expression: '라고 할 수 있습니다',
+      ruleId: 'D-1',
+      ruleName: '결산·요약 상투구',
+      prescription: '결산 문장을 지우거나 앞 문단의 구체 결론으로 대신한다.',
+      labels: ['D-1 결산·요약 상투구', 'WEB-078 ~라고 할 수 있습니다·~로 볼 수 있습니다'],
+      prescriptions: [
+        '결산 문장을 지우거나 앞 문단의 구체 결론으로 대신한다.',
+        "삭제: 형식적 꼬리만 떼어 '~이다'로 끝낸다. 판단 유보가 담긴 완곡은 그대로 둔다.",
+      ],
+    };
+    const prompt = focusPrompt({ sentence: '이는 대표적인 사례라고 할 수 있습니다.', items: [overlapped] });
+    expect(prompt).toContain(
+      `- "라고 할 수 있습니다" (D-1 결산·요약 상투구 · WEB-078 ~라고 할 수 있습니다·~로 볼 수 있습니다): 결산 문장을 지우거나 앞 문단의 구체 결론으로 대신한다. / 삭제: 형식적 꼬리만 떼어 '~이다'로 끝낸다. 판단 유보가 담긴 완곡은 그대로 둔다.`,
+    );
   });
 
   it('걸린 곳이 하나도 없으면 빈 목록을 남긴다', () => {
