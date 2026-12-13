@@ -38,6 +38,16 @@ describe('전후 비교', () => {
     });
     expect(detectMeaningLoss('비용이 낮습니다. 속도도 빠릅니다.', '비용이 낮습니다. 속도는 충분합니다.')).toEqual([]);
     expect(detectMeaningLoss('비용은 낮다. 속도는 빠릅니다.', '비용은 낮습니다. 속도는 빠릅니다.')).toEqual([]);
+    expect(detectMeaningLoss('검토가 필요합니다.', '검토가 필요하다.')).toContainEqual({
+      kind: '말투',
+      original: '존댓말 → 반말',
+    });
+    expect(detectMeaningLoss('검토가 필요하다.', '검토가 필요합니다.')).toContainEqual({
+      kind: '말투',
+      original: '반말 → 존댓말',
+    });
+    expect(detectMeaningLoss('검토가 필요합니다.', '검토가 필요합니다.')).toEqual([]);
+    expect(detectMeaningLoss('검토 결과입니다. 첨부 파일을 확인하세요.', '검토 결과입니다. 첨부 파일을 확인하세요.')).toEqual([]);
     const c = compare('결론적으로 비용이 낮습니다. 속도도 빠릅니다.', '비용이 낮다. 속도도 빠르다.');
     expect(c.scoreDelta).toBeLessThan(0);
     expect(c.improved).toBe(false);

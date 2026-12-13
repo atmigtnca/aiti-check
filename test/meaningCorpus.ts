@@ -137,6 +137,19 @@ export const FARTHER_SHIFTED_KEPT: MeaningPair[] = [
   { before: '직원 만족도가 눈에 띄게 향상됐다.', after: `${FARTHER_FILLERS} 직원 만족도는 눈에 띄게 향상됐다.` },
 ];
 
+export const NEGATION_WORD_KEPT: MeaningPair[] = [
+  { before: '쓰레기를 없앴다.', after: '쓰레기를 치웠다.' },
+  { before: '그는 못지않게 뛰어났다.', after: '그는 매우 뛰어났다.' },
+  { before: '못생긴 인상을 남겼다.', after: '험상궂은 인상을 남겼다.' },
+  { before: '오염 물질을 없애는 방법을 찾았다.', after: '오염 물질을 제거하는 방법을 찾았다.' },
+];
+
+export const NEGATION_WORD_FLIPS: MeaningPair[] = [
+  { before: '그는 쓰레기를 없애지 않았다.', after: '그는 쓰레기를 없애 버렸다.' },
+  { before: '그는 끝내 가지 못했다.', after: '그는 끝내 갔다.' },
+  { before: '아이는 밖에 나가지 못하게 했다.', after: '아이는 밖에 나가게 했다.' },
+];
+
 export const ANTONYM_AHEAD_FLIPS: MeaningPair[] = [
   { before: 'A사는 경쟁사를 앞서 있다.', after: 'A사는 경쟁사에 뒤처져 있다.' },
   { before: '지난해 시장점유율에서 B사가 앞섰다.', after: '지난해 시장점유율에서 B사가 뒤처졌다.' },
