@@ -124,6 +124,21 @@ describe('Firestore 보안 규칙: 만들기', () => {
     expect(await denialOf(addDoc(collection(db, 'users', ownerUid, 'checks'), missing))).toBe('permission-denied');
   });
 
+  it('걸린 항목이 정해진 모양이 아니면 거절한다', async () => {
+    await facade.signIn(ownerEmail, PASSWORD);
+    const hit = { ruleId: 'A-2', label: '이중 수식', sentence: 1 };
+    expect(await denialOf(rawCreate({ topHits: ['문자열 항목'] }))).toBe('permission-denied');
+    expect(await denialOf(rawCreate({ topHits: [{ ...hit, extra: true }] }))).toBe('permission-denied');
+    expect(await denialOf(rawCreate({ topHits: [{ ruleId: 'A-2', label: '이중 수식' }] }))).toBe('permission-denied');
+    expect(await denialOf(rawCreate({ topHits: [{ ...hit, sentence: -1 }] }))).toBe('permission-denied');
+    expect(await denialOf(rawCreate({ topHits: [{ ...hit, sentence: 1.5 }] }))).toBe('permission-denied');
+    expect(await denialOf(rawCreate({ topHits: [{ ...hit, sentence: '1' }] }))).toBe('permission-denied');
+    expect(await denialOf(rawCreate({ topHits: [{ ...hit, ruleId: 2 }] }))).toBe('permission-denied');
+    expect(await denialOf(rawCreate({ topHits: [{ ...hit, label: '가'.repeat(121) }] }))).toBe('permission-denied');
+    const ref = await rawCreate({ topHits: [hit] });
+    expect(ref.id).toBeTruthy();
+  });
+
   it('주인이 만든 정상 문서는 받는다', async () => {
     await facade.signIn(ownerEmail, PASSWORD);
     const ref = await rawCreate({ title: '직접 쓴 정상 문서' });

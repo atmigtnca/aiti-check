@@ -18,8 +18,27 @@ service cloud.firestore {
       return value is string && value.size() >= 1 && value.size() <= 20000;
     }
 
+    function validTopHit(hit) {
+      return hit is map
+        && hit.keys().hasAll(['ruleId', 'label', 'sentence'])
+        && hit.keys().size() == 3
+        && hit.ruleId is string && hit.ruleId.size() <= 60
+        && hit.label is string && hit.label.size() <= 120
+        && hit.sentence is int && hit.sentence >= 0 && hit.sentence <= 40000;
+    }
+
     function validTopHits(value) {
-      return value is list && value.size() <= 10;
+      return value is list && value.size() <= 10
+        && (value.size() < 1 || validTopHit(value[0]))
+        && (value.size() < 2 || validTopHit(value[1]))
+        && (value.size() < 3 || validTopHit(value[2]))
+        && (value.size() < 4 || validTopHit(value[3]))
+        && (value.size() < 5 || validTopHit(value[4]))
+        && (value.size() < 6 || validTopHit(value[5]))
+        && (value.size() < 7 || validTopHit(value[6]))
+        && (value.size() < 8 || validTopHit(value[7]))
+        && (value.size() < 9 || validTopHit(value[8]))
+        && (value.size() < 10 || validTopHit(value[9]));
     }
 
     function validCreate(d) {
