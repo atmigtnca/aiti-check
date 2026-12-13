@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compare } from '../src/compare/compare';
+import { compare } from '../src/compare/engineCompare';
 import {
   type ComparisonRound,
   describeRoundTrend,
@@ -9,9 +9,9 @@ import {
   normalizeRoundDraft,
   RoundValidationError,
   roundDraftOf,
-  roundRemaining,
   roundTrend,
 } from '../src/history/rounds';
+import { roundRemaining } from '../src/history/recordAnalysis';
 
 function messageOf(action: () => unknown): string {
   try {

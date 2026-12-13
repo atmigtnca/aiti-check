@@ -4,6 +4,7 @@ import { hiddenSpans, visibleResult } from '../engine/ignored';
 import { MAX_TEXT_LENGTH } from '../history/checkModel';
 import { clearDraft } from '../state/draftStorage';
 import { useEffect, useMemo, useState } from 'react';
+import { preloadEngine } from '../state/analysisStore';
 import { useAnalysisState, useStore } from '../state/useAnalysisStore';
 import { ComparePanel } from './ComparePanel';
 import { Highlighter } from './Highlighter';
@@ -25,6 +26,9 @@ const EXAMPLE_TEXT = '이 문제에 있어 가장 중요한 것은 효율성이�
 
 export function CheckPage() {
   useDocumentTitle(null);
+  useEffect(() => {
+    preloadEngine();
+  }, []);
   const store = useStore();
   const state = useAnalysisState();
   const userRules = useUserRules();

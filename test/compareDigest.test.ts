@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compare } from '../src/compare/compare';
+import { compare } from '../src/compare/engineCompare';
 import { compareDigest } from '../src/compare/compareDigest';
 import { ignoringRule } from '../src/engine/ignored';
 import { spanKey } from '../src/prompt/promptBuilder';

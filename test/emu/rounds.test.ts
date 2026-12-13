@@ -4,7 +4,7 @@ import { FirebaseFacade } from '../../src/firebase/facade';
 import { FirestoreCheckRepository } from '../../src/firebase/firestoreCheckRepository';
 import type { CheckDraft } from '../../src/history/checkModel';
 import { roundDraftOf } from '../../src/history/rounds';
-import { compare } from '../../src/compare/compare';
+import { compare } from '../../src/compare/engineCompare';
 
 const PASSWORD = 'secret123';
 const facade = new FirebaseFacade();

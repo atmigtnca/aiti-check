@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   type RoundDraft,
   normalizeRoundDraft,
-  roundRemaining,
 } from '../src/history/rounds';
+import { roundRemaining } from '../src/history/recordAnalysis';
 
 const draftOf = (patch: Partial<RoundDraft>): RoundDraft => ({
   text: '고친 글입니다.',
