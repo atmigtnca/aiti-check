@@ -6,6 +6,7 @@ import { MailFormulaDetector } from './detectors/mailFormulaDetector';
 import { MetaDiscourseDetector } from './detectors/metaDetector';
 import { MetricDetector } from './detectors/metricDetector';
 import { PatternDetector } from './detectors/patternDetector';
+import { SequenceMarkerDetector } from './detectors/sequenceMarkerDetector';
 import { RuleDetector } from './detectors/ruleDetector';
 import { type GenreKit, genreKit } from './genre';
 import { sanitize } from './hygiene';
@@ -168,6 +169,7 @@ export function defaultDetectors(): Detector[] {
     new LexiconDetector(lexiconRules),
     new PatternDetector(ALL_PATTERNS),
     new MetricDetector(),
+    new SequenceMarkerDetector(),
     new MetaDiscourseDetector(),
     new AbstractAssertionDetector(),
     new MailFormulaDetector(),
