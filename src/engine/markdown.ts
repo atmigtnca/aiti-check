@@ -21,6 +21,7 @@ const REFERENCE_TARGET = /\]\[[^\]\n]*\]/g;
 const BARE_URL = /https?:\/\/[^\s<>()[\]\"'`]+/g;
 const FOOTNOTE_REF = /\[\^[^\]\n]{1,60}\]/g;
 const REFERENCE_LINE = /^ {0,3}\[[^\]\n]+\]:[ \t]*\S[^\n]*$/;
+const REFERENCE_TITLE_LINE = /^[ \t]*(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\))[ \t]*$/;
 const TABLE_ROW = /^ {0,3}\|.*$/;
 const TABLE_DELIMITER = /^ {0,3}:?-{3,}:?(?:[ \t]*\|[ \t]*:?-{3,}:?)+[ \t]*$/;
 const TABLE_DELIMITER_CELL = /^:?-+:?$/;
@@ -31,6 +32,7 @@ const FENCE_HEAD = /^ {0,3}(`{3,}|~{3,})/;
 const LIST_OR_HEADING = /^(?:[-*+]\s|\d{1,9}[.)]\s|#{1,6}[ \t])/;
 
 const MARKERS = [
+  /^[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+\[[ xX]\](?=[ \t]|$)/gm,
   /^[ \t]*(?:>[ \t]?)+/gm,
   /^ {0,3}#{1,6}[ \t]+/gm,
   /^[ \t]*(?:[-*+]|\d{1,3}[.)])(?:[ \t]+|$)/gm,
@@ -384,6 +386,18 @@ function tableRanges(text: string, lines: readonly SourceLine[]): MarkupRange[] 
   return out;
 }
 
+function referenceTitleRanges(text: string, lines: readonly SourceLine[]): MarkupRange[] {
+  const out: MarkupRange[] = [];
+  for (let index = 0; index + 1 < lines.length; index++) {
+    const content = text.slice(lines[index].contentStart, lines[index].end);
+    if (!REFERENCE_LINE.test(content)) continue;
+    const next = lines[index + 1];
+    const title = text.slice(next.contentStart, next.end);
+    if (REFERENCE_TITLE_LINE.test(title)) out.push({ start: next.contentStart, end: next.end, kind: 'link' });
+  }
+  return out;
+}
+
 function lineRanges(text: string, lines: readonly SourceLine[], pattern: RegExp, kind: MarkupKind): MarkupRange[] {
   const out: MarkupRange[] = [];
   for (const line of lines) {
@@ -487,6 +501,7 @@ export function scanMarkup(text: string): MarkupScan {
     ...rangesOf(text, FOOTNOTE_REF, 'link'),
     ...rangesOf(text, BARE_URL, 'link'),
     ...lineRanges(text, lines, REFERENCE_LINE, 'link'),
+    ...referenceTitleRanges(text, lines),
     ...lineRanges(text, lines, TABLE_ROW, 'table'),
     ...lineRanges(text, lines, TABLE_DELIMITER, 'table'),
     ...tableRanges(text, lines),

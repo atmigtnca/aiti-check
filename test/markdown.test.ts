@@ -225,6 +225,17 @@ describe('마크다운 본문 경계', () => {
     expect(analyze(text).warnings.map((warning) => warning.id)).toContain('M-SAME-ENDING');
   });
 
+  it('작업 목록 체크 표시와 참조 정의 제목 줄은 본문에서 뺀다', () => {
+    const tasks = '- [ ] 할 일입니다.\n- [x] 완료했습니다. 결론적으로 중요합니다.\n- [X] 대문자 항목입니다.';
+    expect(analyze(tasks).doc.proseSentences().map((sentence) => sentence.visible)).toEqual(['할 일입니다.', '완료했습니다.', '결론적으로 중요합니다.', '대문자 항목입니다.']);
+    expect(analyze(tasks).bodyChars).toBe(33);
+    const reference = '본문입니다 [링크][id]입니다.\n\n[id]: https://example.com\n  "결론적으로 중요합니다"';
+    expect(analyze(reference).doc.prose()).toBe('본문입니다 링크입니다.');
+    expect(analyze(reference).spans).toEqual([]);
+    const quotedProse = '본문입니다.\n\n"결론적으로 중요합니다"';
+    expect(analyze(quotedProse).spans.map((span) => span.ruleId)).toContain('D-1');
+  });
+
   it('괄호가 든 링크 주소와 제목까지 본문에서 뺀다', () => {
     const withTitle = '본문입니다. [링크입니다](https://example.com/a(b) "제목") 다음 문장입니다.';
     expect(analyze(withTitle).doc.prose()).toBe('본문입니다.\n링크입니다 다음 문장입니다.');
