@@ -39,6 +39,23 @@ const MARKERS = [
 ];
 const ESCAPES = /\\([\\`*_{}[\]()#+\-.!>~|])/g;
 const LINE_BREAK_TAG = /^<br[ \t]*\/?>$/i;
+const NAMED_ENTITIES: Record<string, string> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: ' ',
+  middot: '\u00b7',
+  hellip: '\u2026',
+  mdash: '\u2014',
+  ndash: '\u2013',
+  lsquo: '\u2018',
+  rsquo: '\u2019',
+  ldquo: '\u201c',
+  rdquo: '\u201d',
+};
+const ENTITY = /&(?:#(\d{1,7})|#[xX]([0-9a-fA-F]{1,6})|([a-zA-Z]{2,8}));/g;
 
 interface SourceLine {
   readonly start: number;
@@ -176,6 +193,15 @@ function rangesOf(text: string, pattern: RegExp, kind: MarkupKind): MarkupRange[
     out.push({ start, end: start + match[0].length, kind });
   }
   return out;
+}
+
+function decodeEntities(text: string): string {
+  return text.replace(ENTITY, (whole: string, decimal?: string, hex?: string, name?: string) => {
+    if (name !== undefined) return NAMED_ENTITIES[name] ?? whole;
+    const code = decimal !== undefined ? Number.parseInt(decimal, 10) : Number.parseInt(hex ?? '', 16);
+    if (!Number.isInteger(code) || code <= 0 || code > 0x10ffff) return whole;
+    return String.fromCodePoint(code);
+  });
 }
 
 function lineRanges(text: string, lines: readonly SourceLine[], pattern: RegExp, kind: MarkupKind): MarkupRange[] {
@@ -320,5 +346,5 @@ export function visibleSlice(text: string, start: number, end: number, hidden: r
     cursor = Math.max(cursor, range.end);
   }
   if (cursor < end) visible += text.slice(cursor, end);
-  return stripMarkupMarkers(visible).replace(/\s+/g, ' ').trim();
+  return decodeEntities(stripMarkupMarkers(visible)).replace(/\s+/g, ' ').trim();
 }
