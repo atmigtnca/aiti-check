@@ -34,6 +34,8 @@ const MAX_ALIGN_CELLS = 1_000_000;
 const MAX_WORD_CELLS = 250_000;
 const FOLD_CONTAINMENT = 0.6;
 const PART_CONTAINMENT = 0.5;
+const MAX_SIMILAR_RATE = 0.5;
+const NEARBY_PAIR_WINDOW = 16;
 const WORD_SEPARATOR = /\s+/;
 
 function byPosition(before: readonly string[], after: readonly string[]): Step[] {
@@ -62,6 +64,72 @@ function commonTable(before: readonly string[], after: readonly string[]): Uint3
   return table;
 }
 
+function pairBySimilarity(steps: Step[], before: readonly string[], after: readonly string[]): void {
+  const beforeWords = before.map(words);
+  const afterWords = after.map(words);
+  const candidates: Array<{ beforeIndex: number; afterIndex: number; rate: number }> = [];
+  beforeWords.forEach((left, beforeIndex) => {
+    const first = Math.max(0, beforeIndex - NEARBY_PAIR_WINDOW);
+    const last = Math.min(after.length - 1, beforeIndex + NEARBY_PAIR_WINDOW);
+    for (let afterIndex = first; afterIndex <= last; afterIndex++) {
+      const right = afterWords[afterIndex];
+      const longest = Math.max(left.length, right.length);
+      if (longest === 0 || left.length * right.length > MAX_WORD_CELLS) continue;
+      const rate = wordDistance(left, right) / longest;
+      if (rate < MAX_SIMILAR_RATE) candidates.push({ beforeIndex, afterIndex, rate });
+    }
+  });
+  candidates.sort(
+    (left, right) =>
+      left.rate - right.rate ||
+      Math.abs(left.beforeIndex - left.afterIndex) - Math.abs(right.beforeIndex - right.afterIndex) ||
+      left.beforeIndex - right.beforeIndex ||
+      left.afterIndex - right.afterIndex,
+  );
+  const partnerByBefore = new Map<number, number>();
+  const matchedAfter = new Set<number>();
+  for (const candidate of candidates) {
+    if (partnerByBefore.has(candidate.beforeIndex) || matchedAfter.has(candidate.afterIndex)) continue;
+    partnerByBefore.set(candidate.beforeIndex, candidate.afterIndex);
+    matchedAfter.add(candidate.afterIndex);
+  }
+  const remainingAfter = after
+    .map((_, index) => index)
+    .filter((index) => !matchedAfter.has(index));
+  let remainingCursor = 0;
+  before.forEach((_, beforeIndex) => {
+    if (partnerByBefore.has(beforeIndex)) return;
+    const afterIndex = remainingAfter[remainingCursor];
+    if (afterIndex === undefined) return;
+    remainingCursor++;
+    partnerByBefore.set(beforeIndex, afterIndex);
+    matchedAfter.add(afterIndex);
+  });
+  const partnerByAfter = new Map<number, number>();
+  partnerByBefore.forEach((afterIndex, beforeIndex) => partnerByAfter.set(afterIndex, beforeIndex));
+  const events: Array<{ key: number; sub: number; step: Step }> = [];
+  partnerByBefore.forEach((afterIndex, beforeIndex) => {
+    events.push({
+      key: beforeIndex,
+      sub: afterIndex,
+      step: { before: before[beforeIndex], after: after[afterIndex] },
+    });
+  });
+  before.forEach((sentence, beforeIndex) => {
+    if (!partnerByBefore.has(beforeIndex)) events.push({ key: beforeIndex, sub: -1, step: { before: sentence } });
+  });
+  after.forEach((sentence, afterIndex) => {
+    if (matchedAfter.has(afterIndex)) return;
+    let previousBefore = -1;
+    partnerByAfter.forEach((beforeIndex, partnerAfter) => {
+      if (partnerAfter < afterIndex && beforeIndex > previousBefore) previousBefore = beforeIndex;
+    });
+    events.push({ key: previousBefore + 0.5 + afterIndex * 0.000001, sub: afterIndex, step: { after: sentence } });
+  });
+  events.sort((left, right) => left.key - right.key || left.sub - right.sub);
+  events.forEach((event) => steps.push(event.step));
+}
+
 function pairBlock(steps: Step[], before: readonly string[], after: readonly string[]): void {
   if (before.length > 1 && after.length === 1 && mergedAtLeast(before, after[0])) {
     steps.push({ before: before.join(' '), after: after[0], fold: { kind: '합침', count: before.length } });
@@ -69,6 +137,10 @@ function pairBlock(steps: Step[], before: readonly string[], after: readonly str
   }
   if (before.length === 1 && after.length > 1 && splitAtLeast(before[0], after)) {
     steps.push({ before: before[0], after: after.join(' '), fold: { kind: '나눔', count: after.length } });
+    return;
+  }
+  if (before.length > 0 && after.length > 0) {
+    pairBySimilarity(steps, before, after);
     return;
   }
   const count = Math.max(before.length, after.length);

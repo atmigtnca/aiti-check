@@ -202,6 +202,45 @@ describe('문장별 비교', () => {
     expect(diff.addedCount).toBe(0);
   });
 
+  it('모든 문장이 조금씩 바뀐 글에 문장이 끼어도 비슷한 문장끼리 짝을 맞춰 새로 생긴 문장을 따로 센다', () => {
+    const before = Array.from({ length: 10 }, (_, i) => `${i + 1}번째 문장은 핵심 표현을 쓴다`);
+    const after = Array.from({ length: 10 }, (_, i) => `${i + 1}번째 문장은 새로운 표현을 쓴다`);
+    after.splice(3, 0, '전혀 다른 새 문장이 여기에 들어간다');
+    const diff = sentenceDiff(before, after);
+    expect(diff.changedCount).toBe(10);
+    expect(diff.addedCount).toBe(1);
+    expect(diff.removedCount).toBe(0);
+    expect(diff.pairs.filter((pair) => pair.kind === '바뀜').every((pair) => pair.before.split(' ')[0] === pair.after.split(' ')[0])).toBe(true);
+    expect(diff.pairs.filter((pair) => pair.kind === '바뀜').every((pair) => pair.rate === 0.2)).toBe(true);
+    expect(diff.pairs[3].kind).toBe('더함');
+  });
+
+  it('모든 문장이 조금씩 바뀐 글에서 문장 하나가 지워져도 비슷한 문장끼리 짝을 맞추고 빠진 문장만 센다', () => {
+    const before = Array.from({ length: 10 }, (_, i) => `${i + 1}번째 문장은 핵심 표현을 쓴다`);
+    const after = Array.from({ length: 10 }, (_, i) => `${i + 1}번째 문장은 새로운 표현을 쓴다`);
+    after.splice(3, 1);
+    const diff = sentenceDiff(before, after);
+    expect(diff.changedCount).toBe(9);
+    expect(diff.removedCount).toBe(1);
+    expect(diff.addedCount).toBe(0);
+    expect(diff.pairs.filter((pair) => pair.kind === '바뀜').every((pair) => pair.before.split(' ')[0] === pair.after.split(' ')[0])).toBe(true);
+    expect(diff.pairs[3].kind).toBe('지움');
+    expect(diff.pairs[3].before.split(' ')[0]).toBe('4번째');
+  });
+
+  it('문장이 아주 많은 글에서 모든 문장이 조금씩 바뀌고 중간에 문장이 끼어도 비슷한 문장끼리 짝을 맞춘다', () => {
+    const before = Array.from({ length: 1100 }, (_, i) => `${i + 1}번째 문장은 핵심 표현을 쓴다`);
+    const after = Array.from({ length: 1100 }, (_, i) => `${i + 1}번째 문장은 새로운 표현을 쓴다`);
+    after.splice(500, 0, '전혀 다른 새 문장이 여기에 들어간다');
+    const started = Date.now();
+    const diff = sentenceDiff(before, after);
+    expect(diff.changedCount).toBe(1100);
+    expect(diff.addedCount).toBe(1);
+    expect(diff.removedCount).toBe(0);
+    expect(diff.pairs.filter((pair) => pair.kind === '바뀜').every((pair) => pair.before.split(' ')[0] === pair.after.split(' ')[0])).toBe(true);
+    expect(Date.now() - started).toBeLessThan(2000);
+  });
+
   it('엔진이 나눈 문장 텍스트를 그대로 짝지어 넘긴다', () => {
     expect(texts('첫 문장이다. 둘째 문장이다.')).toEqual(['첫 문장이다.', '둘째 문장이다.']);
   });
