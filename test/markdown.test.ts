@@ -267,6 +267,17 @@ describe('마크다운 본문 경계', () => {
     expect(result.bodyChars).toBe('자세한내용은.다음문장입니다.'.length);
   });
 
+  it('ATX 제목 끝 닫는 표지는 본문에서 빼고 붙은 #는 글자로 둔다', () => {
+    const result = analyze('## 제목입니다 ##\n\n본문 문장입니다.');
+    expect(result.doc.proseSentences().map((sentence) => sentence.visible)).toEqual(['제목입니다', '본문 문장입니다.']);
+    expect(result.bodyChars).toBe('제목입니다본문문장입니다.'.length);
+    expect(analyze('## 제목#\n\n본문 문장입니다.').doc.proseSentences()[0].visible).toBe('제목#');
+    const levels = analyze('# 첫 제목 #\n\n###### 마지막 제목 ######\n\n본문 문장입니다.');
+    expect(levels.doc.proseSentences().map((sentence) => sentence.visible)).toEqual(['첫 제목', '마지막 제목', '본문 문장입니다.']);
+    const prose = analyze('본문입니다 #\n\n다음 문장입니다.');
+    expect(prose.doc.proseSentences()[0].visible).toBe('본문입니다 #');
+  });
+
   it('양쪽 파이프가 없는 표도 머리말·구분선·행까지 본문에서 뺀다', () => {
     const bare = '이름 | 값\n--- | ---\n결론적으로 중요합니다 | 3\n\n본문 문장입니다.';
     const result = analyze(bare);
