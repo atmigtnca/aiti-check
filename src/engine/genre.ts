@@ -85,6 +85,7 @@ export class PaperKit implements GenreKit {
     return {
       ...BASE_THRESHOLDS,
       patternMinCount: { 'A-3': 4, 'I-3': 4, 'D-1': 2, 'E-4': 3 },
+      patternFirstHitSkip: { 'C-11': 1 },
       patternSeverityStepDown: { 'C-11': 2 },
       sameEndingRun: 8,
     };
@@ -102,7 +103,12 @@ export class GeneralKit implements GenreKit {
     return new SkipListPolicy('일반', GENERAL_CONVENTIONAL_SKIPS);
   }
   createThresholds(): Thresholds {
-    return { ...BASE_THRESHOLDS, patternMinCount: { 'E-3': 3, 'E-4': 3, 'A-26': 2, 'E-9': 2, 'E-10': 3 }, patternSeverityCap: { 'C-11': 'S2' } };
+    return {
+      ...BASE_THRESHOLDS,
+      patternMinCount: { 'E-3': 3, 'E-4': 3, 'A-26': 2, 'E-9': 2, 'E-10': 3 },
+      patternFirstHitSkip: { 'C-11': 1 },
+      patternSeverityCap: { 'C-11': 'S2' },
+    };
   }
 }
 

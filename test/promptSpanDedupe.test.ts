@@ -30,7 +30,7 @@ describe('프롬프트 고칠 곳의 겹친 지적', () => {
     const expressions = fixItemsFrom(analyze(SAME_RULE_TEXT))
       .filter((item) => item.sentence === 1 && item.ruleId === 'C-11')
       .map((item) => item.expression);
-    expect(expressions).toEqual(['읽고,', '쓰고,', '리고,']);
+    expect(expressions).toEqual(['쓰고,', '리고,']);
   });
 
   it('규칙 요약은 겹친 항목의 처방을 한 번씩만 적는다', () => {

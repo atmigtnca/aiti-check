@@ -9,23 +9,23 @@ const SIX = '하고, 먹으며, 자지만, 놀고, 쉬며, 일하지만, 끝.';
 const c11 = (genre: Genre, text: string) => analyze(text, genre).spans.filter((s) => s.ruleId === 'C-11');
 
 describe('논문 연결어미 쉼표 심각도 강등', () => {
-  it('논문에서는 세 번이면 S3로 한 단계 낮게 센다', () => {
+  it('논문에서는 세 번이면 첫 적중을 빼고 S3로 한 단계 낮게 센다', () => {
     const hits = c11('논문', THREE);
-    expect(hits).toHaveLength(3);
+    expect(hits).toHaveLength(2);
     expect(hits.every((s) => s.severity === 'S3')).toBe(true);
     expect(hits.every((s) => s.weight === 1)).toBe(true);
   });
 
-  it('논문에서는 여섯 번이면 S3로 두 단계 낮게 센다', () => {
+  it('논문에서는 여섯 번이면 첫 적중을 빼고 S3로 두 단계 낮게 센다', () => {
     const hits = c11('논문', SIX);
-    expect(hits).toHaveLength(6);
+    expect(hits).toHaveLength(5);
     expect(hits.every((s) => s.severity === 'S3')).toBe(true);
     expect(hits.every((s) => s.weight === 1)).toBe(true);
   });
 
-  it('논문에서는 여덟 번이면 S3로 두 단계 낮게 센다', () => {
+  it('논문에서는 여덟 번이면 첫 적중을 빼고 S3로 두 단계 낮게 센다', () => {
     const hits = c11('논문', '하고, 먹으며, 자지만, 놀고, 쉬며, 일하지만, 걷고, 뛰며, 끝.');
-    expect(hits).toHaveLength(8);
+    expect(hits).toHaveLength(7);
     expect(hits.every((s) => s.severity === 'S3')).toBe(true);
     expect(hits.every((s) => s.weight === 1)).toBe(true);
   });

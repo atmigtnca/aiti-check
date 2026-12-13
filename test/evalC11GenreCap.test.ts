@@ -10,9 +10,9 @@ const EIGHT = '하고, 먹으며, 자지만, 놀고, 쉬며, 일하지만, 걷�
 const c11 = (genre: Genre, text: string) => analyze(text, genre).spans.filter((s) => s.ruleId === 'C-11');
 
 describe('일반·메일 연결어미 쉼표 심각도 상한', () => {
-  it('일반에서는 여섯 번이어도 S2로 센다', () => {
+  it('일반에서는 여섯 번이어도 첫 적중을 빼고 다섯 번을 S2로 센다', () => {
     const hits = c11('일반', SIX);
-    expect(hits).toHaveLength(6);
+    expect(hits).toHaveLength(5);
     expect(hits.every((s) => s.severity === 'S2')).toBe(true);
     expect(hits.every((s) => s.weight === 2)).toBe(true);
   });

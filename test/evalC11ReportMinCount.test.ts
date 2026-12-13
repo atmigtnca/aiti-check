@@ -30,15 +30,15 @@ describe('보고서 연결어미 쉼표 최소 횟수', () => {
     expect(c11('보고서', SIX).every((s) => s.severity === 'S1')).toBe(true);
   });
 
-  it('일반에서는 세 번이면 S2로 종전대로 센다', () => {
+  it('일반에서는 세 번이면 첫 적중을 빼고 S2로 센다', () => {
     const hits = c11('일반', THREE);
-    expect(hits).toHaveLength(3);
+    expect(hits).toHaveLength(2);
     expect(hits.every((s) => s.severity === 'S2')).toBe(true);
   });
 
-  it('논문에서는 세 번이면 S3으로 종전대로 센다', () => {
+  it('논문에서는 세 번이면 첫 적중을 빼고 S3으로 센다', () => {
     const hits = c11('논문', THREE);
-    expect(hits).toHaveLength(3);
+    expect(hits).toHaveLength(2);
     expect(hits.every((s) => s.severity === 'S3')).toBe(true);
   });
 
