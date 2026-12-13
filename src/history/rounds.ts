@@ -42,7 +42,7 @@ function asNumber(value: unknown): number {
 export function normalizeRoundDraft(draft: RoundDraft): RoundDraft {
   const text = draft.text;
   if (!text.trim()) throw new RoundValidationError('비교할 고친 글이 비어 있습니다.');
-  if (text.length > ROUND_TEXT_MAX) {
+  if ([...text].length > ROUND_TEXT_MAX) {
     throw new RoundValidationError(`고친 글은 ${ROUND_TEXT_LABEL}자까지 저장할 수 있습니다.`);
   }
   if (!CHANGE_LEVELS.includes(draft.changeLevel)) throw new RoundValidationError('판정이 올바르지 않습니다.');
