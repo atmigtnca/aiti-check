@@ -16,6 +16,7 @@ interface Control {
 }
 
 async function measureTappable(page: Page): Promise<Control[]> {
+  await expect(page.locator('button:visible').first()).toBeVisible();
   return page.evaluate(() => {
     const selector =
       'button:not([disabled]), a.button, select, input:not([type="checkbox"]):not([type="hidden"]), textarea';

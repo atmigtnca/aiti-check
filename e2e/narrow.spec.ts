@@ -14,11 +14,17 @@ test.beforeAll(() => {
   mkdirSync(SHOTS, { recursive: true });
 });
 
+async function waitForFirstControl(page: Page) {
+  await expect(page.locator('button:visible').first()).toBeVisible();
+}
+
 async function expectNoSideScroll(page: Page) {
+  await waitForFirstControl(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 }
 
 async function expectTouchTargets(page: Page) {
+  await waitForFirstControl(page);
   const small = await page.evaluate(() =>
     [...document.querySelectorAll<HTMLElement>('button, select, input:not([type="checkbox"]), a.button')]
       .filter((element) => element.getClientRects().length > 0)
@@ -108,6 +114,7 @@ test.describe('390px 화면', () => {
   test('첫 화면에서 검사와 프롬프트 복사를 엄지로 할 수 있다', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto('/');
+    await waitForFirstControl(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await expectTouchTargets(page);
     await page.getByRole('button', { name: '예시 글 넣기' }).click();
