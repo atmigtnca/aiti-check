@@ -455,6 +455,44 @@ describe('프롬프트에 지킬 사실 넣기', () => {
     expect(prompt).toContain('- 원문의 연락처·주소: 세종대로 123');
   });
 
+  it('복합 단위 꼬리는 통째로 묶고 킬로만 쓴 줄은 종전대로 둔다', () => {
+    expect(protectedFacts('무게는 70킬로그램이고 면적은 3.5제곱킬로미터이며 파일은 512킬로바이트다.').numbers).toEqual([
+      '70킬로그램',
+      '3.5제곱킬로미터',
+      '512킬로바이트',
+    ]);
+    expect(protectedFacts('0시 10분에 출발해 5킬로를 걸었다.').numbers).toEqual(['0시 10분', '5킬로']);
+  });
+
+  it('낯익지 않은 단위도 수치와 함께 통째로 남긴다', () => {
+    expect(protectedFacts('화면은 15인치이고 거리는 6피트이며 5마일을 걸었다.').numbers).toEqual(['15인치', '6피트', '5마일']);
+    expect(protectedFacts('물은 15밀리리터가 남았고 영상은 300메가바이트이며 면적은 85제곱미터다.').numbers).toEqual([
+      '15밀리리터',
+      '300메가바이트',
+      '85제곱미터',
+    ]);
+    expect(protectedFacts('부피는 2세제곱미터이고 카메라는 256기가바이트다.').numbers).toEqual(['2세제곱미터', '256기가바이트']);
+  });
+
+  it('풀이 쓴 수치도 복합 단위 꼬리를 통째로 남긴다', () => {
+    expect(protectedFacts('무게는 칠십 킬로그램이다.').numbers).toEqual(['칠십 킬로그램']);
+  });
+
+  it('하이픈으로 이은 수치 사슬은 조각으로 가르지 않고 하나로 남긴다', () => {
+    expect(protectedFacts('계좌는 110-123-456789이고 카드 번호는 1234-5678-9012-3456이다.').numbers).toEqual([
+      '110-123-456789',
+      '1234-5678-9012-3456',
+    ]);
+    expect(protectedFacts('사업자등록번호는 123-45-67890이다.').numbers).toEqual(['123-45-67890']);
+  });
+
+  it('영문 규모 단어까지 함께 지킬 수치로 남긴다', () => {
+    expect(protectedFacts('It sold 1.2 million units and earned 4.5 billion dollars.').numbers).toEqual([
+      '1.2 million',
+      '4.5 billion',
+    ]);
+  });
+
   it('고정 표본의 프롬프트에 붙는 사실 줄은 600자 안쪽이다', () => {
     for (const sample of PROMPT_QUALITY_SAMPLES) {
       const lines = protectedFactLines(sample.ai);

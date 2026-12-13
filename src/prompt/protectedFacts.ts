@@ -21,6 +21,34 @@ const QUOTE_BODIES: readonly RegExp[] = [
 ];
 
 const NUMBER_UNITS = [
+  '세제곱미터',
+  '세제곱센티미터',
+  '세제곱밀리미터',
+  '제곱킬로미터',
+  '제곱센티미터',
+  '제곱밀리미터',
+  '제곱미터',
+  '킬로그램',
+  '밀리그램',
+  '킬로리터',
+  '밀리리터',
+  '데시리터',
+  '킬로바이트',
+  '메가바이트',
+  '기가바이트',
+  '테라바이트',
+  '페타바이트',
+  '인치',
+  '피트',
+  '야드',
+  '마일',
+  '해리',
+  '온스',
+  '파운드',
+  'million',
+  'billion',
+  'trillion',
+  'thousand',
   '%포인트',
   '%p',
   '억\\s?원',
@@ -85,6 +113,20 @@ const NUMBER_UNITS = [
 ].join('|');
 
 const KOREAN_COUNTERS = [
+  '킬로그램',
+  '밀리그램',
+  '킬로리터',
+  '밀리리터',
+  '킬로바이트',
+  '메가바이트',
+  '기가바이트',
+  '테라바이트',
+  '제곱킬로미터',
+  '제곱미터',
+  '인치',
+  '피트',
+  '야드',
+  '마일',
   '%포인트',
   '%p',
   '퍼센트',
@@ -140,6 +182,7 @@ const NUMBER_SIGN = `(?:±\\s?|−\\s?|(?<![\\dA-Za-z가-힣])-(?=\\d)|영상\\s
 const FRACTION_NUMBER = `(?:${NUMBER_SIGN})?(?:${SPELLED_FRACTION}|\\d+\\s*/\\s*\\d+|\\d+분의\\s?\\d+)(?:\\s?(?:${NUMBER_UNITS}))?`;
 const COMPOUND_SCALE = `(?:${NUMBER_SIGN})?\\d+(?:[.,]\\d+)*\\s?(?:조|억|만)(?:\\s?\\d+(?:[.,]\\d+)*(?:천|백|십)?\\s?(?:조|억|만)?)+(?:\\s?(?:${NUMBER_UNITS}))?`;
 const HYPHEN_RANGE = `\\d+(?:[.,]\\d+)*\\s?-\\s?\\d+(?:[.,]\\d+)*(?:\\s?(?:${NUMBER_UNITS}))`;
+const DIGIT_CHAIN = `(?<!\\d)\\d+(?:-\\d+){2,}(?:\\s?(?:${NUMBER_UNITS}))?`;
 const RATIO_NUMBER = `\\d+\\s?:\\s?\\d+`;
 const RANGED_NUMBER = `(?<!\\d)(?:${NUMBER_SIGN})?\\d+(?:[.,]\\d+)*(?:\\s*[~–]\\s?(?:${NUMBER_SIGN})?\\d+(?:[.,]\\d+)*)?(?:\\s?(?:${NUMBER_UNITS}))?`;
 const FOREIGN_CURRENCY = new RegExp(
@@ -147,7 +190,7 @@ const FOREIGN_CURRENCY = new RegExp(
   'g',
 );
 
-const NUMBER = new RegExp(`${COMPOUND_SCALE}|${FRACTION_NUMBER}|${HYPHEN_RANGE}|${RATIO_NUMBER}|${RANGED_NUMBER}|${SPELLED_NUMBER}`, 'g');
+const NUMBER = new RegExp(`${COMPOUND_SCALE}|${FRACTION_NUMBER}|${DIGIT_CHAIN}|${HYPHEN_RANGE}|${RATIO_NUMBER}|${RANGED_NUMBER}|${SPELLED_NUMBER}`, 'g');
 
 const TERM = /[A-Za-z][A-Za-z0-9+#._-]*/g;
 
@@ -183,7 +226,7 @@ const SHORT_DAY_TIME = `\\d{1,2}\\s?일(?:\\s?${CLOCK_TOKEN})?`;
 const RANGE_ENDPOINT = `(?:${DATE_TOKEN}|${SHORT_DAY_TIME}|${YEAR_MONTH}|\\d{4}\\s?년|${CLOCK_TOKEN})`;
 const DATE_OR_CLOCK_RANGE = `${RANGE_ENDPOINT}\\s?부터\\s?${RANGE_ENDPOINT}\\s?까지`;
 const DATE_TIME = new RegExp(
-  `${DATE_OR_CLOCK_RANGE}|${HYPHEN_RANGE}|(?:${ISO_DATE}|${KOREAN_DATE}|${YEAR_MONTH})(?:\\s?${CLOCK_TOKEN})?|${CLOCK_TOKEN}|${SPELLED_DURATION}|${DURATION_CHAIN}`,
+  `${DATE_OR_CLOCK_RANGE}|${HYPHEN_RANGE}|(?:${ISO_DATE}|${KOREAN_DATE}|${YEAR_MONTH})(?:\\s?${CLOCK_TOKEN})?|${DIGIT_CHAIN}|${CLOCK_TOKEN}|${SPELLED_DURATION}|${DURATION_CHAIN}`,
   'g',
 );
 
