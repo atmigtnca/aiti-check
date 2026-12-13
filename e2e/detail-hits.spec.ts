@@ -93,7 +93,7 @@ test('걸린 곳이 없어도 문서 경고를 보여 주고 복사한다', asyn
   await expect(page.getByTestId('detail-hit-notice')).toHaveText('지금 규칙으로 0곳이 걸렸습니다.');
   await expect(page.locator('.hits li')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: '문서 경고', exact: true })).toBeVisible();
-  await expect(page.getByTestId('detail-warnings')).toContainText('같은 종결어미 연속: 같은 종결어미가 6문장 연속됩니다.');
+  await expect(page.getByTestId('detail-warnings')).toContainText('같은 종결어미 연속: 같은 종결어미("본다")가 6문장 연속됩니다. 걸린 문장: 1~6번째.');
   const copy = page.getByRole('button', { name: '걸린 항목 복사' });
   await expect(copy).toBeEnabled();
   await copy.click();

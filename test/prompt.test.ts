@@ -79,7 +79,7 @@ describe('PromptBuilder', () => {
     ).render();
     expect(result.warnings.map((warning) => warning.id)).toContain('M-SAME-ENDING');
     expect(out).toContain('[문서 전체]');
-    expect(out).toContain('- 같은 종결어미 연속: 같은 종결어미가 4문장 연속됩니다. 연속된 문장의 끝을 서로 다른 어미로 바꿉니다. 뜻과 말투는 그대로 둡니다.');
+    expect(out).toContain('- 같은 종결어미 연속: 같은 종결어미("니다")가 4문장 연속됩니다. 걸린 문장: 1~4번째. 연속된 문장의 끝을 서로 다른 어미로 바꿉니다. 뜻과 말투는 그대로 둡니다.');
     expect(out.indexOf('[문서 전체]')).toBeLessThan(out.indexOf('[고칠 곳]'));
     expect(out).toContain('- [문서 전체]의 지시를 함께 반영했는가');
   });

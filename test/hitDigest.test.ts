@@ -35,7 +35,7 @@ describe('걸린 항목 복사문', () => {
   it('문서 경고가 있으면 목록 아래에 이름과 값을 붙이고, 없으면 절을 만들지 않는다', () => {
     const warned = hitDigest(analyze('그는 갑니다. 그는 봅니다. 그는 잡니다. 그는 먹습니다.'));
     expect(warned).toContain(
-      '\n\n문서 경고\n- 같은 종결어미 연속: 같은 종결어미가 4문장 연속됩니다.\n  처방: 연속된 문장의 끝을 서로 다른 어미로 바꿉니다. 뜻과 말투는 그대로 둡니다.',
+      '\n\n문서 경고\n- 같은 종결어미 연속: 같은 종결어미("니다")가 4문장 연속됩니다. 걸린 문장: 1~4번째.\n  처방: 연속된 문장의 끝을 서로 다른 어미로 바꿉니다. 뜻과 말투는 그대로 둡니다.',
     );
     expect(warned.indexOf('문서 경고')).toBeGreaterThan(warned.indexOf('문장 1 — '));
     expect(hitDigest(analyze('결론적으로 좋다.'))).not.toContain('문서 경고');
