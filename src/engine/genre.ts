@@ -1,4 +1,4 @@
-import type { Genre, Rule } from './types';
+import type { Genre, Rule, Severity } from './types';
 
 export interface PrescriptionSelector {
   pick(map: Partial<Record<Genre, string>> | undefined): string;
@@ -11,6 +11,7 @@ export interface ExclusionPolicy {
 export interface Thresholds {
   patternMinCount: Record<string, number>;
   patternSeverityStepDown: Record<string, number>;
+  patternSeverityCap: Record<string, Severity>;
   commaSentenceRatio: number;
   connectiveCommaRatio: number;
   sameEndingRun: number;
@@ -29,6 +30,7 @@ export interface GenreKit {
 const BASE_THRESHOLDS: Thresholds = {
   patternMinCount: {},
   patternSeverityStepDown: {},
+  patternSeverityCap: {},
   commaSentenceRatio: 0.65,
   connectiveCommaRatio: 0.2,
   sameEndingRun: 4,
@@ -98,7 +100,7 @@ export class GeneralKit implements GenreKit {
     return new SkipListPolicy('일반', GENERAL_CONVENTIONAL_SKIPS);
   }
   createThresholds(): Thresholds {
-    return { ...BASE_THRESHOLDS, patternMinCount: { 'E-3': 3, 'E-4': 3, 'A-26': 2, 'E-9': 2, 'E-10': 3 } };
+    return { ...BASE_THRESHOLDS, patternMinCount: { 'E-3': 3, 'E-4': 3, 'A-26': 2, 'E-9': 2, 'E-10': 3 }, patternSeverityCap: { 'C-11': 'S2' } };
   }
 }
 
@@ -113,7 +115,7 @@ export class MailKit implements GenreKit {
     return new SkipListPolicy('메일', MAIL_CONVENTIONAL_SKIPS);
   }
   createThresholds(): Thresholds {
-    return { ...BASE_THRESHOLDS, patternMinCount: { 'A-26': 2, 'F-5': 5 }, commaSentenceRatio: 0.7, sameEndingRun: 6 };
+    return { ...BASE_THRESHOLDS, patternMinCount: { 'A-26': 2, 'F-5': 5 }, patternSeverityCap: { 'C-11': 'S2' }, commaSentenceRatio: 0.7, sameEndingRun: 6 };
   }
 }
 

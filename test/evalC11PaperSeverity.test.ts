@@ -30,10 +30,15 @@ describe('논문 연결어미 쉼표 심각도 강등', () => {
     expect(hits.every((s) => s.weight === 1)).toBe(true);
   });
 
-  it('일반·보고서·메일에서는 종전대로 S2와 S1으로 센다', () => {
-    for (const genre of ['일반', '보고서', '메일'] as const) {
+  it('보고서에서는 종전대로 여섯 번이면 S1으로 센다', () => {
+    expect(c11('보고서', THREE).every((s) => s.severity === 'S2')).toBe(true);
+    expect(c11('보고서', SIX).every((s) => s.severity === 'S1')).toBe(true);
+  });
+
+  it('일반과 메일에서는 여섯 번이어도 S2로 센다', () => {
+    for (const genre of ['일반', '메일'] as const) {
       expect(c11(genre, THREE).every((s) => s.severity === 'S2')).toBe(true);
-      expect(c11(genre, SIX).every((s) => s.severity === 'S1')).toBe(true);
+      expect(c11(genre, SIX).every((s) => s.severity === 'S2')).toBe(true);
     }
   });
 
