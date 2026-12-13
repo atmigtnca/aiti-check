@@ -7,6 +7,12 @@ const root = resolve(__dirname, '..');
 const hashedFontName = /^Pretendard-(Regular|SemiBold|Bold)\.subset\.\d+\.([0-9a-f]{10})\.woff2$/;
 
 function fontFaceUrls(): string[] {
+  const critical = readFileSync(resolve(root, 'src/ui/font-faces.css'), 'utf8');
+  const lazy = readFileSync(resolve(root, 'public/font-faces-lazy.css'), 'utf8');
+  return Array.from(`${critical}\n${lazy}`.matchAll(/url\('\/fonts\/([^']+\.woff2)'\)/g), (match) => match[1]);
+}
+
+function criticalFontFaceUrls(): string[] {
   const css = readFileSync(resolve(root, 'src/ui/font-faces.css'), 'utf8');
   return Array.from(css.matchAll(/url\('\/fonts\/([^']+\.woff2)'\)/g), (match) => match[1]);
 }
@@ -42,6 +48,22 @@ describe('웹폰트 해시 이름과 캐시', () => {
       expect(hashedFontName.test(preload), preload).toBe(true);
       expect(fontFaceUrls()).toContain(preload);
     }
+  });
+
+  it('첫 화면 글꼴 명세는 미리 읽는 조각만 남고 나머지는 화면을 막지 않게 늦게 불러온다', () => {
+    const critical = criticalFontFaceUrls();
+    const all = fontFaceUrls();
+    expect(critical.length).toBeGreaterThan(0);
+    expect(critical.length).toBeLessThan(all.length / 10);
+    for (const url of critical) {
+      expect(url).toContain('.subset.91.');
+    }
+    const html = readFileSync(resolve(root, 'index.html'), 'utf8');
+    expect(html).toContain('<link rel="preload" href="/font-faces-lazy.css" as="style"');
+    expect(html).toContain('<noscript><link rel="stylesheet" href="/font-faces-lazy.css" /></noscript>');
+    const appCss = readFileSync(resolve(root, 'src/ui/app.css'), 'utf8');
+    expect(appCss).toContain("@import './font-faces.css';");
+    expect(appCss).not.toContain('font-faces-lazy');
   });
 
   it('nginx는 해시 이름 글꼴만 오래 캐시하고 나머지는 그대로 둔다', () => {
