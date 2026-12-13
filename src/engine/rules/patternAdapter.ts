@@ -1,26 +1,55 @@
-import type { MatchRange, Rule } from '../types';
-import { literalFilter, mayMatch } from './literalPrefilter';
+import type { Genre, MatchRange, Rule, Severity } from '../types';
+import { literalFilter, mayMatch, type LiteralFilter } from './literalPrefilter';
 import { compileRegexWithUnicodeFallback } from './regex';
 import type { PatternSpec } from './patternSpec';
+
+const SEVERITIES: readonly Severity[] = ['S1', 'S2', 'S3'];
+
+function readField(run: () => unknown): unknown {
+  try {
+    return run();
+  } catch {
+    return undefined;
+  }
+}
 
 export class TaxonomyRuleAdapter {
   constructor(private readonly pattern: PatternSpec) {}
 
   toRule(): Rule {
-    const p = this.pattern;
-    const rx = compileRegexWithUnicodeFallback(p.regex, 'g');
-    const filter = literalFilter(p.regex);
+    const spec =
+      this.pattern !== null && typeof this.pattern === 'object' ? (this.pattern as PatternSpec) : null;
+    const id = readField(() => spec?.id);
+    const name = readField(() => spec?.name);
+    const prescription = readField(() => spec?.prescription);
+    const severity = readField(() => spec?.severity);
+    const skipGenres = readField(() => spec?.skipGenres);
+    const source = readField(() => spec?.regex);
+    let regex: RegExp | null = null;
+    let filter: LiteralFilter | null = null;
+    if (typeof source === 'string') {
+      try {
+        regex = compileRegexWithUnicodeFallback(source, 'g');
+        filter = literalFilter(source);
+      } catch {
+        regex = null;
+        filter = null;
+      }
+    }
     return {
-      id: p.id,
+      id: typeof id === 'string' ? id : '',
       source: 'pattern',
-      name: p.name,
-      severity: p.severity,
-      prescription: { 일반: p.prescription },
-      skipGenres: p.skipGenres ?? [],
+      name: typeof name === 'string' ? name : '',
+      severity: SEVERITIES.includes(severity as Severity) ? (severity as Severity) : undefined,
+      prescription: { 일반: typeof prescription === 'string' ? prescription : '' },
+      skipGenres: Array.isArray(skipGenres) ? (skipGenres as Genre[]) : [],
       restore: false,
       find(text: string): MatchRange[] {
+        if (regex === null || typeof text !== 'string') return [];
         if (!mayMatch(filter, text)) return [];
-        return [...text.matchAll(rx)].map((m) => ({ start: m.index, end: m.index + m[0].length }));
+        return [...text.matchAll(regex)]
+          .filter((match) => match[0].length > 0)
+          .map((match) => ({ start: match.index, end: match.index + match[0].length }));
       },
     };
   }
