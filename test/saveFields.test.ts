@@ -56,6 +56,15 @@ describe('저장 제목·메모', () => {
     expect(saveFieldMessage('memo')).toBe(`메모는 ${MAX_MEMO_LENGTH}자까지 쓸 수 있습니다.`);
   });
 
+  it('제목이나 메모가 문자열이 아니면 빈 값으로 보고 메모로는 새지 않는다', () => {
+    expect(saveFieldProblem(null as unknown as string, '')).toBeNull();
+    expect(saveFieldProblem('제목', 42 as unknown as string)).toBeNull();
+    expect(withSaveFields(draft, 42 as unknown as string, null as unknown as string)).toEqual({
+      ...draft,
+      memo: '',
+    });
+  });
+
   it('길이 안이면 문제가 없고 안내 문구도 없다', () => {
     expect(saveFieldProblem('제목', '메모')).toBeNull();
     expect(saveFieldMessage(null)).toBeNull();
