@@ -3,16 +3,25 @@ import type { Genre, MatchRange } from '../types';
 interface OccurrenceRule {
   readonly min: number;
   readonly minInGenres?: Partial<Record<Genre, number>>;
+  readonly always?: readonly string[];
 }
 
 const OCCURRENCE_RULES: Readonly<Record<string, OccurrenceRule>> = {
   'X-16': { min: 2 },
   'SM-02': { min: 2, minInGenres: { 보고서: 1, 논문: 1 } },
+  'L-79': { min: 2, always: ['중요하게도'] },
+  'L-87': { min: 2 },
 };
 
-export function occurrencesEnough(ruleId: string, matches: readonly MatchRange[], genre?: Genre): readonly MatchRange[] {
+export function occurrencesEnough(
+  ruleId: string,
+  matches: readonly MatchRange[],
+  text: string,
+  genre?: Genre,
+): readonly MatchRange[] {
   const rule = OCCURRENCE_RULES[ruleId];
   if (rule === undefined) return matches;
+  if (rule.always?.some((phrase) => matches.some((match) => text.slice(match.start, match.end).trim() === phrase))) return matches;
   const minimum = (genre === undefined ? undefined : rule.minInGenres?.[genre]) ?? rule.min;
   return matches.length >= minimum ? matches : [];
 }

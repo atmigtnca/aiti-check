@@ -46,3 +46,19 @@ describe('단발을 두는 조건부 어휘', () => {
     expect(HUMAN_PROSE.flatMap((text) => analyze(text).spans)).toEqual([]);
   });
 });
+
+describe('두 번 이상일 때만 짚는 부사', () => {
+  it('일반 글에서 한 번 쓴 "동시에"·"흥미롭게도"는 걸리지 않는다', () => {
+    expect(analyze('동시에 예산도 늘렸다.').spans.filter((span) => span.ruleId === 'L-87')).toEqual([]);
+    expect(analyze('흥미롭게도 결과는 반대였다.').spans.filter((span) => span.ruleId === 'L-79')).toEqual([]);
+  });
+
+  it('같은 글에서 두 번 쓰면 두 곳 모두 짚는다', () => {
+    expect(analyze('동시에 예산도 늘렸다. 동시에 인력도 충원했다.').spans.filter((span) => span.ruleId === 'L-87')).toHaveLength(2);
+    expect(analyze('흥미롭게도 결과는 반대였다. 흥미롭게도 다음 날에도 같았다.').spans.filter((span) => span.ruleId === 'L-79')).toHaveLength(2);
+  });
+
+  it('"중요하게도"는 한 번만 써도 짚는다', () => {
+    expect(analyze('중요하게도 이 기준은 예외가 없다.').spans.filter((span) => span.ruleId === 'L-79')).toHaveLength(1);
+  });
+});
