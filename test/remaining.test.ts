@@ -63,4 +63,27 @@ describe('비교 뒤 고친 글에 남은 AI 티', () => {
     expect(remainingLine(clean)).toBe('고친 글에 남은 AI 티가 없습니다.');
     expect(remainingLine(clean, 2)).toContain('남은 AI 티를 모두 무시했습니다');
   });
+
+  it('걸린 곳이 남고 무시한 지적이 있어도 무시 수를 밝힌다', () => {
+    const result = analyze('이 문제에 있어 중요하다. 설계에 있어서 핵심이다.', '일반');
+    expect(result.spans.length).toBeGreaterThan(0);
+    const line = remainingLine(result, 2);
+    expect(line).toContain(`남은 걸린 곳 ${result.spans.length}개`);
+    expect(line).toContain('무시한 지적 2곳');
+    expect(remainingLine(result)).not.toContain('무시한 지적');
+  });
+
+  it('문서 경고만 남고 무시한 지적이 있어도 무시 수를 밝힌다', () => {
+    const line = remainingLine(analyze(WARNING_ONLY, '일반'), 3);
+    expect(line).toContain('문서 경고');
+    expect(line).toContain('무시한 지적 3곳');
+    expect(line).not.toContain('모두 무시했습니다');
+  });
+
+  it('걸린 곳과 문서 경고가 함께 남으면 무시 수를 끝에 밝힌다', () => {
+    const line = remainingLine(analyze(SPANS_AND_WARNINGS, '일반'), 1);
+    expect(line).toContain('남은 걸린 곳');
+    expect(line).toContain('문서 경고');
+    expect(line).toContain('무시한 지적 1곳');
+  });
 });
