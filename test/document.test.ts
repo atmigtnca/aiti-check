@@ -33,6 +33,16 @@ describe('문장 경계', () => {
     expect(texts('그는 (아마도. 정말로 웃었다. 다음이다.')).toEqual(['그는 (아마도.', '정말로 웃었다.', '다음이다.']);
   });
 
+  it('문장 끝 각주 참조 뒤에서도 문장을 나눈다', () => {
+    const doc = buildDocument('첫 문장입니다.[^1] 둘째 문장입니다.[^2] 셋째 문장입니다.[^3] 넷째 문장입니다.[^4]');
+    expect(doc.proseSentences().map((sentence) => sentence.visible)).toEqual(['첫 문장입니다.', '둘째 문장입니다.', '셋째 문장입니다.', '넷째 문장입니다.']);
+  });
+
+  it('낫표와 각주 참조가 함께 붙어도 문장을 나눈다', () => {
+    const doc = buildDocument('「좋다.」[^1] 다음 문장이다.');
+    expect(doc.proseSentences().map((sentence) => sentence.visible)).toEqual(['「좋다.」', '다음 문장이다.']);
+  });
+
   it('닫는 인용부호 뒤에 조사가 붙으면 아직 문장이 끝나지 않았다', () => {
     expect(texts('그는 “좋다.”라고 말했다. 다음이다.')).toEqual(['그는 “좋다.”라고 말했다.', '다음이다.']);
   });

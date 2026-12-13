@@ -18,6 +18,7 @@ const IMAGE = /!\[[^\]\n]*\]\([^)\n]*\)/g;
 const LINK_TARGET = /\]\([^)\n]*\)/g;
 const REFERENCE_TARGET = /\]\[[^\]\n]*\]/g;
 const BARE_URL = /https?:\/\/[^\s<>()[\]\"'`]+/g;
+const FOOTNOTE_REF = /\[\^[^\]\n]{1,60}\]/g;
 const REFERENCE_LINE = /^ {0,3}\[[^\]\n]+\]:[ \t]*\S[^\n]*$/;
 const TABLE_ROW = /^ {0,3}\|.*$/;
 const TABLE_DELIMITER = /^ {0,3}:?-{3,}:?(?:[ \t]*\|[ \t]*:?-{3,}:?)+[ \t]*$/;
@@ -223,6 +224,7 @@ export function scanMarkup(text: string): MarkupScan {
     ...rangesOf(text, IMAGE, 'link'),
     ...rangesOf(text, LINK_TARGET, 'link'),
     ...rangesOf(text, REFERENCE_TARGET, 'link'),
+    ...rangesOf(text, FOOTNOTE_REF, 'link'),
     ...rangesOf(text, BARE_URL, 'link'),
     ...lineRanges(text, lines, REFERENCE_LINE, 'link'),
     ...lineRanges(text, lines, TABLE_ROW, 'table'),
