@@ -228,6 +228,25 @@ export const ANTONYM_SHORT_KEPT: MeaningPair[] = [
   { before: '우리 팀이 이기고도 겸손했다.', after: '우리 팀이 승리하고도 겸손했다.' },
 ];
 
+export const KOREAN_NUMBER_FLIPS: MeaningPair[] = [
+  { before: '생산량은 두 배로 늘었다.', after: '생산량은 세 배로 늘었다.' },
+  { before: '지원자는 두 사람이었다.', after: '지원자는 세 사람이었다.' },
+  { before: '비용은 백만 원이었다.', after: '비용은 이백만 원이었다.' },
+  { before: '참석자는 모두 열 명이었다.', after: '참석자는 모두 열두 명이었다.' },
+  { before: '그는 세 번이나 떨어졌다.', after: '그는 두 번이나 떨어졌다.' },
+  { before: '인구는 삼백만 명이었다.', after: '인구는 오백만 명이었다.' },
+  { before: '그는 십 년을 일했다.', after: '그는 십오 년을 일했다.' },
+];
+
+export const KOREAN_NUMBER_KEPT: MeaningPair[] = [
+  { before: '생산량은 2배로 늘었다.', after: '생산량은 두 배로 늘었다.' },
+  { before: '비용은 100만 원이었다.', after: '비용은 백만 원이었다.' },
+  { before: '그는 십 년을 일했다.', after: '그는 10년을 일했다.' },
+  { before: '그는 한 번도 가지 않았다.', after: '그는 단 한 번도 가지 않았다.' },
+  { before: '그는 열두 명을 초대했다.', after: '그는 12명을 초대했다.' },
+  { before: '인구는 삼백만 명이었다.', after: '인구는 300만 명이었다.' },
+];
+
 export const MULTI_POLARITY_KEPT: MeaningPair[] = [
   { before: '이 정책은 실효가 없다. 예산은 아직 확정되지 않았다.', after: '이 정책은 실효가 없다. 예산은 아직 확정되지 않았다.' },
   { before: '그는 가지 못했다. 오늘은 비가 온다.', after: '그는 끝내 가지 못했다. 오늘은 비가 온다.' },

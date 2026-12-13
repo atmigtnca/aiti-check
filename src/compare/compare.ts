@@ -139,8 +139,95 @@ export function changeRate(a: string, b: string): number {
 
 const NUMBER = /\d+(?:[.,]\d+)*/g;
 const GROUPED_NUMBER = /^\d{1,3}(?:,\d{3})+$/;
+const KOREAN_DIGIT_VALUES: Record<string, number> = {
+  일: 1,
+  이: 2,
+  삼: 3,
+  사: 4,
+  오: 5,
+  육: 6,
+  칠: 7,
+  팔: 8,
+  구: 9,
+};
+const KOREAN_SMALL_UNITS: Record<string, number> = {
+  십: 10,
+  백: 100,
+  천: 1000,
+};
+const KOREAN_BIG_UNITS: Record<string, number> = {
+  만: 10000,
+  억: 100000000,
+  조: 1000000000000,
+};
+const NATIVE_NUMBER_VALUES: Record<string, number> = {
+  한: 1,
+  두: 2,
+  세: 3,
+  네: 4,
+  다섯: 5,
+  여섯: 6,
+  일곱: 7,
+  여덟: 8,
+  아홉: 9,
+  열: 10,
+  스물: 20,
+  스무: 20,
+  서른: 30,
+};
+const NUMBER_COUNTER = '(?:퍼센트|배|명|사람|원|개|번|년|월|일|가지|대|권|마리|살|세|톤|층|켤레|%)';
+const NATIVE_NUMBER = new RegExp(
+  `(?<![가-힣])(?:열(?:한|두|세|네|다섯|여섯|일곱|여덟|아홉)?|한|두|세|네|다섯|여섯|일곱|여덟|아홉|스물|스무|서른)(?=\\s?${NUMBER_COUNTER})`,
+  'g',
+);
+const SINO_NUMBER = new RegExp(`(?<![가-힣])[일이삼사오육칠팔구십백천만억조]+(?=\\s?${NUMBER_COUNTER})`, 'g');
+
+function parseKoreanNumber(value: string): number | null {
+  if (value in NATIVE_NUMBER_VALUES) return NATIVE_NUMBER_VALUES[value];
+  if (value.startsWith('열') && value.length > 1) {
+    const rest = value.slice(1);
+    if (rest in NATIVE_NUMBER_VALUES && NATIVE_NUMBER_VALUES[rest] < 10) return 10 + NATIVE_NUMBER_VALUES[rest];
+  }
+  let total = 0;
+  let section = 0;
+  let digit = 0;
+  let seen = false;
+  for (const char of value) {
+    if (char in KOREAN_DIGIT_VALUES) {
+      section += KOREAN_DIGIT_VALUES[char];
+      digit = KOREAN_DIGIT_VALUES[char];
+      seen = true;
+      continue;
+    }
+    if (char in KOREAN_SMALL_UNITS) {
+      const smallUnit = KOREAN_SMALL_UNITS[char];
+      section += digit === 0 ? smallUnit : digit * (smallUnit - 1);
+      digit = 0;
+      seen = true;
+      continue;
+    }
+    if (char in KOREAN_BIG_UNITS) {
+      const bigUnit = KOREAN_BIG_UNITS[char];
+      total += section === 0 ? bigUnit : section * bigUnit;
+      section = 0;
+      digit = 0;
+      seen = true;
+      continue;
+    }
+    return null;
+  }
+  const result = total + section;
+  return seen && result > 0 ? result : null;
+}
 
 function canonicalNumber(value: string): string {
+  const scaled = /^(\d+(?:[.,]\d+)*)(만|억|조)$/.exec(value);
+  if (scaled !== null) {
+    const scaledValue = Number(scaled[1].replace(/,/g, '')) * KOREAN_BIG_UNITS[scaled[2]];
+    return Number.isInteger(scaledValue) ? String(scaledValue) : String(Math.round(scaledValue * 1000) / 1000);
+  }
+  const korean = parseKoreanNumber(value);
+  if (korean !== null) return String(korean);
   const [whole, ...fraction] = value.split('.');
   const grouped = GROUPED_NUMBER.test(whole) ? whole.replace(/,/g, '') : whole;
   return [grouped, ...fraction].join('.');
@@ -486,9 +573,29 @@ function invertedPairs(matches: readonly SentenceMatch[]): SentenceMatch[] {
 function numbersInProse(text: string): string[] {
   const masked = text.replace(QUOTED, (match) => ' '.repeat(match.length));
   const hidden = scanMarkup(masked).hidden;
-  return [...masked.matchAll(NUMBER)]
-    .filter((match) => !intersectHidden(hidden, match.index ?? 0, (match.index ?? 0) + match[0].length))
-    .map((match) => match[0]);
+  const found: { index: number; text: string; end: number }[] = [];
+  const digitSpans: { start: number; end: number }[] = [];
+  for (const match of masked.matchAll(NUMBER)) {
+    const start = match.index ?? 0;
+    if (intersectHidden(hidden, start, start + match[0].length)) continue;
+    const unit = /^\s?(만|억|조)/.exec(masked.slice(start + match[0].length));
+    const text = unit ? match[0] + unit[1] : match[0];
+    const end = start + text.length;
+    digitSpans.push({ start, end });
+    found.push({ index: start, text, end });
+  }
+  for (const pattern of [NATIVE_NUMBER, SINO_NUMBER]) {
+    for (const match of masked.matchAll(pattern)) {
+      const start = match.index ?? 0;
+      const end = start + match[0].length;
+      if (intersectHidden(hidden, start, end)) continue;
+      if (digitSpans.some((span) => start < span.end && end > span.start)) continue;
+      if (pattern === SINO_NUMBER && parseKoreanNumber(match[0]) === null) continue;
+      found.push({ index: start, text: match[0], end });
+    }
+  }
+  found.sort((a, b) => a.index - b.index);
+  return found.map((entry) => entry.text);
 }
 
 interface MeaningFinding {
