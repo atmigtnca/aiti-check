@@ -22,6 +22,14 @@ function codePointLength(text: string): number {
   return text.length - pairs;
 }
 
+function oneLine(text: string): string {
+  return text.replace(/\s+/g, ' ').trim();
+}
+
+function quotedField(text: string): string {
+  return oneLine(text).replaceAll('"', "'");
+}
+
 function ignoredOf(ignored: ReadonlySet<string>): ReadonlySet<string> {
   return ignored !== null && typeof ignored === 'object' && typeof ignored.has === 'function' ? ignored : new Set();
 }
@@ -94,7 +102,7 @@ export function hitDigest(result: AnalysisResult, ignored: ReadonlySet<string> =
     .join(' · ');
   const warnings = normalized.warnings.length
     ? `\n\n문서 경고\n${normalized.warnings
-        .map((warning) => `- ${warning.name}: ${warning.message}${warningAction(warning.id)}`)
+        .map((warning) => `- ${oneLine(warning.name)}: ${oneLine(warning.message)}${warningAction(warning.id)}`)
         .join('\n')}`
     : '';
   if (items.length === 0) {
@@ -104,10 +112,10 @@ export function hitDigest(result: AnalysisResult, ignored: ReadonlySet<string> =
   const body = fixGroups(items)
     .map((group) => {
       const lines = group.items.map((item) => {
-        const prescriptions = item.prescriptions.map((prescription) => `\n    처방: ${prescription}`).join('');
-        return `  - ${item.ruleName} "${item.expression}"${prescriptions}`;
+        const prescriptions = item.prescriptions.map((prescription) => `\n    처방: ${oneLine(prescription)}`).join('');
+        return `  - ${oneLine(item.ruleName)} "${quotedField(item.expression)}"${prescriptions}`;
       });
-      return `문장 ${group.sentence} — "${group.sentenceText}"\n${lines.join('\n')}`;
+      return `문장 ${group.sentence} — "${quotedField(group.sentenceText)}"\n${lines.join('\n')}`;
     })
     .join('\n\n');
   const full = `${header}\n\n${body}${warnings}`;
@@ -122,7 +130,9 @@ function summarizedDigest(header: string, warnings: string, items: readonly FixI
   let used = codePointLength(header) + codePointLength(intro) + codePointLength(warnings) + 2;
   for (const brief of briefs) {
     const score = `${brief.count}곳 ${brief.points}점`;
-    const line = brief.prescriptions.length ? `- ${brief.ruleName} ${score}: ${brief.prescriptions.join(' / ')}` : `- ${brief.ruleName} ${score}`;
+    const line = brief.prescriptions.length
+      ? `- ${oneLine(brief.ruleName)} ${score}: ${brief.prescriptions.map(oneLine).join(' / ')}`
+      : `- ${oneLine(brief.ruleName)} ${score}`;
     const remaining = briefs.length - lines.length + 1;
     const tail = remaining > 1 ? `\n- 외 ${remaining - 1}개 규칙` : '';
     if (used + codePointLength(line) + codePointLength(tail) + 1 > HIT_DIGEST_CHAR_MAX) break;
