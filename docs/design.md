@@ -22,7 +22,8 @@
 ## 글꼴
 
 - 화면 글꼴: `'NanumSquareRound', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif`. 조작, 안내, 목록, 버튼에 쓴다.
-- 글 글꼴: `'Nanum Myeongjo', 'Noto Serif KR', 'AppleMyungjo', serif`. 원문, 형광펜 결과, 점수 숫자, 제목, 저장한 글에 쓴다. 읽는 일이 주된 내용이므로 명조 계열이 맞다.
+- 글 글꼴: `'AitiMyeongjo', 'Nanum Myeongjo', 'Noto Serif KR', 'AppleMyungjo', serif`. 원문, 형광펜 결과, 점수 숫자, 제목, 저장한 글에 쓴다. 읽는 일이 주된 내용이므로 명조 계열이 맞다.
+- 두 글꼴 모두 이 서비스가 woff2 파일로 보내고, 화면에 실제로 쓰는 굵기(보통·굵게)만 담는다. 한글 음절 전체는 이 저장소의 글에서 자주 쓰는 음절부터 차례로 `unicode-range` 조각으로 나눠 브라우저가 필요한 조각만 받게 하고, 사용자가 붙여 넣은 글도 같은 글꼴로 그린다. 조각은 `scripts/subset-fonts.py`로 다시 만들 수 있고, 라이선스(SIL OFL 1.1) 전문은 `public/fonts/LICENSE`에 둔다. 나눔명조 부분집합은 OFL의 예약 글꼴 이름(NanumMyeongjo)을 쓰지 않으려고 `AitiMyeongjo`라는 이름으로 낸다.
 - 크기 단계: 4rem(점수) · 1.85rem(화면 제목) · 1.35rem(절 제목) · 1.08rem(작은 제목) · 1rem(본문) · 0.92rem(조작) · 0.8rem(보조). 본문 줄 높이 1.65, 글은 1.9, 보조 1.5.
 - 글 줄 길이는 66자 안쪽, 프롬프트는 78자 안쪽으로 둔다. 제목은 자간을 좁히지 않고, 라벨을 대문자로 바꾸지 않는다.
 
