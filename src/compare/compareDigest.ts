@@ -3,6 +3,7 @@ import type { AnalysisResult } from '../engine/pipeline';
 import { spanKey } from '../prompt/promptBuilder';
 import type { Comparison, RuleDelta } from './compare';
 import { remainingRules } from './remaining';
+import { describeSentenceDiff, sentenceDiff } from './sentenceDiff';
 
 const percent = (rate: number): string => `${Math.round(rate * 100)}%`;
 
@@ -32,6 +33,20 @@ function visibleDeltas(comparison: Comparison, after: AnalysisResult): RuleDelta
   }));
 }
 
+function sentenceSummary(comparison: Comparison): string | null {
+  const before = comparison.before.doc.sentences().map((sentence) => sentence.text);
+  const after = comparison.after.doc.sentences().map((sentence) => sentence.text);
+  if (before.length === 0 && after.length === 0) return null;
+  const diff = sentenceDiff(before, after);
+  const folds = diff.pairs.filter((pair) => pair.fold !== undefined);
+  const merged = folds.filter((pair) => pair.fold!.kind === '합침').length;
+  const split = folds.filter((pair) => pair.fold!.kind === '나눔').length;
+  const parts = [describeSentenceDiff(diff)];
+  if (merged > 0) parts.push(`합침 ${merged}쌍`);
+  if (split > 0) parts.push(`나눔 ${split}쌍`);
+  return `문장별 변경: ${parts.join(' · ')}`;
+}
+
 export function compareDigest(comparison: Comparison, ignored: ReadonlySet<string> = new Set()): string {
   const after = visibleResult(comparison.after, ignored);
   const scoreDelta = Math.round((after.score.per100 - comparison.before.score.per100) * 100) / 100;
@@ -44,6 +59,8 @@ export function compareDigest(comparison: Comparison, ignored: ReadonlySet<strin
     improved ? '판정: 개선' : '판정: 개선으로 보지 않음',
     `등급 ${comparison.before.score.grade} → ${after.score.grade} · 걸린 곳 ${comparison.before.spans.length} → ${after.spans.length}개${ignoredNow > 0 ? ` · 무시한 지적 ${ignoredNow}곳 뺌` : ''}`,
   ];
+  const sentences = sentenceSummary(comparison);
+  if (sentences !== null) lines.push(sentences);
   if (comparison.meaningChanges.length > 0) {
     lines.push(
       `의미 변경 의심: ${comparison.meaningChanges

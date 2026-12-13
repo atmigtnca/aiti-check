@@ -128,4 +128,43 @@ describe('전후 비교 복사문', () => {
     expect(unchanged.warningDeltas).toEqual([]);
     expect(compareDigest(unchanged)).not.toContain('문서 신호:');
   });
+
+  it('바뀐 문장과 새 문장 수를 복사문에 적는다', () => {
+    const digest = compareDigest(compare('가입니다. 나입니다. 다입니다.', '가입니다. 라입니다. 다입니다. 마입니다.'));
+    expect(digest).toContain('문장별 변경: 바뀐 문장 1개 · 새 문장 1개 · 그대로 2개');
+  });
+
+  it('빠진 문장 수를 복사문에 적는다', () => {
+    const digest = compareDigest(compare('가입니다. 나입니다. 다입니다.', '가입니다. 다입니다.'));
+    expect(digest).toContain('문장별 변경: 바뀐 문장 0개 · 빠진 문장 1개 · 그대로 2개');
+  });
+
+  it('두 문장을 하나로 합치면 합침 쌍 수를 복사문에 적는다', () => {
+    const digest = compareDigest(
+      compare(
+        '그는 매일 아침 공원을 산책했다. 비가 오는 날에는 우산을 썼다.',
+        '그는 매일 아침 공원을 산책했고, 비가 오는 날에는 우산을 썼다.',
+      ),
+    );
+    expect(digest).toContain('문장별 변경: 바뀐 문장 1개 · 그대로 0개 · 합침 1쌍');
+  });
+
+  it('한 문장을 둘로 나누면 나눔 쌍 수를 복사문에 적는다', () => {
+    const digest = compareDigest(
+      compare('그는 공원을 산책했고 비가 오는 날에는 우산을 썼다.', '그는 공원을 산책했다. 비가 오는 날에는 우산을 썼다.'),
+    );
+    expect(digest).toContain('문장별 변경: 바뀐 문장 1개 · 그대로 0개 · 나눔 1쌍');
+  });
+
+  it('바뀐 문장이 없으면 그대로 문장 수만 적는다', () => {
+    const digest = compareDigest(compare('가입니다. 나입니다. 다입니다.', '가입니다. 나입니다. 다입니다.'));
+    expect(digest).toContain('문장별 변경: 바뀐 문장 0개 · 그대로 3개');
+  });
+
+  it('문장별 변경 줄은 등급 줄 다음에 온다', () => {
+    const comparison = compare(BEFORE, CLEAN, '일반');
+    const lines = compareDigest(comparison).split('\n');
+    expect(lines[3]).toContain('등급');
+    expect(lines[4]).toBe('문장별 변경: 바뀐 문장 3개 · 그대로 0개');
+  });
 });
