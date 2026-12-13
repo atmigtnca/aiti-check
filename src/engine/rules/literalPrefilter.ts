@@ -3,6 +3,8 @@ const ESCAPED_LITERAL = /^[^A-Za-z0-9]$/;
 export interface LiteralFilter {
   readonly literal: string | null;
   readonly groups: readonly (readonly string[])[];
+  readonly branches: readonly LiteralFilter[] | null;
+  readonly subs: readonly LiteralFilter[];
 }
 
 const NO_LITERAL: LiteralFilter | null = null;
@@ -13,27 +15,43 @@ export function literalFilter(source: string): LiteralFilter | null {
     const collected = branches.map(collectCandidates);
     const literal = commonRun(collected.map((item) => item.runs));
     const groups = sharedGroups(collected.map((item) => item.groups));
-    return literal === null && groups.length === 0 ? NO_LITERAL : { literal, groups };
+    const branchFilters = collected.map(candidateFilter);
+    const onlyBranches = branchFilters.every((filter) => filter !== null)
+      ? (branchFilters as LiteralFilter[])
+      : null;
+    return literal === null && groups.length === 0 && onlyBranches === null
+      ? NO_LITERAL
+      : { literal, groups, branches: onlyBranches, subs: [] };
   }
-  const single = collectCandidates(source);
-  const literal = longestRun(single.runs);
-  return literal === null && single.groups.length === 0 ? NO_LITERAL : { literal, groups: single.groups };
+  return candidateFilter(collectCandidates(source));
+}
+
+function candidateFilter(candidates: Candidates): LiteralFilter | null {
+  const literal = longestRun(candidates.runs);
+  return literal === null && candidates.groups.length === 0 && candidates.subs.length === 0
+    ? NO_LITERAL
+    : { literal, groups: candidates.groups, branches: null, subs: candidates.subs };
 }
 
 export function mayMatch(filter: LiteralFilter | null, text: string): boolean {
   if (filter === null) return true;
   if (filter.literal !== null && !text.includes(filter.literal)) return false;
-  return filter.groups.every((group) => group.some((alternative) => text.includes(alternative)));
+  if (!filter.groups.every((group) => group.some((alternative) => text.includes(alternative)))) return false;
+  if (!filter.subs.every((sub) => mayMatch(sub, text))) return false;
+  if (filter.branches !== null && !filter.branches.some((branch) => mayMatch(branch, text))) return false;
+  return true;
 }
 
 interface Candidates {
   runs: string[];
   groups: string[][];
+  subs: LiteralFilter[];
 }
 
 function collectCandidates(source: string): Candidates {
   const runs: string[] = [];
   const groups: string[][] = [];
+  const subs: LiteralFilter[] = [];
   let run = '';
   let index = 0;
   const flush = (): void => {
@@ -61,6 +79,10 @@ function collectCandidates(source: string): Candidates {
       else if (group.kind === 'alternatives') {
         flush();
         groups.push(group.alternatives);
+      } else if (group.kind === 'sub') {
+        flush();
+        const sub = literalFilter(group.inner);
+        if (sub !== null) subs.push(sub);
       } else flush();
       continue;
     }
@@ -85,7 +107,7 @@ function collectCandidates(source: string): Candidates {
     index += 1;
   }
   flush();
-  return { runs, groups };
+  return { runs, groups, subs };
 }
 
 function longestRun(runs: readonly string[]): string | null {
@@ -166,6 +188,7 @@ function skipClass(source: string, start: number): number {
 type GroupScan =
   | { end: number; kind: 'literal'; literal: string }
   | { end: number; kind: 'alternatives'; alternatives: string[] }
+  | { end: number; kind: 'sub'; inner: string }
   | { end: number; kind: 'other' };
 
 function readGroup(source: string, start: number): GroupScan {
@@ -182,6 +205,7 @@ function readGroup(source: string, start: number): GroupScan {
       return { end: skipGroup(source, index + 1), kind: 'other' };
     }
   }
+  const contentStart = index;
   let literal = '';
   let safe = true;
   let alternatives: string[] = [''];
@@ -195,7 +219,7 @@ function readGroup(source: string, start: number): GroupScan {
       if (branches && alternatives.every((branch) => branch.length > 0)) {
         return { end: after.end, kind: 'alternatives', alternatives };
       }
-      return { end: after.end, kind: 'other' };
+      return { end: after.end, kind: 'sub', inner: source.slice(contentStart, index) };
     }
     if (char === '\\') {
       const next = source[index + 1] ?? '';
