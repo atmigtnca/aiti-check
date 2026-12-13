@@ -247,6 +247,60 @@ export const KOREAN_NUMBER_KEPT: MeaningPair[] = [
   { before: '인구는 삼백만 명이었다.', after: '인구는 300만 명이었다.' },
 ];
 
+export const ANTONYM_MANY_FLIPS: MeaningPair[] = [
+  { before: '올해 방문객 수는 지난해보다 많아졌다.', after: '올해 방문객 수는 지난해보다 적어졌다.' },
+  { before: '보관 중인 서류가 꾸준히 많아졌다.', after: '보관 중인 서류가 꾸준히 적어졌다.' },
+  { before: '선택지가 많아진 탓에 결정이 늦어졌다.', after: '선택지가 적어진 탓에 결정이 늦어졌다.' },
+  { before: '응모자가 많아지자 마감이 연장됐다.', after: '응모자가 적어지자 마감이 연장됐다.' },
+  { before: '재고 물량이 많아졌다.', after: '재고 물량이 적어졌다.' },
+  { before: '손님이 많아진 이후 매출이 올랐다.', after: '손님이 적어진 이후 매출이 올랐다.' },
+];
+
+export const ANTONYM_MANY_KEPT: MeaningPair[] = [
+  { before: '방문객이 많아졌다.', after: '방문객이 크게 늘었다.' },
+  { before: '적어진 재고를 보충했다.', after: '줄어든 재고를 보충했다.' },
+  { before: '항목이 많고 설명은 짧다.', after: '항목이 많으며 설명은 짧다.' },
+  { before: '사용자가 적어졌다.', after: '사용자 수가 줄었다.' },
+  { before: '메모를 적어 두었다.', after: '메모해 두었다.' },
+  { before: '많았던 자료를 정리했다.', after: '많던 자료를 정리했다.' },
+];
+
+export const ANTONYM_LONG_FLIPS: MeaningPair[] = [
+  { before: '회의가 생각보다 길어졌다.', after: '회의가 생각보다 짧아졌다.' },
+  { before: '준비 기간이 길어졌다.', after: '준비 기간이 짧아졌다.' },
+  { before: '소설의 앞부분이 길어졌다.', after: '소설의 앞부분이 짧아졌다.' },
+  { before: '대기 시간이 길어진 탓에 불만이 쌓였다.', after: '대기 시간이 짧아진 탓에 불만이 쌓였다.' },
+  { before: '설명이 길어지자 청중이 지루해했다.', after: '설명이 짧아지자 청중이 지루해했다.' },
+  { before: '해가 저물며 그림자가 길어졌다.', after: '해가 저물며 그림자가 짧아졌다.' },
+];
+
+export const ANTONYM_LONG_KEPT: MeaningPair[] = [
+  { before: '회의가 길어졌다.', after: '회의가 늘어졌다.' },
+  { before: '설명은 짧아졌다.', after: '설명이 짧아졌다.' },
+  { before: '긴 글을 짧게 줄였다.', after: '긴 글을 짧게 요약했다.' },
+  { before: '긴급 회의가 길어졌다.', after: '긴급 회의가 늘어졌다.' },
+  { before: '길었던 설명을 짧게 고쳤다.', after: '길었던 설명을 짧게 다듬었다.' },
+  { before: '원고는 길어졌고 분량은 늘어났다.', after: '원고는 길어졌고 분량도 늘어났다.' },
+];
+
+export const ANTONYM_STRONG_FLIPS: MeaningPair[] = [
+  { before: '바람이 강해졌다.', after: '바람이 약해졌다.' },
+  { before: '무더위가 강해졌다.', after: '무더위가 약해졌다.' },
+  { before: '경쟁이 강해지자 가격을 낮췄다.', after: '경쟁이 약해지자 가격을 낮췄다.' },
+  { before: '근거가 강해진 덕에 주장이 설득력을 얻었다.', after: '근거가 약해진 덕에 주장이 설득력을 얻었다.' },
+  { before: '신호가 강해졌다.', after: '신호가 약해졌다.' },
+  { before: '압력이 강해지고 있다.', after: '압력이 약해지고 있다.' },
+];
+
+export const ANTONYM_STRONG_KEPT: MeaningPair[] = [
+  { before: '바람이 강해졌다.', after: '바람이 세게 불었다.' },
+  { before: '영향이 약해졌다.', after: '영향이 줄었다.' },
+  { before: '강한 저항이 약해졌다.', after: '강한 저항이 잦아들었다.' },
+  { before: '약했던 근거가 강해졌다.', after: '약했던 근거가 단단해졌다.' },
+  { before: '강한 압박을 견뎌 냈다.', after: '센 압박을 견뎌 냈다.' },
+  { before: '목소리가 약해졌다.', after: '목소리가 작아졌다.' },
+];
+
 export const MULTI_POLARITY_KEPT: MeaningPair[] = [
   { before: '이 정책은 실효가 없다. 예산은 아직 확정되지 않았다.', after: '이 정책은 실효가 없다. 예산은 아직 확정되지 않았다.' },
   { before: '그는 가지 못했다. 오늘은 비가 온다.', after: '그는 끝내 가지 못했다. 오늘은 비가 온다.' },
