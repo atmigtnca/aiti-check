@@ -119,6 +119,43 @@ describe('전후 비교 복사문', () => {
     expect(lines[2]).toBe('판정: 개선으로 보지 않음');
   });
 
+  it('점수는 그대로인데 문서 경고만 줄면 개선으로 적는다', () => {
+    const pairs: [string, string][] = [
+      [
+        '이 태도는 중요하다. 이 습관은 결과를 바꾼다. 이 방식은 삶을 만들다.',
+        '2023년 조사에서 응답자 61%가 이 방식을 쓴다고 답했다. 같은 기간 비용은 12% 줄었다. 다음 달에도 이 조사를 이어간다.',
+      ],
+      [
+        '노력은 중요하다. 습관은 결과를 바꾼다. 태도는 삶을 만들다.',
+        '지난해 방문객은 1,204명이었다. 안내 창구는 오전 9시부터 오후 5시까지 열었다. 새 표지판은 214곳에 붙였다.',
+      ],
+      [
+        '이 선택은 중요하다. 이 경험은 결과를 바꾼다. 이 태도는 삶을 만들다.',
+        '실험군은 8주간 매일 30분씩 프로그램에 참여했다. 대조군보다 점수가 12점 높았다. 수업은 화요일과 목요일에 열렸다.',
+      ],
+    ];
+    for (const [before, after] of pairs) {
+      const comparison = compare(before, after, '일반');
+      expect(comparison.scoreDelta, before).toBe(0);
+      expect(comparison.after.warnings.length, before).toBeLessThan(comparison.before.warnings.length);
+      expect(comparison.meaningChanges, before).toEqual([]);
+      expect(compareDigest(comparison).split('\n')[2], before).toBe('판정: 개선');
+    }
+  });
+
+  it('문서 경고가 그대로거나 늘면 개선으로 적지 않는다', () => {
+    const abstract = '이 태도는 중요하다. 이 습관은 결과를 바꾼다. 이 방식은 삶을 만들다.';
+    const concrete = '2023년 조사에서 응답자 61%가 이 방식을 쓴다고 답했다. 같은 기간 비용은 12% 줄었다. 다음 달에도 이 조사를 이어간다.';
+    expect(compareDigest(compare(abstract, abstract, '일반')).split('\n')[2]).toBe('판정: 개선으로 보지 않음');
+    expect(compareDigest(compare(concrete, abstract, '일반')).split('\n')[2]).toBe('판정: 개선으로 보지 않음');
+  });
+
+  it('점수가 줄면 문서 경고가 그대로여도 개선으로 적는다', () => {
+    const comparison = compare(BEFORE, '이 태도는 중요하다. 이 습관은 결과를 바꾼다. 이 방식은 삶을 만들다.', '일반');
+    expect(comparison.scoreDelta).toBeLessThan(0);
+    expect(compareDigest(comparison).split('\n')[2]).toBe('판정: 개선');
+  });
+
   it('문서 경고 변화를 한 줄로 적고, 변화가 없으면 줄을 넣지 않는다', () => {
     const comparison = compare('그는 갑니다. 그는 봅니다. 그는 잡니다. 그는 먹습니다.', '그는 갔다. 그녀는 보았다. 아이는 잤다. 우리는 먹었다.');
     const digest = compareDigest(comparison);
