@@ -7,11 +7,18 @@ export interface Page<T> {
   total: number;
 }
 
+function pageSizeOf(pageSize: number): number {
+  if (!Number.isFinite(pageSize)) return PAGE_SIZE;
+  const size = Math.trunc(pageSize);
+  return size >= 1 ? size : PAGE_SIZE;
+}
+
 export function paginate<T>(items: readonly T[], requestedPage: number, pageSize: number = PAGE_SIZE): Page<T> {
+  const size = pageSizeOf(pageSize);
   const total = items.length;
-  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const pageCount = Math.max(1, Math.ceil(total / size));
   const wanted = Number.isFinite(requestedPage) ? Math.trunc(requestedPage) : 1;
   const page = Math.min(Math.max(wanted, 1), pageCount);
-  const start = (page - 1) * pageSize;
-  return { items: items.slice(start, start + pageSize), page, pageCount, total };
+  const start = (page - 1) * size;
+  return { items: items.slice(start, start + size), page, pageCount, total };
 }
