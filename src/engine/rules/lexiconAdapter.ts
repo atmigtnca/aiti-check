@@ -32,6 +32,11 @@ const MIN_OCCURRENCES: Readonly<Record<string, number>> = {
   'INJ-14': 2,
 };
 
+const TIER_OVERRIDES: Readonly<Record<string, LexiconTier>> = {
+  'INJ-09': 'change',
+  'X-15': 'change',
+};
+
 export class LexiconRuleAdapter {
   constructor(private readonly entry: LexiconEntry) {}
 
@@ -48,7 +53,7 @@ export class LexiconRuleAdapter {
       id: e.id,
       source: 'lexicon',
       name: e.headword,
-      tier: e.tier as LexiconTier,
+      tier: TIER_OVERRIDES[e.id] ?? (e.tier as LexiconTier),
       prescription: e.how as Rule['prescription'],
       changeWhen: e.change_when as Rule['prescription'],
       keepWhen: e.keep_when as Rule['prescription'],

@@ -4,7 +4,7 @@ export const CLAIM_PATTERNS: (PatternSpec & { skipGenres: NonNullable<PatternSpe
   {
     id: 'E-1',
     name: '막연한 효과·도움 주장',
-    severity: 'S2',
+    severity: 'S1',
     prescription:
       '"효과적이다", "도움이 된다" 대신 무엇이 얼마나 달라졌는지 수치나 사례로 쓴다. 확인한 범위와 조건을 함께 적는다.',
     regex: '(?:영향을\\s?미(?:치|친|쳤|칩|칠|치는)|영향을\\s?주|도움이\\s?(?:된다|되고|된|됩|되었|준|줍)|도움을\\s?(?:준|줍|주었|줄)|효과적이다|효과가\\s?크)',
