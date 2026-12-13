@@ -114,9 +114,15 @@ const KOREAN_COUNTERS = [
   '살',
   '세',
   '학년',
+  '킬로미터',
+  '센티미터',
+  '밀리미터',
+  '킬로그램',
+  '리터',
   '킬로',
   '미터',
   '그램',
+  '도',
 ].join('|');
 
 const FACT_TAIL =
@@ -127,13 +133,18 @@ const SCALE_DIGIT = '[십백천만억조]';
 const SINO_NUMERAL = `${SINO_DIGIT}?\\s?(?:${SCALE_DIGIT}\\s?)+${SINO_DIGIT}?(?:\\s?[십백천])?`;
 const NATIVE_NUMERAL = '(?:한|두|세|네|다섯|여섯|일곱|여덟|아홉|열\\s?[한두세]?)';
 const KOREAN_RUN = `(?:${SINO_NUMERAL}|${NATIVE_NUMERAL}|${SINO_DIGIT})(?:\\s?(?:${SINO_DIGIT}|${SCALE_DIGIT}|[한두세네다섯여섯일곱여덟아홉열]))*`;
-const SPELLED_NUMBER = `(?<![가-힣])(?:${KOREAN_RUN}\\s?(?:${KOREAN_COUNTERS})${FACT_TAIL}|${SINO_NUMERAL}[만억조]?${FACT_TAIL}|절반${FACT_TAIL})`;
+const SPELLED_SIGN = '(?:영하|영상|마이너스)\\s?';
+const SPELLED_NUMBER = `(?<![가-힣])(?:${SPELLED_SIGN}${KOREAN_RUN}\\s?(?:${KOREAN_COUNTERS})${FACT_TAIL}|${KOREAN_RUN}\\s?(?:${KOREAN_COUNTERS})${FACT_TAIL}|${SINO_NUMERAL}[만억조]?${FACT_TAIL}|절반${FACT_TAIL})`;
 const SPELLED_FRACTION = `[일이삼사오육칠팔구]\\s?분의\\s?[일이삼사오육칠팔구]`;
 const FRACTION_NUMBER = `(?:${SPELLED_FRACTION}|\\d+\\s*/\\s*\\d+|\\d+분의\\s?\\d+)(?:\\s?(?:${NUMBER_UNITS}))?`;
 const COMPOUND_SCALE = `\\d+(?:[.,]\\d+)*\\s?(?:조|억|만)(?:\\s?\\d+(?:[.,]\\d+)*(?:천|백|십)?\\s?(?:조|억|만)?)+(?:\\s?(?:${NUMBER_UNITS}))?`;
 const HYPHEN_RANGE = `\\d+(?:[.,]\\d+)*\\s?-\\s?\\d+(?:[.,]\\d+)*(?:\\s?(?:${NUMBER_UNITS}))`;
 const RATIO_NUMBER = `\\d+\\s?:\\s?\\d+`;
-const RANGED_NUMBER = `(?<!\\d)(?:±\\s?|−\\s?|영하\\s?|마이너스\\s?|[₩$€¥£]\\s?)?\\d+(?:[.,]\\d+)*(?:\\s*[~–]\\s?(?:±\\s?|−\\s?)?\\d+(?:[.,]\\d+)*)?(?:\\s?(?:${NUMBER_UNITS}))?`;
+const RANGED_NUMBER = `(?<!\\d)(?:±\\s?|−\\s?|영상\\s?|영하\\s?|마이너스\\s?|[₩$€¥£]\\s?)?\\d+(?:[.,]\\d+)*(?:\\s*[~–]\\s?(?:±\\s?|−\\s?)?\\d+(?:[.,]\\d+)*)?(?:\\s?(?:${NUMBER_UNITS}))?`;
+const FOREIGN_CURRENCY = new RegExp(
+  `(?<![A-Za-z0-9])(?:(?:US|HK|A)\\$|USD|EUR|JPY|GBP|CNY|KRW|AUD|CAD)\\s?\\d+(?:[.,]\\d+)*(?:\\s?(?:${NUMBER_UNITS}))?`,
+  'g',
+);
 
 const NUMBER = new RegExp(`${COMPOUND_SCALE}|${FRACTION_NUMBER}|${HYPHEN_RANGE}|${RATIO_NUMBER}|${RANGED_NUMBER}|${SPELLED_NUMBER}`, 'g');
 
@@ -147,6 +158,7 @@ const CONTACT_PATTERNS: readonly RegExp[] = [
   /(?:\+\d{1,3}-\d{2,3}-|0\d{1,3}-)\d{3,4}-\d{4}/g,
   /\+\d{1,3}\s\d{2,3}-\d{3,4}-\d{4}/g,
   /0\d{1,3}\s\d{3,4}\s\d{4}/g,
+  /[가-힣A-Za-z]+(?:대로|로)\s?\d{1,5}(?:-\d{1,5})?(?:번지)?(?!\s?(?:개|명|사람|시간|분|초|일|년|월|시|번(?!지)|회|배|가지|곳|위|차|세|살|원|달러|학년|박|개월|킬로미터|센티미터|밀리미터|리터|킬로그램|킬로|미터|그램|퍼센트|%|점))/g,
 ];
 
 const SPELLED_MINUTES = `(?:${SINO_NUMERAL}|${NATIVE_NUMERAL}|${SINO_DIGIT})\\s?분(?:\\s?(?:\\d{1,2}\\s?초|${SINO_NUMERAL}\\s?초))?`;
@@ -161,7 +173,9 @@ const DURATION_CHAIN = `(?<!\\d)(?:\\d+\\s?(?:년|개월|주|일|시간|분|초)
 const CLOCK_TIME = '\\d{1,2}:\\d{2}(?::\\d{2})?';
 const ISO_DATE = '(?:\\d{4}-\\d{1,2}-\\d{1,2}|\\d{4}/\\d{1,2}/\\d{1,2}|\\d{4}\\.\\s?\\d{1,2}\\.\\s?\\d{1,2})';
 const KOREAN_DATE = '(?:\\d{4}\\s?년\\s?\\d{1,2}\\s?월\\s?\\d{1,2}\\s?일|\\d{1,2}\\s?월\\s?\\d{1,2}\\s?일)';
-const CLOCK_TOKEN = `(?:${MERIDIEM_TIME}|${MERIDIEM_SPELLED_TIME}|${PLAIN_CLOCK}|${SPELLED_CLOCK}|${CLOCK_TIME})`;
+const NAMED_SPELLED_CLOCK = `(?<![가-힣])(?:${NATIVE_NUMERAL}|${SINO_NUMERAL})\\s?시(?![간])${HOUR_TAIL}`;
+const NAMED_CLOCK = `(?:(?:자정|정오)\\s?(?:${PLAIN_CLOCK}|${NAMED_SPELLED_CLOCK})|자정|정오)`;
+const CLOCK_TOKEN = `(?:${NAMED_CLOCK}|${MERIDIEM_TIME}|${MERIDIEM_SPELLED_TIME}|${PLAIN_CLOCK}|${SPELLED_CLOCK}|${CLOCK_TIME})`;
 const YEAR_MONTH = `\\d{4}\\s?년\\s?\\d{1,2}\\s?월`;
 const DATE_TOKEN = `(?:(?:${ISO_DATE}|${KOREAN_DATE}|${YEAR_MONTH})(?:\\s?${CLOCK_TOKEN})?)`;
 const SHORT_DAY_TIME = `\\d{1,2}\\s?일(?:\\s?${CLOCK_TOKEN})?`;
@@ -271,24 +285,28 @@ export function protectedFacts(text: string): ProtectedFacts {
   const afterContacts = mask(afterQuotes, hitRanges(contactHits));
   const dateHits = uniqueInOrder(collectOriginalFacts(afterContacts, DATE_TIME));
   const afterDates = mask(afterContacts, hitRanges(dateHits));
+  const currencyHits = uniqueInOrder(collectOriginalFacts(afterDates, FOREIGN_CURRENCY));
+  const afterCurrencies = mask(afterDates, hitRanges(currencyHits));
   const terms: string[] = [];
   const termRanges: { start: number; end: number }[] = [];
-  for (const match of expandFullwidth(afterDates).matchAll(TERM)) {
+  for (const match of expandFullwidth(afterCurrencies).matchAll(TERM)) {
     const expandedValue = match[0];
     if (expandedValue.length < 2 || expandedValue.length > 24) continue;
     if (!/[A-Z\d]/.test(expandedValue)) continue;
     const start = match.index ?? 0;
-    const value = afterDates.slice(start, start + expandedValue.length);
+    const value = afterCurrencies.slice(start, start + expandedValue.length);
     pushUnique(terms, value);
     termRanges.push({ start, end: start + expandedValue.length });
   }
-  const numberHits = collectOriginalFacts(mask(afterDates, termRanges), NUMBER).filter(
+  const numberHits = collectOriginalFacts(mask(afterCurrencies, termRanges), NUMBER).filter(
     (hit) =>
       !/^[0-9０-９십백천만억조]$/.test(hit.value) &&
       !hit.value.startsWith('이번') &&
-      !hit.value.endsWith('사회'),
+      !hit.value.endsWith('사회') &&
+      hit.value !== '만점' &&
+      hit.value !== '일도',
   );
-  const numbers = uniqueInOrder([...dateHits, ...numberHits]).map((hit) => hit.value);
+  const numbers = uniqueInOrder([...dateHits, ...currencyHits, ...numberHits]).map((hit) => hit.value);
   return { numbers, quotes: quoted.values, terms, contacts: contactHits.map((hit) => hit.value) };
 }
 
