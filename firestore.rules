@@ -103,7 +103,7 @@ service cloud.firestore {
     function canReadRuleSet(d) {
       return request.auth != null
         && (d.ownerId == request.auth.uid
-          || (d.shared == true && request.auth.token.email in d.memberIds));
+          || (d.shared == true && request.auth.token.email_verified == true && request.auth.token.email in d.memberIds));
     }
 
     match /ruleSets/{ruleSetId} {

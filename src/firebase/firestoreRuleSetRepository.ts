@@ -44,18 +44,7 @@ export class FirestoreRuleSetRepository implements RuleSetRepository {
       const sdk = await this.sdk();
       const db = await this.database();
       const own = await sdk.getDocs(sdk.query(sdk.collection(db, RULE_SETS), sdk.where('ownerId', '==', uid)));
-      const shared =
-        email === null
-          ? []
-          : (
-              await sdk.getDocs(
-                sdk.query(
-                  sdk.collection(db, RULE_SETS),
-                  sdk.where('shared', '==', true),
-                  sdk.where('memberIds', 'array-contains', email.toLowerCase()),
-                ),
-              )
-            ).docs;
+      const shared = email === null ? [] : await this.sharedVisible(sdk, db, email);
       const seen = new Set<string>();
       return [...own.docs, ...shared].flatMap((entry) => {
         if (seen.has(entry.id)) return [];
@@ -63,6 +52,23 @@ export class FirestoreRuleSetRepository implements RuleSetRepository {
         return [this.recordOf(entry.id, entry.data())];
       });
     });
+  }
+
+  private async sharedVisible(sdk: FirestoreSdk, db: Firestore, email: string) {
+    try {
+      return (
+        await sdk.getDocs(
+          sdk.query(
+            sdk.collection(db, RULE_SETS),
+            sdk.where('shared', '==', true),
+            sdk.where('memberIds', 'array-contains', email.toLowerCase()),
+          ),
+        )
+      ).docs;
+    } catch (caught) {
+      if (errorCode(caught) === 'permission-denied') return [];
+      throw caught;
+    }
   }
 
   async create(uid: string, draft: RuleSetDraft): Promise<RuleSetRecord> {
