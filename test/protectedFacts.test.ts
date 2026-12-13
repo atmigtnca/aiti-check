@@ -8,7 +8,38 @@ import { PROMPT_QUALITY_SAMPLES } from './promptQualityCorpus';
 describe('프롬프트가 지킬 사실 뽑기', () => {
   it('단위·날짜·범위·소수·어림 부호를 수치 하나로 묶는다', () => {
     const facts = protectedFacts('지난해 매출은 12% 늘었다. 2019년부터 2023년까지 1,200억 원을 썼다. 오차는 ±3.1%포인트다.');
-    expect(facts.numbers).toEqual(['12%', '2019년', '2023년', '1,200억 원', '±3.1%포인트']);
+    expect(facts.numbers).toEqual(['12%', '2019년부터 2023년까지', '1,200억 원', '±3.1%포인트']);
+  });
+
+  it('한글로 쓴 분까지 이어진 시각과 기간을 통째로 남긴다', () => {
+    expect(protectedFacts('세 시 삼십 분에 만나자.').numbers).toEqual(['세 시 삼십 분']);
+    expect(protectedFacts('두 시간 삼십 분이 걸렸다.').numbers).toEqual(['두 시간 삼십 분']);
+    expect(protectedFacts('3시 삼십 분에 문이 열린다.').numbers).toEqual(['3시 삼십 분']);
+    expect(protectedFacts('한 시간 삼십 분이 걸렸다.').numbers).toEqual(['한 시간 삼십 분']);
+    expect(protectedFacts('1시간 삼십 분이 걸렸다.').numbers).toEqual(['1시간 삼십 분']);
+    expect(protectedFacts('오후 세 시 삼십 분에 만난다.').numbers).toEqual(['오후 세 시 삼십 분']);
+    expect(protectedFacts('세 시 삼십 분 십 초에 문이 열린다.').numbers).toEqual(['세 시 삼십 분 십 초']);
+  });
+
+  it('날짜와 시각 범위를 통째로 남긴다', () => {
+    expect(protectedFacts('수업은 10시부터 11시까지 이어진다.').numbers).toEqual(['10시부터 11시까지']);
+    expect(protectedFacts('접수는 3월 15일부터 16일까지다.').numbers).toEqual(['3월 15일부터 16일까지']);
+    expect(protectedFacts('기간은 2024-03-15부터 2024-03-20까지다.').numbers).toEqual(['2024-03-15부터 2024-03-20까지']);
+    expect(protectedFacts('회의는 세 시부터 네 시까지 이어진다.').numbers).toEqual(['세 시부터 네 시까지']);
+    expect(protectedFacts('행사는 3월 15일 오후 3시부터 16일 오전 9시까지다.').numbers).toEqual([
+      '3월 15일 오후 3시부터 16일 오전 9시까지',
+    ]);
+    expect(protectedFacts('기간은 2024년 3월부터 2024년 5월까지다.').numbers).toEqual(['2024년 3월부터 2024년 5월까지']);
+    expect(protectedFacts('수업은 10시부터 11시 30분까지 이어진다.').numbers).toEqual(['10시부터 11시 30분까지']);
+    expect(protectedFacts('접수는 2024년 3월 15일부터 16일까지다.').numbers).toEqual([
+      '2024년 3월 15일부터 16일까지',
+    ]);
+  });
+
+  it('부터만 있거나 까지만 있는 말은 범위로 묶지 않는다', () => {
+    expect(protectedFacts('접수는 3월 15일부터다.').numbers).toEqual(['3월 15일']);
+    expect(protectedFacts('10시에 만나 11시에 헤어졌다.').numbers).toEqual(['10시', '11시']);
+    expect(protectedFacts('세 시에 만나 네 시에 헤어졌다.').numbers).toEqual(['세 시', '네 시']);
   });
 
   it('시간·거리·개수 단위와 한 자리 수의 단위를 그대로 남긴다', () => {
@@ -115,8 +146,7 @@ describe('프롬프트가 지킬 사실 뽑기', () => {
 
   it('오전 오후를 떼지 않고 개월간을 개로 조각내지 않는다', () => {
     expect(protectedFacts('회의는 오전 9시부터 오후 6시까지 이어졌고 3개월간 준비했다.').numbers).toEqual([
-      '오전 9시',
-      '오후 6시',
+      '오전 9시부터 오후 6시까지',
       '3개월간',
     ]);
     expect(protectedFacts('준비 기간은 3개월이었다.').numbers).toEqual(['3개월']);
@@ -212,6 +242,13 @@ describe('프롬프트에 지킬 사실 넣기', () => {
   it('오전 오후 없는 시각과 이어진 기간도 지킬 것 목록에 통째로 들어간다', () => {
     const withClock = rewritePrompt(analyze('회의는 0시 10분에 시작해 1시간 30분이 걸렸다. 결론적으로 효과적입니다.', '보고서'));
     expect(withClock).toContain('- 원문의 수치·날짜: 0시 10분, 1시간 30분');
+  });
+
+  it('시각 범위와 한글 분도 지킬 것 목록에 통째로 들어간다', () => {
+    const withRange = rewritePrompt(
+      analyze('수업은 10시부터 11시까지 이어지고 세 시 삼십 분에 끝난다. 결론적으로 효과적입니다.', '보고서'),
+    );
+    expect(withRange).toContain('- 원문의 수치·날짜: 10시부터 11시까지, 세 시 삼십 분');
   });
 
   it('한 문장 프롬프트에도 그 문장의 수치와 인용을 적는다', () => {
