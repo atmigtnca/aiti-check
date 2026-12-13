@@ -1,5 +1,5 @@
 export type Severity = 'S1' | 'S2' | 'S3';
-export type LexiconTier = 'change' | 'conditional';
+export type LexiconTier = 'change' | 'conditional' | 'strong';
 export type Genre = '보고서' | '논문' | '일반' | '메일';
 export const GENRES: Genre[] = ['보고서', '논문', '일반', '메일'];
 
