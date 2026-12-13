@@ -40,6 +40,12 @@ describe('기록 찾기', () => {
     expect(filterChecks([summary({ id: 'd', title: 'Draft Plan' })], 'draft').map((r) => r.id)).toEqual(['d']);
   });
 
+  it('분해된 글자로 쓴 검색어도 조합된 제목을 찾고 그 반대도 찾는다', () => {
+    expect(filterChecks(records, '보고서'.normalize('NFD')).map((r) => r.id)).toEqual(['a']);
+    const decomposed = [summary({ id: 'd', title: '논문 서론'.normalize('NFD') })];
+    expect(filterChecks(decomposed, '논문').map((r) => r.id)).toEqual(['d']);
+  });
+
   it('맞는 기록이 없으면 빈 목록을 돌려준다', () => {
     expect(filterChecks(records, '없는말')).toEqual([]);
   });
