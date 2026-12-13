@@ -1,9 +1,7 @@
-import { visibleResult } from '../engine/ignored';
-import type { AnalysisResult } from '../engine/pipeline';
-import { spanKey } from '../prompt/promptBuilder';
-import type { Comparison, MeaningChange, RuleDelta, WarningDelta } from './compare';
+import type { Comparison, MeaningChange, WarningDelta } from './compare';
 import { remainingRules } from './remaining';
 import { describeSentenceDiff, sentenceDiff } from './sentenceDiff';
+import { visibleComparison } from './visibleComparison';
 
 const percent = (rate: number): string => `${Math.round(rate * 100)}%`;
 
@@ -69,32 +67,6 @@ function meaningChangeLabel(change: MeaningChange): string {
   return `${head} (문장 ${change.sentence.index})`;
 }
 
-interface RuleCount {
-  name: string;
-  count: number;
-}
-
-function countByRule(spans: AnalysisResult['spans']): Map<string, RuleCount> {
-  const counts = new Map<string, RuleCount>();
-  for (const span of spans) {
-    const current = counts.get(span.ruleId);
-    if (current) current.count += 1;
-    else counts.set(span.ruleId, { name: span.name, count: 1 });
-  }
-  return counts;
-}
-
-function visibleDeltas(comparison: Comparison, after: AnalysisResult): RuleDelta[] {
-  const before = countByRule(comparison.before.spans);
-  const visible = countByRule(after.spans);
-  return [...new Set([...before.keys(), ...visible.keys()])].map((ruleId) => ({
-    ruleId,
-    name: (before.get(ruleId) ?? visible.get(ruleId)!).name,
-    before: before.get(ruleId)?.count ?? 0,
-    after: visible.get(ruleId)?.count ?? 0,
-  }));
-}
-
 const RATIO_WARNING_IDS: Record<string, true> = { 'M-COMMA': true, 'M-CONN-COMMA': true, 'M-OPENER': true };
 
 function warningSignalValue(delta: WarningDelta, side: 'before' | 'after', present: boolean): string {
@@ -129,40 +101,31 @@ function sentenceSummary(comparison: Comparison): string | null {
 }
 
 export function compareDigest(comparison: Comparison, ignored: ReadonlySet<string> = new Set()): string {
-  const after = visibleResult(comparison.after, ignored);
-  const scoreDelta = Math.round((after.score.per100 - comparison.before.score.per100) * 100) / 100;
+  const shown = visibleComparison(comparison, ignored);
+  const after = shown.after;
+  const scoreDelta = shown.scoreDelta;
   const ignoredNow = comparison.after.spans.length - after.spans.length;
-  const deltas = visibleDeltas(comparison, after);
-  const warningDelta = after.warnings.length - comparison.before.warnings.length;
-  const hitsDelta = after.spans.length - comparison.before.spans.length;
-  const improved =
-    comparison.meaningChanges.length === 0 &&
-    (scoreDelta < 0 || (scoreDelta === 0 && warningDelta < 0 && hitsDelta <= 0));
   const lines: string[] = [
-    `AI 티 전후 비교: ${comparison.before.score.per100}점 → ${after.score.per100}점 (${scoreDelta > 0 ? '+' : ''}${scoreDelta})`,
-    `변경률 ${comparison.changeRateEstimated ? '약 ' : ''}${percent(comparison.changeRate)} (${comparison.changeLevel})`,
-    improved ? '판정: 개선' : '판정: 개선으로 보지 않음',
-    `등급 ${comparison.before.score.grade} → ${after.score.grade} · 걸린 곳 ${comparison.before.spans.length} → ${after.spans.length}개${ignoredNow > 0 ? ` · 무시한 지적 ${ignoredNow}곳 뺌` : ''}`,
+    `AI 티 전후 비교: ${shown.before.score.per100}점 → ${after.score.per100}점 (${scoreDelta > 0 ? '+' : ''}${scoreDelta})`,
+    `변경률 ${shown.changeRateEstimated ? '약 ' : ''}${percent(shown.changeRate)} (${shown.changeLevel})`,
+    shown.improved ? '판정: 개선' : '판정: 개선으로 보지 않음',
+    `등급 ${shown.before.score.grade} → ${after.score.grade} · 걸린 곳 ${shown.before.spans.length} → ${after.spans.length}개${ignoredNow > 0 ? ` · 무시한 지적 ${ignoredNow}곳 뺌` : ''}`,
   ];
-  const sentences = sentenceSummary(comparison);
+  const sentences = sentenceSummary(shown);
   if (sentences !== null) lines.push(sentences);
-  if (comparison.meaningChanges.length > 0) {
+  if (shown.meaningChanges.length > 0) {
     lines.push(
-      `의미 변경 의심: ${comparison.meaningChanges.map((change) => meaningChangeLabel(change)).join(', ')}`,
+      `의미 변경 의심: ${shown.meaningChanges.map((change) => meaningChangeLabel(change)).join(', ')}`,
     );
   }
-  const hidden = comparison.after.spans.filter((span) => ignored.has(spanKey(span)));
-  const visibleRuleIds = new Set(after.spans.map((span) => span.ruleId));
-  const ignoredRuleIds = new Set(hidden.filter((span) => !visibleRuleIds.has(span.ruleId)).map((span) => span.ruleId));
-  const tells = comparison.newRestoreTells.filter((tell) => !ignoredRuleIds.has(tell.ruleId));
-  if (tells.length > 0) {
-    lines.push(`새로 생긴 AI 티: ${tells.map((tell) => `${tell.text}(${tell.ruleId})`).join(', ')}`);
+  if (shown.newRestoreTells.length > 0) {
+    lines.push(`새로 생긴 AI 티: ${shown.newRestoreTells.map((tell) => `${tell.text}(${tell.ruleId})`).join(', ')}`);
   }
-  if (comparison.warningDeltas.length > 0) {
-    lines.push(`문서 신호: ${warningSignalLine(comparison)}`);
+  if (shown.warningDeltas.length > 0) {
+    lines.push(`문서 신호: ${warningSignalLine(shown)}`);
   }
-  lines.push(`줄어든 항목: ${deltas.filter((delta) => delta.after < delta.before).map((delta) => `${delta.ruleId} ${delta.before}→${delta.after}`).join(', ') || '없음'}`);
-  lines.push(`새로 생긴 항목: ${deltas.filter((delta) => delta.after > delta.before).map((delta) => `${delta.ruleId} ${delta.before}→${delta.after}`).join(', ') || '없음'}`);
+  lines.push(`줄어든 항목: ${shown.reduced.map((delta) => `${delta.ruleId} ${delta.before}→${delta.after}`).join(', ') || '없음'}`);
+  lines.push(`새로 생긴 항목: ${shown.added.map((delta) => `${delta.ruleId} ${delta.before}→${delta.after}`).join(', ') || '없음'}`);
   const remaining = remainingRules(after);
   const warningNames = after.warnings.map((warning) => warning.name).join(', ');
   lines.push(
