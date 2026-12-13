@@ -47,6 +47,39 @@ describe('순서 표지 열거 문서 경고', () => {
     expect(sequenceWarningsOf(numbered).map((warning) => warning.value)).toEqual([3]);
   });
 
+  it('"셋째로·넷째로·세 번째로" 번호 표지도 중간 표지로 경고한다', () => {
+    const third =
+      '첫째로 속도를 높였습니다. 셋째로 가격을 낮췄습니다. 마지막으로 디자인을 바꿨습니다. 결과가 좋았습니다.';
+    expect(sequenceWarningsOf(third).map((warning) => warning.value)).toEqual([3]);
+    const fourth =
+      '먼저 속도를 높였습니다. 넷째로 가격을 낮췄습니다. 끝으로 디자인을 바꿨습니다. 결과가 좋았습니다.';
+    expect(sequenceWarningsOf(fourth).map((warning) => warning.value)).toEqual([3]);
+    const ordinalThird =
+      '처음에는 속도를 높였습니다. 세 번째로 가격을 낮췄습니다. 마지막에는 디자인을 바꿨습니다. 결과가 좋았습니다.';
+    expect(sequenceWarningsOf(ordinalThird).map((warning) => warning.value)).toEqual([3]);
+  });
+
+  it('간격을 둔 "그 다음으로"와 쉼표만 붙은 "다음,"도 중간 표지로 경고한다', () => {
+    const spacedNext =
+      '먼저 속도를 높였습니다. 그 다음으로 가격을 낮췄습니다. 마지막으로 디자인을 바꿨습니다. 결과가 좋았습니다.';
+    expect(sequenceWarningsOf(spacedNext).map((warning) => warning.value)).toEqual([3]);
+    const commaNext =
+      '우선 속도를 높였습니다. 다음, 가격을 낮췄습니다. 마지막으로 디자인을 바꿨습니다. 결과가 좋았습니다.';
+    expect(sequenceWarningsOf(commaNext).map((warning) => warning.value)).toEqual([3]);
+  });
+
+  it('시작 표지가 없거나 순서가 뒤집히면 새 중간 표지로도 경고하지 않는다', () => {
+    const noFirst =
+      '셋째로 가격을 낮췄습니다. 마지막으로 디자인을 바꿨습니다. 속도를 높였습니다.';
+    expect(sequenceWarningsOf(noFirst)).toEqual([]);
+    const reversedThird =
+      '셋째로 가격을 낮췄습니다. 첫째로 속도를 높였습니다. 마지막으로 디자인을 바꿨습니다. 결과가 좋았습니다.';
+    expect(sequenceWarningsOf(reversedThird)).toEqual([]);
+    const bareNextNoun =
+      '먼저 속도를 높였습니다. 다음 가격을 낮췄습니다. 마지막으로 디자인을 바꿨습니다. 결과가 좋았습니다.';
+    expect(sequenceWarningsOf(bareNextNoun)).toEqual([]);
+  });
+
   it('조사가 붙은 표지도 순서가 뒤집히면 경고하지 않는다', () => {
     const reversed =
       '마지막으로는 디자인을 바꿨습니다. 먼저는 속도를 높였습니다. 다음으로는 가격을 낮췄습니다. 결과가 좋았습니다.';
