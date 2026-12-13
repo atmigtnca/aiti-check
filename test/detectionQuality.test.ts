@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { analyze } from '../src/engine/pipeline';
-import { AI_BLOG_PROSE, AI_HEDGE_PROSE, AI_PROSE, HUMAN_PROSE } from './qualityCorpus';
+import { AI_BLOG_PROSE, AI_HEDGE_PROSE, AI_PROSE, HUMAN_MAIL_PROSE, HUMAN_PROSE } from './qualityCorpus';
 
 const results = HUMAN_PROSE.map((text) => analyze(text));
 
@@ -20,6 +20,16 @@ describe('검사 정확도 표본', () => {
     expect(repeated.warnings.map((warning) => warning.id)).toContain('M-SAME-ENDING');
     const varied = analyze('그는 왔다. 그는 걸었다. 그는 않았다. 그는 잤다.');
     expect(varied.warnings.map((warning) => warning.id)).not.toContain('M-SAME-ENDING');
+  });
+
+  it('정중한 메일의 "습니다" 네 문장은 경고하지 않고 여섯 문장부터 경고한다', () => {
+    const short = HUMAN_MAIL_PROSE.flatMap((text) => analyze(text, '메일').warnings);
+    expect(short.filter((warning) => warning.id === 'M-SAME-ENDING')).toEqual([]);
+    const long = analyze(
+      '보고서를 보냅니다. 일정을 확인합니다. 예산을 검토합니다. 인력을 배정합니다. 회의를 잡습니다. 결과를 공유합니다.',
+      '메일',
+    );
+    expect(long.warnings.map((warning) => warning.id)).toContain('M-SAME-ENDING');
   });
 
   it('AI가 쓴 글 열일곱 편 모두에서 걸린 곳을 찾는다', () => {
