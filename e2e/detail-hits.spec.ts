@@ -67,7 +67,7 @@ test('기록 상세의 걸린 항목이 처방을 읽히고 원문 형광펜으�
 });
 
 test('걸린 곳이 없어도 문서 경고를 보여 주고 복사한다', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://127.0.0.1:4179' });
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/login');
   await page.getByRole('button', { name: '처음이신가요? 가입하기' }).click();
   await page.getByLabel('이메일').fill(WARNED_EMAIL);

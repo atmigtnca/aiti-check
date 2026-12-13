@@ -36,7 +36,7 @@ async function expectTouchTargets(page: Page) {
 }
 
 test('360px 화면에서 검사·비교·목록·상세·규칙이 가로로 넘치지 않는다', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://127.0.0.1:4179' });
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/login');
   await expectNoSideScroll(page);
   await expectTouchTargets(page);
@@ -105,7 +105,7 @@ test.describe('390px 화면', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
   test('첫 화면에서 검사와 프롬프트 복사를 엄지로 할 수 있다', async ({ page, context }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://127.0.0.1:4179' });
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto('/');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await expectTouchTargets(page);
