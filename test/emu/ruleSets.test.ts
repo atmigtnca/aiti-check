@@ -70,12 +70,28 @@ async function denialOf(action: Promise<unknown>): Promise<string> {
   return '';
 }
 
+async function verifyCurrentEmail(email: string): Promise<void> {
+  await facade.sendEmailVerification();
+  const codes = await fetch('http://127.0.0.1:19099/emulator/v1/projects/demo-aiti/oobCodes');
+  const body = (await codes.json()) as { oobCodes: { email: string; oobCode: string; requestType: string }[] };
+  const code = body.oobCodes.filter((entry) => entry.email === email && entry.requestType === 'VERIFY_EMAIL').at(-1);
+  if (!code) throw new Error('인증 코드를 찾지 못했습니다');
+  const applied = await fetch('http://127.0.0.1:19099/identitytoolkit.googleapis.com/v1/accounts:update?key=demo-api-key', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ oobCode: code.oobCode }),
+  });
+  if (!applied.ok) throw new Error('인증 코드 적용에 실패했습니다');
+  await facade.reloadCurrentUser();
+}
+
 beforeAll(async () => {
   ownerEmail = freshEmail('rule-owner');
   otherEmail = freshEmail('rule-other');
   ownerUid = (await facade.signUp(ownerEmail, PASSWORD)).uid;
   await facade.signOut();
   otherUid = (await facade.signUp(otherEmail, PASSWORD)).uid;
+  await verifyCurrentEmail(otherEmail);
   await facade.signOut();
   strangerEmail = freshEmail('rule-stranger');
   strangerUid = (await facade.signUp(strangerEmail, PASSWORD)).uid;
@@ -141,6 +157,28 @@ describe('Firestore 보안 규칙: 규칙 묶음', () => {
       updateDoc(doc(db, 'ruleSets', created.id), { memberIds: [otherEmail, 'intruder@example.com'], updatedAt: serverTimestamp() }),
     );
     expect(forgeDenied).toBe('permission-denied');
+  });
+
+  it('이메일 인증 전 멤버는 공유 규칙을 읽지 못하고 인증 뒤에 읽는다', async () => {
+    const unverifiedEmail = freshEmail('rule-unverified');
+    await facade.signUp(unverifiedEmail, PASSWORD);
+    await facade.signOut();
+
+    await facade.signIn(ownerEmail, PASSWORD);
+    const created = await repository.create(ownerUid, draft({ name: '인증 전 공유 규칙' }));
+    await repository.update(ownerUid, created.id, editOf(created, true, [unverifiedEmail]));
+
+    await facade.signIn(unverifiedEmail, PASSWORD);
+    const unverifiedUid = (await facade.currentUser())?.uid ?? '';
+    const db = await facade.database();
+    expect(await denialOf(getDoc(doc(db, 'ruleSets', created.id)))).toBe('permission-denied');
+    expect((await repository.list(unverifiedUid, unverifiedEmail)).map((rule) => rule.id)).not.toContain(created.id);
+
+    await verifyCurrentEmail(unverifiedEmail);
+    await facade.signOut();
+    await facade.signIn(unverifiedEmail, PASSWORD);
+    expect((await getDoc(doc(db, 'ruleSets', created.id))).exists()).toBe(true);
+    expect((await repository.list(unverifiedUid, unverifiedEmail)).map((rule) => rule.id)).toContain(created.id);
   });
 
   it('공유하지 않은 규칙과 비멤버의 읽기를 거절한다', async () => {

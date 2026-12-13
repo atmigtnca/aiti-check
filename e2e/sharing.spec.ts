@@ -30,8 +30,23 @@ async function signIn(page: Page, email: string): Promise<void> {
   await expect(page).toHaveURL(/\/$/);
 }
 
-test('공유한 사용자 규칙을 멤버가 읽고 검사에 쓴다', async ({ page }) => {
+test('공유한 사용자 규칙을 멤버가 읽고 검사에 쓴다', async ({ page, request }) => {
   await signUp(page, MEMBER_EMAIL);
+  await expect(page.getByRole('heading', { name: '이메일 인증을 마쳐 주세요' })).toBeVisible();
+  await page.getByRole('button', { name: '인증 메일 받기' }).click();
+  await expect(page.getByRole('status')).toHaveText('인증 메일을 보냈습니다. 받은 편지함이나 스팸함에서 링크를 눌러 주세요.');
+  const codes = await request.get('http://127.0.0.1:19099/emulator/v1/projects/demo-aiti/oobCodes');
+  expect(codes.ok()).toBe(true);
+  const body = (await codes.json()) as { oobCodes: { email: string; oobCode: string; requestType: string }[] };
+  const code = body.oobCodes.filter((entry) => entry.email === MEMBER_EMAIL && entry.requestType === 'VERIFY_EMAIL').at(-1);
+  expect(code).toBeTruthy();
+  const applied = await request.post(
+    'http://127.0.0.1:19099/identitytoolkit.googleapis.com/v1/accounts:update?key=demo-api-key',
+    { data: { oobCode: code?.oobCode } },
+  );
+  expect(applied.ok()).toBe(true);
+  await page.getByRole('button', { name: '인증 확인' }).click();
+  await expect(page.getByRole('heading', { name: '이메일 인증을 마쳐 주세요' })).toHaveCount(0);
   await page.getByRole('button', { name: MEMBER_EMAIL }).click();
   await page.getByRole('button', { name: '로그아웃' }).click();
   await expect(page.getByRole('link', { name: '로그인' })).toBeVisible();
