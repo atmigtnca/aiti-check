@@ -41,6 +41,37 @@ describe('회차 문장 비교', () => {
     expect(view.summary).toContain('새 문장 1개');
   });
 
+  it('앞에 새 문장이 끼면 바뀐 문장의 원문과 고친 글 번호를 따로 준다', () => {
+    const view = roundSentenceView(
+      '첫째 문장이다. 둘째 문장이다. 셋째 문장이다.',
+      '새로 끼운 문장이다. 첫째 문장이다. 둘째 문장을 고쳤다. 셋째 문장이다.',
+    );
+    const added = view.rows.find((row) => row.kind === '더함');
+    const changed = view.rows.find((row) => row.kind === '바뀜');
+    expect(added).toMatchObject({ beforeNumber: null, afterNumber: 1 });
+    expect(changed).toMatchObject({ beforeNumber: 2, afterNumber: 3 });
+    expect(changed?.index).toBe(3);
+  });
+
+  it('앞 문장이 빠지면 바뀐 문장의 고친 글 번호가 원문 번호보다 앞선다', () => {
+    const view = roundSentenceView(
+      '첫째 문장이다. 둘째 문장이다. 셋째 문장이다. 넷째 문장이다.',
+      '둘째 문장이다. 셋째 문장을 고쳤다. 넷째 문장이다.',
+    );
+    expect(view.rows.find((row) => row.kind === '지움')).toMatchObject({ beforeNumber: 1, afterNumber: null });
+    expect(view.rows.find((row) => row.kind === '바뀜')).toMatchObject({ beforeNumber: 3, afterNumber: 2 });
+  });
+
+  it('두 문장이 하나로 합쳐지면 합친 뒤의 바뀐 문장 번호를 건너뛴다', () => {
+    const view = roundSentenceView(
+      '설계는 단순하다. 유지도 쉽다. 배포는 빠르다. 문서는 짧다.',
+      '설계는 단순하고 유지도 쉽다. 배포는 빠르다. 문서는 매우 짧다.',
+    );
+    const merged = view.rows.find((row) => row.before.includes('설계는 단순하다.'));
+    expect(merged).toMatchObject({ beforeNumber: 1, afterNumber: 1 });
+    expect(view.rows.find((row) => row.before.includes('문서는 짧다.'))).toMatchObject({ beforeNumber: 4, afterNumber: 3 });
+  });
+
   it('긴 글에서 한 문장만 바뀌어도 그 문장만 짚는다', () => {
     const sentences = Array.from({ length: 900 }, (_, index) => `문장 번호 ${index}은 그대로 남는다.`);
     const original = sentences.join(' ');
