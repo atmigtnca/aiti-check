@@ -11,6 +11,7 @@ export interface TaxonomyPattern {
   escalatingSeverity?: { atLeast: number; severity: Severity }[];
   requiresSentenceStart?: boolean;
   positionFrom?: number;
+  excludeContext?: string;
 }
 
 export const TAXONOMY_PATTERNS: TaxonomyPattern[] = [
@@ -149,11 +150,12 @@ export const TAXONOMY_PATTERNS: TaxonomyPattern[] = [
     name: '결말부 막연한 시간지평',
     severity: 'S2',
     prescription: '시간어를 지우거나 원문에 있는 실제 시점·조건으로 바꾼다. 없는 시점은 지어내지 않는다.',
-    regex: '(?:향후|앞으로|중장기적으로|장기적으로)\\s',
+    regex: '(?:향후|앞으로|중장기적으로|장기적으로)(?:는|도|에는)?\\s(?![0-9])',
     scope: 'each',
     minCount: 1,
     requiresSentenceStart: true,
-    positionFrom: 0.7,
+    positionFrom: 0.55,
+    excludeContext: '나아가|나아간|걸어가|걸어간|다가가|다가간',
   },
   {
     id: 'A-20',
