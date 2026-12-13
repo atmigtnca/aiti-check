@@ -134,6 +134,10 @@ const FOOTNOTE_REF = '\\[\\^[^\\]\\n]{1,60}\\]';
 const SENTENCE_BREAK = new RegExp(`[.?!\u2026]+(?:[${CLOSING_MARKS}]|${FOOTNOTE_REF})*(?=\\s|$)|\\n|[\u3002\uff01\uff1f\uff61]+(?:[${CLOSING_MARKS}]|${FOOTNOTE_REF})*`, 'g');
 const CJK_TERMINALS = /^[\u3002\uff01\uff1f\uff61]/;
 const INITIALISM_TAIL = /[A-Za-z](?:\.[A-Za-z])+\.$/;
+const HARD_LINE_BREAK = /(?: {2,}|\\)$/;
+const NEXT_BLOCK_LINE = /^[ \t]{0,3}(?:#{1,6}[ \t]|>|\||`{3,}|~{3,}|[-*+][ \t]|\d{1,9}[.)][ \t]|\[[^\]\n]{1,60}\]:)/;
+const CONTINUED_BLOCK_LINE = /^[ \t]{0,3}(?:#{1,6}[ \t]|>|\||`{3,}|~{3,}|\[[^\]\n]{1,60}\]:)/;
+const RULE_LINE = /^[ \t]{0,3}(?:(?:-[ \t]*){3,}|(?:=[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})[ \t]*$/;
 const LIST_MARKER_TAIL = /(?:^|\s)\d{1,3}\.$/;
 const BRACKET_CLOSERS: Record<string, string> = {
   '(': ')',
@@ -148,6 +152,20 @@ const BRACKET_CLOSERS: Record<string, string> = {
   '\u3010': '\u3011',
 };
 const CLOSER_SET = new Set(Object.values(BRACKET_CLOSERS));
+
+function lineAround(body: string, newline: number): { previous: string; next: string } {
+  const previous = body.slice(body.lastIndexOf('\n', newline - 1) + 1, newline);
+  const nextEnd = body.indexOf('\n', newline + 1);
+  return { previous, next: body.slice(newline + 1, nextEnd === -1 ? body.length : nextEnd) };
+}
+
+function softWrapped(body: string, newline: number): boolean {
+  const { previous, next } = lineAround(body, newline);
+  if (HARD_LINE_BREAK.test(previous)) return false;
+  if (CONTINUED_BLOCK_LINE.test(previous) || NEXT_BLOCK_LINE.test(next)) return false;
+  if (RULE_LINE.test(previous) || RULE_LINE.test(next)) return false;
+  return true;
+}
 
 function lastClosers(body: string): Map<string, number> {
   const found = new Map<string, number>();
@@ -198,7 +216,9 @@ export function buildDocument(text: string): DocumentNode {
     let scanned = 0;
     const pushSentence = (from: number, to: number) => {
       const [a, b] = trimRange(text, pStart + from, pStart + to);
-      if (a < b) sentences.push(new SentenceNode(index++, a, b, text.slice(a, b), visibleSlice(text, a, b, hidden)));
+      if (a < b) {
+        sentences.push(new SentenceNode(index++, a, b, text.slice(a, b).replace(/[ \t]*\n[ \t]*/g, ' '), visibleSlice(text, a, b, hidden)));
+      }
     };
     for (const m of body.matchAll(SENTENCE_BREAK)) {
       const end = m.index + m[0].length;
@@ -209,6 +229,7 @@ export function buildDocument(text: string): DocumentNode {
         else if (open[open.length - 1] === ch) open.pop();
       }
       scanned = end;
+      if (m[0][0] === '\n' && softWrapped(body, m.index)) continue;
       if (m[0][0] === '\n') open.length = 0;
       if (keepsSentenceGoing(body, m[0], m.index, end, open, last)) continue;
       pushSentence(s, end);
