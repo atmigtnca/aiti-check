@@ -180,6 +180,28 @@ describe('문장별 비교', () => {
     expect(diff.removedCount).toBe(0);
   });
 
+  it('같은 문장이 번갈아 나오는 아주 긴 글 맨 앞에 두 문장 복사본이 늘어도 그대로로 센다', () => {
+    const before = Array.from({ length: 1200 }, (_, i) => (i % 2 === 0 ? '그는 고개를 끄덕였다.' : '그녀는 미소를 지었다.'));
+    const after = ['그는 고개를 끄덕였다.', '그녀는 미소를 지었다.', '그는 고개를 끄덕였다.', ...before];
+    const started = Date.now();
+    const diff = sentenceDiff(before, after);
+    expect(diff.sameCount).toBe(1200);
+    expect(diff.addedCount).toBe(3);
+    expect(diff.changedCount).toBe(0);
+    expect(diff.removedCount).toBe(0);
+    expect(Date.now() - started).toBeLessThan(500);
+  });
+
+  it('같은 문장이 번갈아 나오는 아주 긴 글 맨 앞 두 문장 복사본이 지워져도 그대로로 센다', () => {
+    const before = ['그는 고개를 끄덕였다.', '그녀는 미소를 지었다.', '그는 고개를 끄덕였다.', ...Array.from({ length: 1200 }, (_, i) => (i % 2 === 0 ? '그는 고개를 끄덕였다.' : '그녀는 미소를 지었다.'))];
+    const after = before.slice(3);
+    const diff = sentenceDiff(before, after);
+    expect(diff.sameCount).toBe(1200);
+    expect(diff.removedCount).toBe(3);
+    expect(diff.changedCount).toBe(0);
+    expect(diff.addedCount).toBe(0);
+  });
+
   it('엔진이 나눈 문장 텍스트를 그대로 짝지어 넘긴다', () => {
     expect(texts('첫 문장이다. 둘째 문장이다.')).toEqual(['첫 문장이다.', '둘째 문장이다.']);
   });
