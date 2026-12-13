@@ -16,11 +16,16 @@ export interface TrustNeighbours {
 }
 
 export function sectionAnchor(index: number): string {
-  return `trust-section-${index + 1}`;
+  const place = Number.isFinite(index) ? Math.max(0, Math.trunc(index)) : 0;
+  return `trust-section-${place + 1}`;
 }
 
 export function sectionLinks(document: TrustDocument): readonly TrustSectionLink[] {
-  return document.sections.map((section, index) => ({ id: sectionAnchor(index), heading: section.heading }));
+  if (typeof document !== 'object' || document === null || !Array.isArray(document.sections)) return [];
+  return document.sections.map((section, index) => ({
+    id: sectionAnchor(index),
+    heading: typeof section?.heading === 'string' ? section.heading : '',
+  }));
 }
 
 export function neighbourDocuments(slug: TrustSlug): TrustNeighbours {
