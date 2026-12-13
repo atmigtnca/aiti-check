@@ -38,7 +38,8 @@ describe('한 문장뿐인 문단 경고', () => {
 
   it('프롬프트와 보고서에 문단을 묶는 지시를 붙인다', () => {
     const result = analyze(paragraphs('첫째다.', '둘째다.', '셋째다.', '넷째다.'));
-    expect(rewritePrompt(result)).toContain('이어지는 한 문장 문단을 묶어 두세 문장으로 만듭니다. 문단 순서와 내용은 그대로 둡니다.');
+    expect(rewritePrompt(result)).toContain('이어지는 문장을 묶어 두세 문장 문단으로 만듭니다. 문단 순서와 내용은 그대로 둡니다.');
+    expect(rewritePrompt(result)).not.toContain('이어지는 한 문장 문단을 묶어 두세 문장으로 만듭니다.');
     expect(new MarkdownReportExport(result).render()).toContain('한 문장뿐인 문단');
   });
 });

@@ -61,7 +61,8 @@ describe('걸린 항목 복사문', () => {
       ),
     );
     expect(digest).toContain('- 같은 말 되풀이: ');
-    expect(digest).toMatch(/같은 말 되풀이:[^\n]*\n {2}처방: 같은 말이 되풀이된 문장은/);
+    expect(digest).toMatch(/같은 말 되풀이:[^\n]*\n {2}처방: 수치와 고유명사는 그대로 둡니다\./);
+    expect(digest).not.toContain('같은 말이 되풀이된 문장은 두 번째부터');
   });
 
   it('걸린 항목과 문서 경고가 모두 없으면 안내만 남는다', () => {

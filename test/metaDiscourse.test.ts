@@ -91,9 +91,10 @@ describe('블로그 인사말·마무리 인사 경고', () => {
     const result = analyze('오늘은 방법을 알아보겠습니다. 기록한다. 지금까지 알아보았습니다.');
     const prompt = rewritePrompt(result);
     expect(prompt).toContain('글 도입 인사말·예고');
-    expect(prompt).toContain('인사말 문장을 지우고 첫 내용부터 바로 시작합니다.');
+    expect(prompt).toContain('같은 문장을 지우고 첫 내용부터 시작합니다. 원문에 없는 시점·인물은 더하지 않습니다.');
+    expect(prompt).not.toContain('인사말 문장을 지우고 첫 내용부터 바로 시작합니다.');
     expect(prompt).toContain('글 마무리 인사·댓글 부탁');
-    expect(new MarkdownReportExport(result).render()).toContain('마무리 인사나 댓글 부탁 문장을 지우고 마지막 내용 문장으로 끝냅니다.');
+    expect(new MarkdownReportExport(result).render()).toContain('같은 문장을 지우고 마지막 내용 문장으로 끝냅니다. 원문에 없는 사실은 더하지 않습니다.');
   });
 });
 
