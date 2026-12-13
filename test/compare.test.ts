@@ -410,3 +410,56 @@ describe('시간 단어는 짝 문장에서 맞댄다', () => {
     expect(changes).toEqual([{ kind: '시간', original: '월요일' }]);
   });
 });
+
+describe('방향과 계절 단어는 짝 문장에서 맞댄다', () => {
+  it('동쪽이 서쪽으로 바뀌면 방향 변경으로 짚는다', () => {
+    const c = compare('결론적으로 회의장은 동쪽에 있다.', '회의장은 서쪽에 있다.');
+    expect(c.meaningChanges).toEqual([
+      {
+        kind: '방향',
+        original: '동쪽',
+        sentence: { index: 1, before: '결론적으로 회의장은 동쪽에 있다.', after: '회의장은 서쪽에 있다.' },
+      },
+    ]);
+    expect(c.improved).toBe(false);
+  });
+
+  it('봄이 가을로 바뀌면 계절 변경으로 짚는다', () => {
+    const c = compare('행사는 봄에 열린다. 준비는 끝났다.', '행사는 가을에 열린다. 준비는 끝났다.');
+    expect(c.meaningChanges).toContainEqual({
+      kind: '계절',
+      original: '봄',
+      sentence: { index: 1, before: '행사는 봄에 열린다.', after: '행사는 가을에 열린다.' },
+    });
+  });
+
+  it('왼쪽이 오른쪽으로 바뀌면 방향 변경으로 짚는다', () => {
+    expect(detectMeaningLoss('표는 왼쪽에 붙였다. 메모는 남았다.', '표는 오른쪽에 붙였다. 메모는 남았다.')).toContainEqual({
+      kind: '방향',
+      original: '왼쪽',
+    });
+  });
+
+  it('조사만 붙은 방향이 바뀌면 방향 변경으로 짚는다', () => {
+    expect(detectMeaningLoss('버스는 남으로 갔다. 날은 맑았다.', '버스는 북으로 갔다. 날은 맑았다.')).toContainEqual({
+      kind: '방향',
+      original: '남',
+    });
+  });
+
+  it('같은 방향이 다른 문장으로 옮겨 가기만 하면 짚지 않는다', () => {
+    expect(detectMeaningLoss('회의장은 동쪽에 있다. 자료는 준비됐다.', '자료는 준비됐다. 회의장은 동쪽에 있다.')).toEqual([]);
+  });
+
+  it('인용 안 계절이 바뀌면 계절로 두 번 짚지 않고 인용으로만 짚는다', () => {
+    expect(detectMeaningLoss('그는 "봄에 온다"고 했다.', '그는 "가을에 온다"고 했다.')).toEqual([
+      { kind: '인용', original: '봄에 온다' },
+    ]);
+  });
+
+  it('짝 문장에 방향이 새로 생기면 그 방향을 짚는다', () => {
+    expect(detectMeaningLoss('회의는 실내에서 열린다. 자료는 준비됐다.', '회의는 동쪽 홀에서 열린다. 자료는 준비됐다.')).toEqual([
+      { kind: '방향', original: '동쪽' },
+    ]);
+  });
+});
