@@ -13,8 +13,8 @@ describe('검사 규칙 목록 창', () => {
 
   it('한도가 목록보다 크면 전부 보여 주고 남기지 않는다', () => {
     expect(ruleWindow(rules, Number.MAX_SAFE_INTEGER)).toMatchObject({ remaining: 0 });
-    expect(ruleWindow(rules, Number.MAX_SAFE_INTEGER).visible).toHaveLength(232);
-    expect(ruleWindow(rules, 232).remaining).toBe(0);
+    expect(ruleWindow(rules, Number.MAX_SAFE_INTEGER).visible).toHaveLength(265);
+    expect(ruleWindow(rules, 265).remaining).toBe(0);
   });
 
   it('한도가 정확히 목록 크기면 남기지 않는다', () => {
@@ -34,6 +34,17 @@ describe('검사 규칙 목록 창', () => {
   it('찾은 결과에만 창을 적용한다', () => {
     const found = searchRules(rules, 'A-3', '전체');
     expect(ruleWindow(found, RULE_WINDOW_SIZE)).toMatchObject({ remaining: 0 });
-    expect(ruleWindow(found, RULE_WINDOW_SIZE).visible.map((rule) => rule.id)).toEqual(['A-3']);
+    expect(ruleWindow(found, RULE_WINDOW_SIZE).visible.map((rule) => rule.id)).toEqual([
+      'A-3',
+      'A-30',
+      'A-31',
+      'A-32',
+      'A-33',
+      'A-34',
+      'A-35',
+      'A-36',
+      'A-37',
+      'A-38',
+    ]);
   });
 });

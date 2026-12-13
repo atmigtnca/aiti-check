@@ -19,6 +19,8 @@ import { describeProfileError } from '../profile/profileRepository';
 import { useProfile } from '../profile/useProfile';
 import { historyRuleTally } from '../rules/historyRules';
 import { useDocumentTitle } from './documentTitle';
+import { useToast } from './toast';
+import { scoreText } from './scoreText';
 
 type Notice = { tone: 'good' | 'warn'; text: string };
 
@@ -26,6 +28,7 @@ export function ProfilePage() {
   useDocumentTitle('프로필');
   const { user } = useAuthState();
   const profile = useProfile();
+  const { notify } = useToast();
   const checks = useCheckRepository();
   const records = useLoadable(
     user ? () => checks.list(user.uid) : null,
@@ -55,7 +58,7 @@ export function ProfilePage() {
       const next = normalizeProfile(current);
       await profile.save(next);
       setForm(next);
-      setNotice({ tone: 'good', text: '프로필을 저장했습니다. 다음 검사부터 기본 설정을 씁니다.' });
+      notify('프로필을 저장했습니다. 다음 검사부터 기본 설정을 씁니다.');
     } catch (caught) {
       setNotice({
         tone: 'warn',
@@ -67,9 +70,10 @@ export function ProfilePage() {
   };
 
   return (
-    <section className="card">
-      <h2>프로필</h2>
-      <p className="muted">내 계정 정보와 검사 기본값을 관리합니다. 표시 이름과 설정은 내 계정에만 저장됩니다.</p>
+    <section className="panel panel--flat">
+      <div className="panel-head">
+        <h2>프로필</h2>
+      </div>
 
       <section className="profile-section">
         <h2>계정</h2>
@@ -100,9 +104,11 @@ export function ProfilePage() {
             placeholder="비워 두어도 됩니다"
           />
         </label>
-        <p className="muted char-count">
-          {current.displayName.length}자 · 한도 {MAX_DISPLAY_NAME_LENGTH}자
-        </p>
+        {current.displayName.length > MAX_DISPLAY_NAME_LENGTH * 0.8 && (
+          <p className="muted char-count">
+            {current.displayName.length}자 / {MAX_DISPLAY_NAME_LENGTH}자
+          </p>
+        )}
         <div className="row">
           <label>
             기본 장르{' '}
@@ -122,20 +128,22 @@ export function ProfilePage() {
           </label>
         </div>
         <div className="row">
-          <button type="submit" className="primary" disabled={saving}>
+          <button type="submit" className="btn btn--primary" disabled={saving}>
             {saving ? '저장 중…' : '프로필 저장'}
           </button>
-          <Link to="/">글 검사로</Link>
+          <Link className="btn btn--secondary" to="/">
+            글 검사로
+          </Link>
         </div>
         {notice && (
-          <p role="status" className={notice.tone === 'warn' ? 'warn' : 'muted'}>
+          <p role="alert" className="warn">
             {notice.text}
           </p>
         )}
         {profile.state.status === 'error' && (
           <p role="alert" className="warn">
             {profile.state.message}{' '}
-            <button type="button" onClick={profile.retry}>
+            <button type="button" className="btn btn--secondary btn--sm" onClick={profile.retry}>
               다시 시도
             </button>
           </p>
@@ -148,7 +156,7 @@ export function ProfilePage() {
         {records.state.status === 'error' && (
           <p role="alert" className="warn">
             {records.state.message}{' '}
-            <button type="button" onClick={records.retry}>
+            <button type="button" className="btn btn--secondary btn--sm" onClick={records.retry}>
               다시 시도
             </button>
           </p>
@@ -158,7 +166,7 @@ export function ProfilePage() {
         )}
         {stats && (
           <p>
-            저장한 검사 {stats.count}건 · 평균 <strong>{stats.averageScore}</strong>점 · 가장 낮은 점수 <strong>{stats.worstScore}</strong>점 · 걸린 곳 합계 {stats.totalHits}개
+            저장한 검사 {stats.count}건 · 평균 <strong>{scoreText(stats.averageScore)}</strong>점 · 가장 낮은 점수 <strong>{scoreText(stats.worstScore)}</strong>점 · 걸린 곳 합계 {stats.totalHits}개
           </p>
         )}
         {topRules.length > 0 && (
@@ -170,8 +178,10 @@ export function ProfilePage() {
             ))}
           </ul>
         )}
-        <p className="muted">
-          <Link to="/me">내 기록 열기</Link>
+        <p>
+          <Link className="btn btn--secondary btn--sm" to="/me">
+            내 기록 열기
+          </Link>
         </p>
       </section>
     </section>

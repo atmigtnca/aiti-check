@@ -18,6 +18,7 @@ import { useRuleSetRepository } from '../rules/useRuleSets';
 import { LoadFailure } from './LoadFailure';
 import { RulePreview } from './RulePreview';
 import { SearchText } from './SearchText';
+import { useToast } from './toast';
 
 const EMPTY_DRAFT: RuleSetDraft = {
   name: '',
@@ -48,6 +49,7 @@ function editOf(rule: RuleSetRecord, shared: boolean, memberIds: string[]): Rule
 export function UserRulesPanel() {
   const { user } = useAuthState();
   const repository = useRuleSetRepository();
+  const { notify } = useToast();
   const { state, retry, change } = useLoadable(
     user ? () => repository.list(user.uid, user.email) : null,
     [repository, user],
@@ -95,13 +97,13 @@ export function UserRulesPanel() {
         revealSaved(updated.id);
         setEditing(null);
         setDraft(EMPTY_DRAFT);
-        setMessage({ tone: 'good', text: '규칙을 고쳤습니다. 다음 검사부터 바뀐 규칙이 적용됩니다.' });
+        notify('규칙을 고쳤습니다. 다음 검사부터 바뀐 규칙이 적용됩니다.');
       } else {
         const created = await repository.create(user.uid, draft);
         change((list) => [created, ...list.filter((item) => item.id !== created.id)]);
         revealSaved(created.id);
         setDraft(EMPTY_DRAFT);
-        setMessage({ tone: 'good', text: '규칙을 저장했습니다. 다음 검사부터 함께 적용됩니다.' });
+        notify('규칙을 저장했습니다. 다음 검사부터 함께 적용됩니다.');
       }
     } catch (caught) {
       setMessage({ tone: 'warn', text: describeRuleSetError(caught) });
@@ -123,6 +125,7 @@ export function UserRulesPanel() {
       }
       if (savedId === rule.id) setSavedId(null);
       setConfirmId(null);
+      notify('규칙을 삭제했습니다.');
     } catch (caught) {
       setMessage({ tone: 'warn', text: describeRuleSetError(caught) });
     } finally {
@@ -145,7 +148,7 @@ export function UserRulesPanel() {
   }
 
   return (
-    <section className="card" aria-labelledby="user-rules-title">
+    <section className="panel panel--flat" aria-labelledby="user-rules-title">
       <h2 id="user-rules-title">내 규칙</h2>
       <p className="muted">
         정규식을 직접 만들어 검사에 더합니다. 정답 예문은 걸리고 오답 예문은 걸리지 않아야 저장됩니다. 저장한 규칙은 기본 규칙과 함께 형광펜과 걸린 항목에 표시됩니다.
@@ -164,7 +167,7 @@ export function UserRulesPanel() {
             onChange={(event) => setQuery(event.target.value)}
           />
           {searching && (
-            <button type="button" onClick={() => setQuery('')}>
+            <button type="button" className="btn btn--ghost btn--sm" onClick={() => setQuery('')}>
               찾기 지우기
             </button>
           )}
@@ -212,19 +215,19 @@ export function UserRulesPanel() {
                 (confirmId === rule.id ? (
                   <div className="row" role="group" aria-label="규칙 삭제 확인">
                     <p>이 규칙을 지울까요?</p>
-                    <button type="button" className="danger" onClick={() => void remove(rule)} disabled={removing === rule.id}>
+                    <button type="button" className="btn btn--danger-solid btn--sm" onClick={() => void remove(rule)} disabled={removing === rule.id}>
                       {removing === rule.id ? '삭제 중…' : '삭제'}
                     </button>
-                    <button type="button" onClick={() => setConfirmId(null)} disabled={removing === rule.id}>
+                    <button type="button" className="btn btn--secondary btn--sm" onClick={() => setConfirmId(null)} disabled={removing === rule.id}>
                       취소
                     </button>
                   </div>
                 ) : (
                   <div className="row">
-                    <button type="button" onClick={() => startEdit(rule)} aria-label={`${rule.name} 수정`}>
+                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => startEdit(rule)} aria-label={`${rule.name} 수정`}>
                       수정
                     </button>
-                    <button type="button" onClick={() => setConfirmId(rule.id)} aria-label={`${rule.name} 삭제`}>
+                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => setConfirmId(rule.id)} aria-label={`${rule.name} 삭제`}>
                       삭제
                     </button>
                   </div>
@@ -253,7 +256,7 @@ export function UserRulesPanel() {
         />
         <div className="row" role="group" aria-label="조각 넣기">
           {PATTERN_SNIPPETS.map((snippet) => (
-            <button key={snippet.label} type="button" title={snippet.hint} onClick={() => insertSnippet(snippet.text)}>
+            <button key={snippet.label} type="button" className="btn btn--secondary btn--sm" title={snippet.hint} onClick={() => insertSnippet(snippet.text)}>
               {snippet.label}
             </button>
           ))}
@@ -266,8 +269,8 @@ export function UserRulesPanel() {
           onChange={(event) => update({ prescription: event.target.value })}
           required
         />
-        <label htmlFor="rule-genre">규칙 장르</label>
-        <select id="rule-genre" value={draft.genre} onChange={(event) => update({ genre: event.target.value as RuleGenre })}>
+        <label htmlFor="rule-set-genre">규칙 장르</label>
+        <select id="rule-set-genre" value={draft.genre} onChange={(event) => update({ genre: event.target.value as RuleGenre })}>
           {RULE_GENRES.map((option) => (
             <option key={option}>{option}</option>
           ))}
@@ -295,11 +298,11 @@ export function UserRulesPanel() {
           </p>
         )}
         <div className="row">
-          <button type="submit" className="primary" disabled={pending}>
+          <button type="submit" className="btn btn--primary" disabled={pending}>
             {pending ? '저장 중…' : editing ? '수정 저장' : '규칙 저장'}
           </button>
           {editing && (
-            <button type="button" onClick={stopEdit} disabled={pending}>
+            <button type="button" className="btn btn--secondary" onClick={stopEdit} disabled={pending}>
               고치기 취소
             </button>
           )}
@@ -323,20 +326,19 @@ function RuleSharing({
   onError: (message: string) => void;
 }) {
   const repository = useRuleSetRepository();
+  const { notify } = useToast();
   const [shared, setShared] = useState(rule.shared);
   const [emails, setEmails] = useState(rule.memberIds.join(', '));
   const [pending, setPending] = useState(false);
-  const [saved, setSaved] = useState(false);
 
   async function save(): Promise<void> {
     if (pending) return;
     setPending(true);
-    setSaved(false);
     try {
       const members = memberEmails(emails, ownerEmail);
       const next = await repository.update(uid, rule.id, editOf(rule, shared, members));
       onSaved(next);
-      setSaved(true);
+      notify('공유 설정을 저장했습니다.');
     } catch (caught) {
       onError(caught instanceof RuleShareError ? caught.message : describeRuleSetError(caught));
     } finally {
@@ -356,10 +358,9 @@ function RuleSharing({
         placeholder="member@example.com, other@example.com"
         onChange={(event) => setEmails(event.target.value)}
       />
-      <button type="button" onClick={() => void save()} disabled={pending}>
+      <button type="button" className="btn btn--secondary btn--sm" onClick={() => void save()} disabled={pending}>
         {pending ? '저장 중…' : '공유 설정 저장'}
       </button>
-      {saved && <span role="status">공유 설정을 저장했습니다.</span>}
     </div>
   );
 }

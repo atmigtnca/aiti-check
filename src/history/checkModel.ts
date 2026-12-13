@@ -130,7 +130,7 @@ export function normalizeTitle(raw: string): string {
 }
 
 export function normalizeMemo(raw: string): string {
-  if (raw.length > MAX_MEMO_LENGTH) {
+  if ([...raw].length > MAX_MEMO_LENGTH) {
     throw new CheckValidationError('memo', `메모는 ${MAX_MEMO_LENGTH}자까지 쓸 수 있습니다.`);
   }
   return raw;
@@ -138,7 +138,7 @@ export function normalizeMemo(raw: string): string {
 
 function normalizeText(raw: string): string {
   if (!raw) throw new CheckValidationError('text', '원문이 비어 있어 저장할 수 없습니다.');
-  if (raw.length > MAX_TEXT_LENGTH) {
+  if ([...raw].length > MAX_TEXT_LENGTH) {
     throw new CheckValidationError('text', `원문이 ${TEXT_LENGTH_LABEL}자를 넘어 저장할 수 없습니다.`);
   }
   return raw;

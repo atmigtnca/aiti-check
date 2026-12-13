@@ -35,7 +35,8 @@ test('1280px 화면에서 검사·결과·비교·목록·상세·규칙을 살�
   await page.getByLabel('저장할 제목').fill('화면 점검 기록');
   await page.getByRole('button', { name: '기록 저장' }).click();
   await expect(page.getByText('저장됨')).toBeVisible();
-  await page.getByRole('link', { name: EMAIL }).click();
+  await page.getByRole('button', { name: EMAIL }).click();
+  await page.getByRole('link', { name: '내 기록', exact: true }).click();
   await expect(page).toHaveURL(/\/me$/);
   await expect(page.locator('.record-title')).toHaveText('화면 점검 기록');
   await page.screenshot({ path: `${SHOTS}/16-design-03-list.png`, fullPage: true });
@@ -49,6 +50,7 @@ test('1280px 화면에서 검사·결과·비교·목록·상세·규칙을 살�
   await page.screenshot({ path: `${SHOTS}/16-design-05-rules.png`, fullPage: true });
 
   await page.goto('/');
+  await expect(page.getByLabel('검사할 글')).toBeVisible();
   await page.keyboard.press('Tab');
   const focusedOutline = await page.evaluate(() => getComputedStyle(document.activeElement ?? document.body).outlineStyle);
   expect(focusedOutline).toBe('solid');
@@ -56,6 +58,7 @@ test('1280px 화면에서 검사·결과·비교·목록·상세·규칙을 살�
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.getByLabel('검사할 글').fill(TEXT);
   await page.getByRole('button', { name: '검사', exact: true }).click();
+  await expect(page.locator('.sentence').first()).toBeVisible();
   const motion = await page.evaluate(() => {
     const sentence = document.querySelector('.sentence');
     return sentence ? getComputedStyle(sentence).transitionDuration : '0s';

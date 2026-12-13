@@ -21,7 +21,7 @@ export function ruleBriefs(items: readonly FixItem[]): RuleBrief[] {
         ruleName: item.ruleName,
         count: 1,
         points: item.points,
-        prescriptions: item.prescription.trim() === '' ? [] : [item.prescription],
+        prescriptions: item.prescriptions,
         expressions: [item.expression],
       });
       continue;
@@ -31,10 +31,10 @@ export function ruleBriefs(items: readonly FixItem[]): RuleBrief[] {
       ...brief,
       count: brief.count + 1,
       points: brief.points + item.points,
-      prescriptions:
-        item.prescription.trim() === '' || brief.prescriptions.includes(item.prescription)
-          ? brief.prescriptions
-          : [...brief.prescriptions, item.prescription],
+      prescriptions: [
+        ...brief.prescriptions,
+        ...item.prescriptions.filter((prescription) => !brief.prescriptions.includes(prescription)),
+      ],
       expressions: brief.expressions.includes(item.expression) ? brief.expressions : [...brief.expressions, item.expression],
     };
   }

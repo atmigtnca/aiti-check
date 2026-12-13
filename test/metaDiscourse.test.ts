@@ -3,6 +3,7 @@ import { analyze } from '../src/engine/pipeline';
 import { rewritePrompt } from '../src/prompt/rewritePrompt';
 import { MarkdownReportExport } from '../src/prompt/exportTemplate';
 import { AI_BLOG_PROSE, HUMAN_BLOG_PROSE, HUMAN_PROSE } from './qualityCorpus';
+import { AI_TEASER_PROSE, HUMAN_QUESTION_PROSE } from './metaQuestionCorpus';
 
 const metaWarnings = (text: string) => analyze(text).warnings.filter((warning) => warning.id.startsWith('M-META'));
 
@@ -90,8 +91,61 @@ describe('블로그 인사말·마무리 인사 경고', () => {
     const result = analyze('오늘은 방법을 알아보겠습니다. 기록한다. 지금까지 알아보았습니다.');
     const prompt = rewritePrompt(result);
     expect(prompt).toContain('글 도입 인사말·예고');
-    expect(prompt).toContain('인사말 문장을 지우고 첫 내용부터 바로 시작합니다.');
+    expect(prompt).toContain('같은 문장을 지우고 첫 내용부터 시작합니다. 원문에 없는 시점·인물은 더하지 않습니다.');
+    expect(prompt).not.toContain('인사말 문장을 지우고 첫 내용부터 바로 시작합니다.');
     expect(prompt).toContain('글 마무리 인사·댓글 부탁');
-    expect(new MarkdownReportExport(result).render()).toContain('마무리 인사나 댓글 부탁 문장을 지우고 마지막 내용 문장으로 끝냅니다.');
+    expect(new MarkdownReportExport(result).render()).toContain('같은 문장을 지우고 마지막 내용 문장으로 끝냅니다. 원문에 없는 사실은 더하지 않습니다.');
+  });
+});
+
+describe('답을 유도하는 수사 의문문 경고', () => {
+  it('본문이 충분히 길 때 답을 묻는 문장을 세고 처방을 함께 준다', () => {
+    const text =
+      '디지털 전환은 이제 선택이 아닌 필수입니다. 기업들은 앞다투어 디지털 전환을 추진하고 있으며, 이는 생존을 위한 핵심 과제가 되었습니다. 그렇다면 성공적인 디지털 전환을 위한 방법은 무엇일까요? 먼저 작은 업무부터 자동화합니다.';
+    const warnings = metaWarnings(text).filter((warning) => warning.id === 'M-META-QUESTION');
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0].value).toBe(1);
+    expect(warnings[0].message).toContain('답을 바로 서술합니다');
+  });
+
+  it('한 문장짜리 짧은 글에서는 묻지 않는다', () => {
+    expect(metaWarnings('이 일을 어떻게 하면 좋을까요?')).toEqual([]);
+  });
+
+  it('사람이 쓴 산문·블로그 표본에는 이 경고가 없다', () => {
+    const texts = [...HUMAN_PROSE, ...HUMAN_BLOG_PROSE];
+    expect(texts.flatMap((text) => metaWarnings(text)).filter((warning) => warning.id === 'M-META-QUESTION')).toEqual([]);
+  });
+
+  it('어떻게 하면 될까·어떤 방법이 있을까 꼴도 함께 짚는다', () => {
+    const text =
+      '회의 시간을 줄이는 일은 생각보다 어렵습니다. 팀마다 사정이 다르기 때문입니다. 그렇다면 회의 시간을 줄이려면 어떻게 해야 할까요? 안건을 세 줄로 미리 적는 것부터 시작합니다.';
+    const warnings = metaWarnings(text).filter((warning) => warning.id === 'M-META-QUESTION');
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0].value).toBe(1);
+  });
+
+  it('고정 표본의 AI 글 여섯 편은 모두 짚고 사람 글 네 편은 짚지 않는다', () => {
+    for (const text of AI_TEASER_PROSE) {
+      expect(metaWarnings(text).some((warning) => warning.id === 'M-META-QUESTION'), text).toBe(true);
+    }
+    expect(HUMAN_QUESTION_PROSE.flatMap((text) => metaWarnings(text)).filter((warning) => warning.id === 'M-META-QUESTION')).toEqual([]);
+  });
+
+  it('보고서·논문·메일에서는 답을 묻는 물음을 짚지 않는다', () => {
+    for (const genre of ['보고서', '논문', '메일'] as const) {
+      const warnings = analyze(AI_TEASER_PROSE[0], genre).warnings.filter((warning) => warning.id === 'M-META-QUESTION');
+      expect(warnings, genre).toEqual([]);
+    }
+  });
+
+  it('글을 맺는 물음은 답을 유도하는 물음으로 보지 않는다', () => {
+    const text = '팀마다 사정이 다릅니다. 회의 시간을 줄이는 일은 어렵습니다. 안건을 세 줄로 적는 것부터 시작합니다. 그렇다면 우리 팀의 방법은 무엇일까요?';
+    expect(metaWarnings(text).filter((warning) => warning.id === 'M-META-QUESTION')).toEqual([]);
+  });
+
+  it('전략을 묻지 않는 일상적인 물음은 짚지 않는다', () => {
+    const text = '요즘 아이는 간식을 잘 먹지 않는다. 저녁에 무엇을 먹을까요? 냉장고에 두부와 달걀이 있다. 아이는 달걀찜을 좋아한다.';
+    expect(metaWarnings(text).filter((warning) => warning.id === 'M-META-QUESTION')).toEqual([]);
   });
 });

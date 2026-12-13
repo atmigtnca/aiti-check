@@ -9,14 +9,15 @@ test('먼저 고칠 문장이 세 곳을 넘으면 나머지를 펼쳐 그 문�
   await page.getByRole('button', { name: '검사', exact: true }).click();
 
   const priority = page.getByTestId('priority-sentences');
-  await expect(priority).toContainText('걸린 문장 5곳 중 가중치 큰 3곳');
+  await expect(priority).toContainText('먼저 고칠 문장');
+  await expect(priority).not.toContainText('가중치');
   await expect(priority.locator('.priority-entry')).toHaveCount(5);
-  const more = priority.locator('details.priority-more');
+  const more = priority.locator('.priority-more');
   const later = more.locator('.priority-entry');
   await expect(later).toHaveCount(2);
   await expect(later.first()).toBeHidden();
 
-  await more.locator(':scope > summary').click();
+  await more.locator(':scope > button').click();
   await expect(later.first()).toBeVisible();
 
   const last = later.last();
@@ -25,6 +26,6 @@ test('먼저 고칠 문장이 세 곳을 넘으면 나머지를 펼쳐 그 문�
   await last.getByRole('button', { name: /문장만 고치기 프롬프트 복사/ }).click();
   await expect(page.getByText(/번 문장 고치기 프롬프트를 복사했습니다\./)).toBeVisible();
   const prompt = await page.evaluate(() => navigator.clipboard.readText());
-  expect(prompt).toContain(`[문장]\n${sentence}`);
+  expect(prompt).toContain(`[원문]\n${sentence}`);
   expect(prompt).toContain('1. 고친 문장 하나');
 });

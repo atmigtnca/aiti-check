@@ -1,4 +1,5 @@
-import type { ParagraphNode } from '../document';
+import type { ParagraphNode, SentenceNode } from '../document';
+import { describeSentenceNumbers, sentenceRangeOf } from '../sentenceRange';
 import type { DocumentWarning } from '../types';
 import type { DetectContext, Detector, DetectorOutput } from './detector';
 
@@ -13,7 +14,9 @@ const NON_NOUN_WORD_LIST = [
   '실제로', '사실', '대체로', '흔히', '가끔', '자주', '늘', '과연', '설마', '아무리', '혹시', '아울러', '나아가', '즉', '예컨대', '그저', '또는',
 ];
 const NON_NOUN_WORDS: Record<string, true> = Object.fromEntries(NON_NOUN_WORD_LIST.map((word): [string, true] => [word, true]));
-const SENTENCE_OPENERS = ['또한', '따라서', '그러나', '하지만', '이를 통해', '결론적으로', '첫째', '둘째', '셋째', '넷째', '먼저', '이처럼', '아울러', '나아가', '그런데', '그래서', '다시 말해', '예를 들어'];
+const SENTENCE_OPENERS = ['또한', '따라서', '그러나', '하지만', '이를 통해', '결론적으로', '먼저', '이처럼', '아울러', '나아가', '그런데', '그래서', '다시 말해', '예를 들어'];
+const ORDINAL_OPENERS = ['첫째', '둘째', '셋째', '넷째', '다섯째'];
+const ORDINAL_OPENER = /^(?:첫째|둘째|셋째|넷째|다섯째)(?:\s?[,.]|\s?(?:은|는|이|가|도|로|만|부터|까지)|\s?$)/;
 const SHORT_PARAGRAPH_RATIO = 0.75;
 const SHORT_PARAGRAPH_MIN_PARAGRAPHS = 4;
 
@@ -23,6 +26,7 @@ export class MetricDetector implements Detector {
   detect(ctx: DetectContext): DetectorOutput {
     const t = ctx.thresholds;
     const prose = ctx.doc.proseSentences();
+    const proseNumber = new Map(prose.map((sentence, index) => [sentence, index + 1] as const));
     const sentences = prose.map((s) => s.visible);
     const warnings: DocumentWarning[] = [];
     if (sentences.length === 0) return { spans: [], warnings };
@@ -36,21 +40,40 @@ export class MetricDetector implements Detector {
     const connectives = text.match(CONNECTIVE)?.length ?? 0;
     const withComma = text.match(CONNECTIVE_COMMA)?.length ?? 0;
     const connRatio = connectives === 0 ? 0 : withComma / connectives;
-    if (withComma >= 2 && connRatio > t.connectiveCommaRatio) {
+    if (withComma >= 3 && connRatio > t.connectiveCommaRatio) {
       warnings.push({ id: 'M-CONN-COMMA', name: '연결어미 뒤 쉼표 비율', value: round(connRatio), message: `연결어미 ${connectives}개 중 ${withComma}개 뒤에 쉼표가 있습니다.` });
     }
 
     let run = 1;
+    let runStart = 0;
     let maxRun = 1;
-    let prev = '';
-    for (const s of sentences) {
-      const end = ENDING.exec(s)?.[1] ?? '';
-      run = end && end === prev ? run + 1 : 1;
-      maxRun = Math.max(maxRun, run);
+    let bestStart = 0;
+    let bestEnding = ENDING.exec(sentences[0])?.[1] ?? '';
+    let prev = bestEnding;
+    for (let index = 1; index < sentences.length; index += 1) {
+      const end = ENDING.exec(sentences[index])?.[1] ?? '';
+      if (end && end === prev) {
+        run += 1;
+      } else {
+        run = 1;
+        runStart = index;
+      }
+      if (run > maxRun) {
+        maxRun = run;
+        bestStart = runStart;
+        bestEnding = end;
+      }
       prev = end;
     }
     if (maxRun >= t.sameEndingRun) {
-      warnings.push({ id: 'M-SAME-ENDING', name: '같은 종결어미 연속', value: maxRun, message: `같은 종결어미가 ${maxRun}문장 연속됩니다.` });
+      const numbers = Array.from({ length: maxRun }, (_, offset) => bestStart + offset + 1);
+      warnings.push({
+        id: 'M-SAME-ENDING',
+        name: '같은 종결어미 연속',
+        value: maxRun,
+        message: `같은 종결어미("${bestEnding}")가 ${maxRun}문장 연속됩니다. 걸린 문장: ${describeSentenceNumbers(numbers)}.`,
+        sentenceRange: sentenceRangeOf(numbers),
+      });
     }
 
     if (sentences.length >= 5) {
@@ -64,59 +87,73 @@ export class MetricDetector implements Detector {
     }
 
     const proseParagraphs = ctx.doc.paragraphs.filter((paragraph) => paragraph.sentences.some((sentence) => sentence.visible !== ''));
-    const oneSentence = proseParagraphs.filter((paragraph) => paragraph.sentences.filter((sentence) => sentence.visible !== '').length <= 1).length;
+    const shortNumbers = proseParagraphs.flatMap((paragraph) => {
+      const visible = paragraph.sentences.filter((sentence) => sentence.visible !== '');
+      return visible.length === 1 ? [proseNumber.get(visible[0])!] : [];
+    });
+    const oneSentence = shortNumbers.length;
     const shortRatio = proseParagraphs.length === 0 ? 0 : oneSentence / proseParagraphs.length;
     if (proseParagraphs.length >= SHORT_PARAGRAPH_MIN_PARAGRAPHS && shortRatio >= SHORT_PARAGRAPH_RATIO) {
       warnings.push({
         id: 'M-SHORT-PARAGRAPHS',
         name: '한 문장뿐인 문단',
         value: oneSentence,
-        message: `문단 ${proseParagraphs.length}개 중 ${oneSentence}개가 한 문장입니다. 이어지는 문장을 묶어 두세 문장 문단으로 만듭니다.`,
+        message: `문단 ${proseParagraphs.length}개 중 ${oneSentence}개가 한 문장입니다. 걸린 문장: ${describeSentenceNumbers(shortNumbers)}. 이어지는 문장을 묶어 두세 문장 문단으로 만듭니다.`,
+        sentenceRange: sentenceRangeOf(shortNumbers),
       });
     }
 
-    const dutyParagraphs = ctx.doc.paragraphs.filter((paragraph) => {
+    const dutyNumbers = proseParagraphs.flatMap((paragraph) => {
       const last = paragraph.sentences.filter((sentence) => sentence.visible !== '').pop();
-      return last !== undefined && DUTY_ENDING.test(last.visible);
-    }).length;
-    if (dutyParagraphs >= 2) {
+      return last !== undefined && DUTY_ENDING.test(last.visible) ? [proseNumber.get(last)!] : [];
+    });
+    if (dutyNumbers.length >= 2) {
       warnings.push({
         id: 'M-DUTY-ENDING',
         name: '당위로 끝나는 문단',
-        value: dutyParagraphs,
-        message: `당위로 끝나는 문단이 ${dutyParagraphs}개입니다. 첫 문단만 남기고 나머지는 당위 문장을 문단 앞·중간으로 옮깁니다.`,
+        value: dutyNumbers.length,
+        message: `당위로 끝나는 문단이 ${dutyNumbers.length}개입니다. 걸린 문장: ${describeSentenceNumbers(dutyNumbers)}. 첫 문단만 남기고 나머지는 당위 문장을 문단 앞·중간으로 옮깁니다.`,
+        sentenceRange: sentenceRangeOf(dutyNumbers),
       });
     }
 
-    const openerCount = sentences.filter((sentence) =>
-      SENTENCE_OPENERS.some((opener) => sentence.trimStart().startsWith(opener)),
-    ).length;
+    const openerNumbers = sentences.flatMap((sentence, index) => (isOpenerSentence(sentence) ? [index + 1] : []));
+    const openerCount = openerNumbers.length;
     const openerRatio = openerCount / sentences.length;
     if (openerCount >= 2 && openerRatio > t.openerSentenceRatio) {
       warnings.push({
         id: 'M-OPENER',
         name: '접속사로 시작하는 문장',
         value: round(openerRatio),
-        message: `문장 ${sentences.length}개 중 ${openerCount}개가 "또한", "따라서" 같은 접속사로 시작합니다. 접속사를 지우고 앞 문장과 이어 붙이거나 순서를 바꿉니다.`,
+        message: `문장 ${sentences.length}개 중 ${openerCount}개가 "또한", "따라서" 같은 접속사로 시작합니다. 걸린 문장: ${describeSentenceNumbers(openerNumbers)}. 접속사를 지우고 앞 문장과 이어 붙이거나 순서를 바꿉니다.`,
+        sentenceRange: sentenceRangeOf(openerNumbers),
       });
     }
 
-    const repeated = repeatedNoun(ctx.doc.paragraphs, t.repeatedWordSentences);
+    const repeated = repeatedNoun(ctx.doc.paragraphs, t.repeatedWordSentences, proseNumber);
     if (repeated) {
       warnings.push({
         id: 'M-REPEAT-WORD',
         name: '같은 말 되풀이',
         value: repeated.sentences,
-        message: `한 문단에서 "${repeated.stem}" 같은 말이 ${repeated.sentences}문장에 되풀이됩니다. 두 번째부터는 지시어나 구체적인 예로 바꿉니다.`,
+        message: `한 문단에서 "${repeated.stem}" 같은 말이 ${repeated.sentences}문장에 되풀이됩니다. 걸린 문장: ${describeSentenceNumbers(repeated.numbers)}. 두 번째부터는 지시어나 구체적인 예로 바꿉니다.`,
+        sentenceRange: sentenceRangeOf(repeated.numbers),
       });
     }
     return { spans: [], warnings };
   }
 }
 
+function isOpenerSentence(sentence: string): boolean {
+  const trimmed = sentence.trimStart();
+  if (ORDINAL_OPENERS.some((opener) => trimmed.startsWith(opener))) return ORDINAL_OPENER.test(trimmed);
+  return SENTENCE_OPENERS.some((opener) => trimmed.startsWith(opener));
+}
+
 interface RepeatedNoun {
   stem: string;
   sentences: number;
+  numbers: number[];
 }
 
 function nounStems(sentence: string): string[] {
@@ -130,20 +167,21 @@ function nounStems(sentence: string): string[] {
   return stems;
 }
 
-function repeatedNoun(paragraphs: readonly ParagraphNode[], minSentences: number): RepeatedNoun | null {
+function repeatedNoun(paragraphs: readonly ParagraphNode[], minSentences: number, proseNumber: ReadonlyMap<SentenceNode, number>): RepeatedNoun | null {
   let best: RepeatedNoun | null = null;
   for (const paragraph of paragraphs) {
     const hits = new Map<string, Set<number>>();
-    paragraph.sentences.forEach((sentence, index) => {
-      if (sentence.visible === '') return;
+    for (const sentence of paragraph.sentences) {
+      if (sentence.visible === '') continue;
+      const number = proseNumber.get(sentence)!;
       for (const stem of nounStems(sentence.visible)) {
         const seen = hits.get(stem) ?? new Set<number>();
-        seen.add(index);
+        seen.add(number);
         hits.set(stem, seen);
       }
-    });
+    }
     for (const [stem, seen] of hits) {
-      if (seen.size >= minSentences && (!best || seen.size > best.sentences)) best = { stem, sentences: seen.size };
+      if (seen.size >= minSentences && (!best || seen.size > best.sentences)) best = { stem, sentences: seen.size, numbers: [...seen] };
     }
   }
   return best;

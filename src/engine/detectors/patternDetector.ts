@@ -1,5 +1,6 @@
 import { spanWeight } from '../score';
 import type { PatternSpec } from '../rules/patternSpec';
+import { koreanFormMatches } from '../rules/politeFold';
 import { TaxonomyRuleAdapter } from '../rules/patternAdapter';
 import type { MatchRange, Rule, Severity } from '../types';
 import { type DetectContext, type Detector, type DetectorOutput, toSpan } from './detector';
@@ -15,11 +16,11 @@ export class PatternDetector implements Detector {
   detect(ctx: DetectContext): DetectorOutput {
     const spans = this.compiled.flatMap(({ pattern: p, rule }) => {
       const min = ctx.thresholds.patternMinCount[p.id] ?? p.minCount;
-      const all = rule
-        .find(ctx.doc.text)
-        .filter((m) => withinPatternScope(p, ctx.doc.text, m.start))
-        .filter((m) => !matchesContext(p.excludeContext, ctx.doc.text, m.start, m.end));
-      let hits: MatchRange[];
+      const all = koreanFormMatches(rule, ctx.doc.matchText)
+        .filter((m) => !matchesContext(p.excludeContext, ctx.doc.matchText, m.start, m.end))
+        .map((m) => ({ ...ctx.doc.originalRange(m.start, m.end), display: ctx.doc.matchText.slice(m.start, m.end) }))
+        .filter((m) => withinPatternScope(p, ctx, m.start));
+      let hits: (MatchRange & { display: string })[];
       if (p.scope === 'paragraph') {
         hits = ctx.doc.paragraphs.flatMap((para) => {
           const inPara = all.filter((m) => m.start >= para.start && m.start < para.end);
@@ -29,7 +30,7 @@ export class PatternDetector implements Detector {
         hits = all.length >= min ? all : [];
       }
       const severity: Severity = p.escalatingSeverity?.find((s) => hits.length >= s.atLeast)?.severity ?? p.severity;
-      return hits.map((m) => toSpan(rule, m.start, m.end, ctx, spanWeight({ source: 'pattern', severity }), severity));
+      return hits.map((m) => toSpan(rule, m.start, m.end, ctx, spanWeight({ source: 'pattern', severity }), severity, m.display));
     });
     return { spans, warnings: [] };
   }
@@ -51,10 +52,17 @@ function matchesContext(source: string | undefined, text: string, start: number,
   return compiledExclude(source).test(text.slice(Math.max(0, start - EXCLUDE_CONTEXT_CHARS), end + EXCLUDE_CONTEXT_CHARS));
 }
 
-function withinPatternScope(pattern: PatternSpec, text: string, start: number): boolean {
-  if (pattern.positionFrom !== undefined && start < text.length * pattern.positionFrom) return false;
+function withinPatternScope(pattern: PatternSpec, ctx: DetectContext, start: number): boolean {
+  if (pattern.positionFrom !== undefined) {
+    const prose = ctx.doc.proseSentences();
+    const sentence = ctx.doc.sentenceAt(start);
+    const index = sentence === undefined ? -1 : prose.indexOf(sentence);
+    const sentenceRatio = index / Math.max(1, prose.length - 1);
+    const charRatio = start / Math.max(1, ctx.doc.text.length);
+    if (index < 0 || (sentenceRatio < pattern.positionFrom && charRatio < pattern.positionFrom)) return false;
+  }
   if (!pattern.requiresSentenceStart) return true;
   let before = start - 1;
-  while (before >= 0 && (text[before] === ' ' || text[before] === '\t')) before--;
-  return before < 0 || /[.!?\n]/.test(text[before]);
+  while (before >= 0 && (ctx.doc.text[before] === ' ' || ctx.doc.text[before] === '\t')) before--;
+  return before < 0 || /[.!?\n]/.test(ctx.doc.text[before]);
 }

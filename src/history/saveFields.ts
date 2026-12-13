@@ -3,8 +3,8 @@ import { MAX_MEMO_LENGTH, MAX_TITLE_LENGTH, type CheckDraft } from './checkModel
 export type SaveFieldProblem = 'title' | 'memo' | null;
 
 export function saveFieldProblem(title: string, memo: string): SaveFieldProblem {
-  if (title.length > MAX_TITLE_LENGTH) return 'title';
-  if (memo.length > MAX_MEMO_LENGTH) return 'memo';
+  if ([...title].length > MAX_TITLE_LENGTH) return 'title';
+  if ([...memo].length > MAX_MEMO_LENGTH) return 'memo';
   return null;
 }
 

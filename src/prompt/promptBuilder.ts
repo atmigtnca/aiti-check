@@ -1,3 +1,4 @@
+import { spanGroups } from '../engine/overlaps';
 import type { AnalysisResult } from '../engine/pipeline';
 import type { DocumentWarning, Genre, Span } from '../engine/types';
 
@@ -12,7 +13,7 @@ export interface FixItem {
   sentenceText: string;
   expression: string;
   ruleName: string;
-  prescription: string;
+  prescriptions: readonly string[];
   points: number;
 }
 
@@ -42,6 +43,7 @@ export interface RewritePrompt {
   preserveRules: string[];
   warnings: DocumentWarning[];
   items: FixItem[];
+  ignoredCount: number;
   original: string;
 }
 
@@ -58,6 +60,7 @@ export class PromptBuilder {
   private preserveRules?: string[];
   private warnings?: DocumentWarning[];
   private items?: FixItem[];
+  private ignoredCount?: number;
   private original?: string;
 
   forTarget(target: Target): this {
@@ -84,6 +87,10 @@ export class PromptBuilder {
     this.items = items;
     return this;
   }
+  withIgnoredCount(count: number): this {
+    this.ignoredCount = count;
+    return this;
+  }
   withOriginal(text: string): this {
     this.original = text;
     return this;
@@ -108,35 +115,39 @@ export class PromptBuilder {
       preserveRules: this.preserveRules!,
       warnings: this.warnings ?? [],
       items: this.items!,
+      ignoredCount: this.ignoredCount ?? 0,
       original: this.original!,
     };
   }
 }
 
 export function fixItemsFrom(result: AnalysisResult, ignored: ReadonlySet<string> = new Set()): FixItem[] {
-  const items = new Map<string, FixItem>();
+  const items: FixItem[] = [];
   for (const sentence of result.doc.sentences()) {
-    for (const span of sentence.spans()) {
-      if (ignored.has(spanKey(span))) continue;
-      const key = `${sentence.index}:${span.ruleId}`;
-      const prev = items.get(key);
-      if (prev) {
-        prev.points += span.weight;
-        if (!prev.expression.split(' / ').includes(span.text)) prev.expression += ` / ${span.text}`;
-      } else {
-        items.set(key, {
-          sentence: sentence.index,
-          sentenceText: sentence.text,
-          expression: span.text,
-          ruleId: span.ruleId,
-          ruleName: `${span.ruleId} ${span.name}`,
-          prescription: span.prescription,
-          points: span.weight,
-        });
+    const spans = sentence.spans().filter((span) => !ignored.has(spanKey(span)));
+    for (const group of spanGroups(spans)) {
+      const labels: string[] = [];
+      const prescriptions: string[] = [];
+      const expressions: string[] = [];
+      for (const span of group.members) {
+        const label = `${span.ruleId} ${span.name}`;
+        if (!labels.includes(label)) labels.push(label);
+        const prescription = span.prescription.trim();
+        if (prescription !== '' && !prescriptions.includes(prescription)) prescriptions.push(prescription);
+        if (!expressions.includes(span.text)) expressions.push(span.text);
       }
+      items.push({
+        sentence: sentence.index,
+        sentenceText: sentence.text,
+        expression: expressions.join(' / '),
+        ruleId: group.leader.ruleId,
+        ruleName: labels.join(' · '),
+        prescriptions,
+        points: group.leader.weight,
+      });
     }
   }
-  return [...items.values()];
+  return items;
 }
 
 export function fixGroups(items: FixItem[]): FixGroup[] {

@@ -79,9 +79,9 @@ describe('PromptBuilder', () => {
     ).render();
     expect(result.warnings.map((warning) => warning.id)).toContain('M-SAME-ENDING');
     expect(out).toContain('[문서 전체]');
-    expect(out).toContain('- 같은 종결어미 연속: 같은 종결어미가 4문장 연속됩니다. 연속된 문장의 끝을 서로 다른 어미로 바꿉니다. 뜻과 말투는 그대로 둡니다.');
+    expect(out).toContain('- 같은 종결어미 연속: 같은 종결어미("니다")가 4문장 연속됩니다. 걸린 문장: 1~4번째. 연속된 문장의 끝을 서로 다른 어미로 바꿉니다. 뜻과 말투는 그대로 둡니다.');
     expect(out.indexOf('[문서 전체]')).toBeLessThan(out.indexOf('[고칠 곳]'));
-    expect(out).toContain('- [문서 전체]의 지시를 함께 반영했는가');
+    expect(out).toContain('- [문서 전체]의 지시를 반영했는가');
   });
 
   it('문장별 지적 없이 문서 경고만 있으면 그대로 돌려주라고 하지 않는다', () => {
@@ -91,7 +91,7 @@ describe('PromptBuilder', () => {
     expect(result.warnings.map((warning) => warning.id)).toContain('M-SAME-ENDING');
     const out = promptFor(repeated);
     expect(out).toContain('[고칠 곳] 문장별로 표시된 곳이 없습니다.');
-    expect(out).toContain('- 문장별로 고칠 곳은 없습니다. 위 [문서 전체] 지시만 반영해 고쳐 주세요.');
+    expect(out).toContain('- 위 [문서 전체] 지시만 반영해 고쳐 주세요.');
     expect(out).toContain('- 같은 종결어미 연속:');
     expect(out).not.toContain('글을 그대로 돌려주세요');
   });
@@ -103,7 +103,7 @@ describe('PromptBuilder', () => {
     expect(fixItemsFrom(result)).toHaveLength(0);
     const out = promptFor(clean);
     expect(out).toContain('[고칠 곳] 문장별로 표시된 곳이 없습니다.');
-    expect(out).toContain('- 표시된 곳이 없습니다. 글을 그대로 돌려주세요.');
+    expect(out).toContain('- 글을 그대로 돌려주세요.');
     expect(out).not.toContain('[문서 전체]');
   });
 

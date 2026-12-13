@@ -12,15 +12,20 @@ export interface MarkupScan {
 }
 
 const INLINE_CODE_RUN = '`';
-const HTML_COMMENT = /<!--[\s\S]*?-->/g;
-const HTML_TAG = /<\/?[A-Za-z][^<>\n]{0,200}>/g;
+const HTML_TAG_NAME_START = /[A-Za-z]/;
+const HTML_TAG_LIMIT = 2000;
+const CODE_ELEMENT_OPEN = /<(pre|code|script|style|template|textarea)\b[^<>]*>/gi;
 const IMAGE = /!\[[^\]\n]*\]\([^)\n]*\)/g;
-const LINK_TARGET = /\]\([^)\n]*\)/g;
+const LINK_TARGET_FALLBACK = /\]\([^)\n]*\)/g;
 const REFERENCE_TARGET = /\]\[[^\]\n]*\]/g;
 const BARE_URL = /https?:\/\/[^\s<>()[\]\"'`]+/g;
+const BARE_WWW = /www\.(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}[^\s<>()[\]\"'`\u1100-\u11FF\u3130-\u318F\uAC00-\uD7A3]*/gi;
+const FOOTNOTE_REF = /\[\^[^\]\n]{1,60}\]/g;
 const REFERENCE_LINE = /^ {0,3}\[[^\]\n]+\]:[ \t]*\S[^\n]*$/;
+const REFERENCE_TITLE_LINE = /^[ \t]*(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\))[ \t]*$/;
 const TABLE_ROW = /^ {0,3}\|.*$/;
 const TABLE_DELIMITER = /^ {0,3}:?-{3,}:?(?:[ \t]*\|[ \t]*:?-{3,}:?)+[ \t]*$/;
+const TABLE_DELIMITER_CELL = /^:?-+:?$/;
 const THEMATIC_BREAK = /^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$/;
 const SETEXT_UNDERLINE = /^ {0,3}(?:=+|-{2,})[ \t]*$/;
 const FRONT_MATTER = /^---\n[\s\S]*?\n---(?:\n|$)/gm;
@@ -28,13 +33,32 @@ const FENCE_HEAD = /^ {0,3}(`{3,}|~{3,})/;
 const LIST_OR_HEADING = /^(?:[-*+]\s|\d{1,9}[.)]\s|#{1,6}[ \t])/;
 
 const MARKERS = [
+  /^[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+\[[ xX]\](?=[ \t]|$)/gm,
   /^[ \t]*(?:>[ \t]?)+/gm,
   /^ {0,3}#{1,6}[ \t]+/gm,
-  /^[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+/gm,
-  /\*\*|__|~~|\*/g,
+  /^[ \t]*(?:[-*+]|\d{1,3}[.)])(?:[ \t]+|$)/gm,
+  /==|\*\*|__|~~|\*/g,
   /[[\]]/g,
 ];
 const ESCAPES = /\\([\\`*_{}[\]()#+\-.!>~|])/g;
+const LINE_BREAK_TAG = /^<br[ \t]*\/?>$/i;
+const NAMED_ENTITIES: Record<string, string> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: ' ',
+  middot: '\u00b7',
+  hellip: '\u2026',
+  mdash: '\u2014',
+  ndash: '\u2013',
+  lsquo: '\u2018',
+  rsquo: '\u2019',
+  ldquo: '\u201c',
+  rdquo: '\u201d',
+};
+const ENTITY = /&(?:#(\d{1,7})|#[xX]([0-9a-fA-F]{1,6})|([a-zA-Z]{2,8}));/g;
 
 interface SourceLine {
   readonly start: number;
@@ -114,11 +138,282 @@ function indentation(content: string): { columns: number; offset: number } {
   return { columns, offset };
 }
 
+function htmlTagEnd(text: string, start: number): number {
+  let cursor = start + 1;
+  if (text[cursor] === '/') cursor++;
+  if (!HTML_TAG_NAME_START.test(text[cursor] ?? '')) return -1;
+  let quote = '';
+  while (cursor < text.length && cursor - start <= HTML_TAG_LIMIT) {
+    const char = text[cursor];
+    if (quote !== '') {
+      if (char === quote) quote = '';
+    } else if (char === '"' || char === "'") {
+      quote = char;
+    } else if (char === '>') {
+      return cursor + 1;
+    } else if (char === '<' || (char === '\n' && text[cursor + 1] === '\n')) {
+      return -1;
+    }
+    cursor++;
+  }
+  return -1;
+}
+
+function htmlTagRanges(text: string): MarkupRange[] {
+  const out: MarkupRange[] = [];
+  let index = text.indexOf('<');
+  while (index !== -1) {
+    const end = htmlTagEnd(text, index);
+    if (end === -1) {
+      index = text.indexOf('<', index + 1);
+      continue;
+    }
+    out.push({ start: index, end, kind: 'html' });
+    index = text.indexOf('<', end);
+  }
+  return out;
+}
+
+function codeElementRanges(text: string): MarkupRange[] {
+  const out: MarkupRange[] = [];
+  let cursor = 0;
+  for (const match of text.matchAll(CODE_ELEMENT_OPEN)) {
+    const start = match.index ?? 0;
+    if (start < cursor) continue;
+    const tagEnd = start + match[0].length;
+    const close = new RegExp(`</${match[1]}\\s*>`, 'i').exec(text.slice(tagEnd));
+    const end = close === null ? text.length : tagEnd + close.index + close[0].length;
+    out.push({ start, end, kind: 'code' });
+    cursor = end;
+  }
+  return out;
+}
+
+function linkTargetRanges(text: string): MarkupRange[] {
+  const out: MarkupRange[] = [];
+  let cursor = 0;
+  for (;;) {
+    const start = text.indexOf('](', cursor);
+    if (start === -1) return out;
+    let pos = start + 2;
+    while (text[pos] === ' ' || text[pos] === '\t') pos++;
+    if (text[pos] === '<') {
+      const angleEnd = text.indexOf('>', pos + 1);
+      const newlineAt = text.indexOf('\n', pos + 1);
+      if (angleEnd === -1 || (newlineAt !== -1 && newlineAt < angleEnd)) {
+        cursor = start + 2;
+        continue;
+      }
+      pos = angleEnd + 1;
+    } else {
+      let depth = 0;
+      while (pos < text.length) {
+        const char = text[pos];
+        if (char === '\\' && pos + 1 < text.length) {
+          pos += 2;
+          continue;
+        }
+        if (char === '(') depth++;
+        else if (char === ')') {
+          if (depth === 0) break;
+          depth--;
+        } else if (/\s/.test(char)) break;
+        pos++;
+      }
+    }
+    let probe = pos;
+    while (text[probe] === ' ' || text[probe] === '\t') probe++;
+    const titleOpen = text[probe];
+    if (titleOpen === '"' || titleOpen === "'") {
+      const titleEnd = text.indexOf(titleOpen, probe + 1);
+      const newlineAt = text.indexOf('\n', probe + 1);
+      if (titleEnd !== -1 && (newlineAt === -1 || newlineAt > titleEnd)) {
+        pos = titleEnd + 1;
+        while (text[pos] === ' ' || text[pos] === '\t') pos++;
+      }
+    } else if (titleOpen === '(') {
+      const titleEnd = text.indexOf(')', probe + 1);
+      const newlineAt = text.indexOf('\n', probe + 1);
+      if (titleEnd !== -1 && (newlineAt === -1 || newlineAt > titleEnd)) {
+        pos = titleEnd + 1;
+        while (text[pos] === ' ' || text[pos] === '\t') pos++;
+      }
+    }
+    if (text[pos] === ')') {
+      out.push({ start, end: pos + 1, kind: 'link' });
+      cursor = pos + 1;
+    } else {
+      LINK_TARGET_FALLBACK.lastIndex = start;
+      const fallback = LINK_TARGET_FALLBACK.exec(text);
+      if (fallback !== null && fallback.index === start) {
+        out.push({ start, end: start + fallback[0].length, kind: 'link' });
+        cursor = start + fallback[0].length;
+      } else {
+        cursor = start + 2;
+      }
+    }
+  }
+}
+
+const BARE_URL_TRAILING = /[.,:;!?]+$/;
+
+function bareUrlRanges(text: string): MarkupRange[] {
+  const out: MarkupRange[] = [];
+  for (const match of text.matchAll(BARE_URL)) {
+    const start = match.index ?? 0;
+    const trimmed = match[0].replace(BARE_URL_TRAILING, '');
+    if (trimmed.endsWith('://')) continue;
+    out.push({ start, end: start + trimmed.length, kind: 'link' });
+  }
+  for (const match of text.matchAll(BARE_WWW)) {
+    const start = match.index ?? 0;
+    if (start > 0 && /[A-Za-z0-9.\-]/.test(text[start - 1])) continue;
+    const trimmed = match[0].replace(BARE_URL_TRAILING, '');
+    out.push({ start, end: start + trimmed.length, kind: 'link' });
+  }
+  return out;
+}
+
 function rangesOf(text: string, pattern: RegExp, kind: MarkupKind): MarkupRange[] {
   const out: MarkupRange[] = [];
   for (const match of text.matchAll(pattern)) {
     const start = match.index ?? 0;
     out.push({ start, end: start + match[0].length, kind });
+  }
+  return out;
+}
+
+function entityCharacter(decimal?: string, hex?: string, name?: string): string | undefined {
+  if (name !== undefined) return NAMED_ENTITIES[name];
+  const code = decimal !== undefined ? Number.parseInt(decimal, 10) : Number.parseInt(hex ?? '', 16);
+  if (!Number.isInteger(code) || code <= 0 || code > 0x10ffff) return undefined;
+  return String.fromCodePoint(code);
+}
+
+function decodeEntities(text: string): string {
+  return text.replace(ENTITY, (whole: string, decimal?: string, hex?: string, name?: string) => entityCharacter(decimal, hex, name) ?? whole);
+}
+
+function htmlCommentRanges(text: string): MarkupRange[] {
+  const out: MarkupRange[] = [];
+  let cursor = 0;
+  for (;;) {
+    const start = text.indexOf('<!--', cursor);
+    if (start === -1) return out;
+    const close = text.indexOf('-->', start + 2);
+    if (close === -1) {
+      out.push({ start, end: text.length, kind: 'html' });
+      return out;
+    }
+    out.push({ start, end: close + 3, kind: 'html' });
+    cursor = close + 3;
+  }
+}
+
+export interface MatchProjection {
+  readonly text: string;
+  readonly origin: readonly number[] | undefined;
+}
+
+export function matchProjection(text: string, hidden: readonly MarkupRange[]): MatchProjection {
+  let decoded = '';
+  const origin: number[] = [];
+  let cursor = 0;
+  let changed = false;
+  const appendFrom = (from: number, to: number) => {
+    decoded += text.slice(from, to);
+    for (let index = from; index < to; index++) origin.push(index);
+  };
+  for (const match of text.matchAll(ENTITY)) {
+    const start = match.index;
+    const character = entityCharacter(match[1], match[2], match[3]);
+    if (character === undefined || intersectHidden(hidden, start, start + 1)) continue;
+    appendFrom(cursor, start);
+    for (let index = 0; index < character.length; index++) origin.push(start);
+    decoded += character;
+    cursor = start + match[0].length;
+    changed = true;
+  }
+  if (!changed) return { text, origin: undefined };
+  appendFrom(cursor, text.length);
+  origin.push(text.length);
+  return { text: decoded, origin };
+}
+
+function splitTableRow(content: string): string[] {
+  const cells: string[] = [];
+  let cell = '';
+  for (let index = 0; index < content.length; index++) {
+    const char = content[index];
+    if (char === '\\' && content[index + 1] === '|') {
+      cell += '|';
+      index++;
+      continue;
+    }
+    if (char === '|') {
+      cells.push(cell);
+      cell = '';
+      continue;
+    }
+    cell += char;
+  }
+  cells.push(cell);
+  const trimmed = content.trim();
+  if (trimmed.startsWith('|') && cells[0]?.trim() === '') cells.shift();
+  if (trimmed.endsWith('|') && !trimmed.endsWith('\\|') && cells[cells.length - 1]?.trim() === '') cells.pop();
+  return cells;
+}
+
+function hasUnescapedPipe(content: string): boolean {
+  for (let index = 0; index < content.length; index++) {
+    if (content[index] === '\\' && content[index + 1] === '|') index++;
+    else if (content[index] === '|') return true;
+  }
+  return false;
+}
+
+function isTableDelimiter(content: string, headerCellCount: number): boolean {
+  if (headerCellCount < 2 && !hasUnescapedPipe(content)) return false;
+  const cells = splitTableRow(content);
+  return cells.length === headerCellCount && cells.every((cell) => TABLE_DELIMITER_CELL.test(cell.trim()));
+}
+
+function tableRanges(text: string, lines: readonly SourceLine[]): MarkupRange[] {
+  const out: MarkupRange[] = [];
+  let index = 0;
+  while (index + 1 < lines.length) {
+    const header = lines[index];
+    const headerContent = text.slice(header.contentStart, header.end);
+    const delimiter = lines[index + 1];
+    const delimiterContent = text.slice(delimiter.contentStart, delimiter.end);
+    const headerCells = splitTableRow(headerContent);
+    const headerIsDelimiter = headerCells.length > 0 && headerCells.every((cell) => TABLE_DELIMITER_CELL.test(cell.trim()));
+    if (headerContent.trim() === '' || headerIsDelimiter || !isTableDelimiter(delimiterContent, headerCells.length)) {
+      index++;
+      continue;
+    }
+    out.push({ start: header.contentStart, end: header.end, kind: 'table' });
+    out.push({ start: delimiter.contentStart, end: delimiter.end, kind: 'table' });
+    index += 2;
+    while (index < lines.length) {
+      const row = lines[index];
+      const rowContent = text.slice(row.contentStart, row.end);
+      if (rowContent.trim() === '' || !hasUnescapedPipe(rowContent)) break;
+      out.push({ start: row.contentStart, end: row.end, kind: 'table' });
+      index++;
+    }
+  }
+  return out;
+}
+
+function referenceTitleRanges(text: string, lines: readonly SourceLine[]): MarkupRange[] {
+  const out: MarkupRange[] = [];
+  for (let index = 0; index + 1 < lines.length; index++) {
+    const content = text.slice(lines[index].contentStart, lines[index].end);
+    if (!REFERENCE_LINE.test(content)) continue;
+    const next = lines[index + 1];
+    const title = text.slice(next.contentStart, next.end);
+    if (REFERENCE_TITLE_LINE.test(title)) out.push({ start: next.contentStart, end: next.end, kind: 'link' });
   }
   return out;
 }
@@ -151,6 +446,71 @@ function fencedBlocks(text: string, lines: readonly SourceLine[]): MarkupRange[]
     open = { start: line.start, close: new RegExp('^ {0,3}' + fence + '{' + head[1].length + ',}[ \\t]*$') };
   }
   if (open) out.push({ start: open.start, end: text.length, kind: 'code' });
+  return out;
+}
+
+const MATH_ENVIRONMENTS: Record<string, true> = {
+  equation: true,
+  'equation*': true,
+  align: true,
+  'align*': true,
+  gather: true,
+  'gather*': true,
+  multline: true,
+  'multline*': true,
+  displaymath: true,
+  math: true,
+};
+const PARAGRAPH_GAP = /\n[ \t]*\n/;
+
+interface MathOpener {
+  readonly start: number;
+  readonly openerEnd: number;
+  readonly closer: string;
+}
+
+function mathEnvironmentOpener(text: string, cursor: number): MathOpener | undefined {
+  let at = text.indexOf('\\begin{', cursor);
+  while (at !== -1) {
+    const nameEnd = text.indexOf('}', at + 7);
+    if (nameEnd === -1) return undefined;
+    const name = text.slice(at + 7, nameEnd);
+    if (MATH_ENVIRONMENTS[name] === true) return { start: at, openerEnd: nameEnd + 1, closer: '\\end{' + name + '}' };
+    at = text.indexOf('\\begin{', nameEnd + 1);
+  }
+  return undefined;
+}
+
+function unescapedDoubleDollar(text: string, cursor: number): number {
+  let at = text.indexOf('$$', cursor);
+  while (at !== -1 && text[at - 1] === '\\') at = text.indexOf('$$', at + 2);
+  return at;
+}
+
+function mathRanges(text: string): MarkupRange[] {
+  const out: MarkupRange[] = [];
+  let cursor = 0;
+  while (cursor < text.length) {
+    const openers: MathOpener[] = [];
+    const dollar = unescapedDoubleDollar(text, cursor);
+    if (dollar !== -1) openers.push({ start: dollar, openerEnd: dollar + 2, closer: '$$' });
+    const paren = text.indexOf('\\(', cursor);
+    if (paren !== -1) openers.push({ start: paren, openerEnd: paren + 2, closer: '\\)' });
+    const bracket = text.indexOf('\\[', cursor);
+    if (bracket !== -1) openers.push({ start: bracket, openerEnd: bracket + 2, closer: '\\]' });
+    const environment = mathEnvironmentOpener(text, cursor);
+    if (environment !== undefined) openers.push(environment);
+    if (openers.length === 0) return out;
+    openers.sort((left, right) => left.start - right.start);
+    const opener = openers[0];
+    const close = text.indexOf(opener.closer, opener.openerEnd);
+    if (close === -1 || PARAGRAPH_GAP.test(text.slice(opener.openerEnd, close))) {
+      cursor = opener.openerEnd;
+      continue;
+    }
+    out.push({ start: opener.start, end: close + opener.closer.length, kind: 'code' });
+    cursor = close + opener.closer.length;
+  }
   return out;
 }
 
@@ -217,15 +577,20 @@ export function scanMarkup(text: string): MarkupScan {
     ...fencedBlocks(text, lines),
     ...inlineCodeSpans(text),
     ...indentedBlocks(text, lines),
-    ...rangesOf(text, HTML_COMMENT, 'html'),
-    ...rangesOf(text, HTML_TAG, 'html'),
+    ...htmlCommentRanges(text),
+    ...htmlTagRanges(text),
+    ...codeElementRanges(text),
     ...rangesOf(text, IMAGE, 'link'),
-    ...rangesOf(text, LINK_TARGET, 'link'),
+    ...linkTargetRanges(text),
     ...rangesOf(text, REFERENCE_TARGET, 'link'),
-    ...rangesOf(text, BARE_URL, 'link'),
+    ...rangesOf(text, FOOTNOTE_REF, 'link'),
+    ...bareUrlRanges(text),
+    ...mathRanges(text),
     ...lineRanges(text, lines, REFERENCE_LINE, 'link'),
+    ...referenceTitleRanges(text, lines),
     ...lineRanges(text, lines, TABLE_ROW, 'table'),
     ...lineRanges(text, lines, TABLE_DELIMITER, 'table'),
+    ...tableRanges(text, lines),
     ...lineRanges(text, lines, THEMATIC_BREAK, 'meta'),
     ...lineRanges(text, lines, SETEXT_UNDERLINE, 'meta'),
     ...rangesOf(text, FRONT_MATTER, 'meta'),
@@ -234,8 +599,10 @@ export function scanMarkup(text: string): MarkupScan {
   return { hidden, hasMarkup: markers || hidden.length > 0 };
 }
 
+const ATX_CLOSING = /^([ \t]{0,3}#{1,6}[ \t]+.*?)[ \t]+#+[ \t]*$/gm;
+
 export function stripMarkupMarkers(text: string): string {
-  return MARKERS.reduce((acc, pattern) => acc.replace(pattern, ''), text).replace(ESCAPES, '$1');
+  return MARKERS.reduce((acc, pattern) => acc.replace(pattern, ''), text.replace(ATX_CLOSING, '$1')).replace(ESCAPES, '$1');
 }
 
 export function intersectHidden(hidden: readonly MarkupRange[], start: number, end: number): boolean {
@@ -259,8 +626,9 @@ export function visibleSlice(text: string, start: number, end: number, hidden: r
     if (range.end <= cursor) continue;
     if (range.start >= end) break;
     if (range.start > cursor) visible += text.slice(cursor, range.start);
+    if (LINE_BREAK_TAG.test(text.slice(range.start, range.end))) visible += ' ';
     cursor = Math.max(cursor, range.end);
   }
   if (cursor < end) visible += text.slice(cursor, end);
-  return stripMarkupMarkers(visible).replace(/\s+/g, ' ').trim();
+  return decodeEntities(stripMarkupMarkers(visible)).replace(/\s+/g, ' ').trim();
 }

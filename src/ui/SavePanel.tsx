@@ -10,11 +10,13 @@ import { useCheckRepository } from '../history/useChecks';
 import { useAnalysisState } from '../state/useAnalysisStore';
 import { useConnection } from '../state/useConnection';
 import { SaveFields } from './SaveFields';
+import { useToast } from './toast';
 
 export function SavePanel({ result }: { result: AnalysisResult | null }) {
   const { status, user } = useAuthState();
   const state = useAnalysisState();
   const repository = useCheckRepository();
+  const { notify } = useToast();
   const [pending, setPending] = useState(false);
   const [saved, setSaved] = useState<{ id: string; result: AnalysisResult } | null>(null);
   const alreadySaved = saved !== null && saved.result === result;
@@ -28,7 +30,11 @@ export function SavePanel({ result }: { result: AnalysisResult | null }) {
   const metadataMessage = saveFieldMessage(problem);
 
   if (status !== 'signedIn' || !user) {
-    return <p className="muted">로그인하면 저장할 수 있습니다.</p>;
+    return (
+      <Link className="btn btn--secondary" to="/login">
+        로그인하고 기록 저장
+      </Link>
+    );
   }
 
   const uid = user.uid;
@@ -42,6 +48,7 @@ export function SavePanel({ result }: { result: AnalysisResult | null }) {
       setSaved({ id: record.id, result });
       setTitle('');
       setMemo('');
+      notify('기록을 저장했습니다.');
     } catch (caught) {
       setError(describeCheckError(caught));
     } finally {
@@ -65,7 +72,7 @@ export function SavePanel({ result }: { result: AnalysisResult | null }) {
       <div className="row">
         <button
           type="button"
-          className="primary"
+          className="btn btn--secondary"
           onClick={() => void save()}
           disabled={pending || tooLong || metadataInvalid || !result || alreadySaved || offline}
         >
@@ -73,7 +80,10 @@ export function SavePanel({ result }: { result: AnalysisResult | null }) {
         </button>
         {alreadySaved && saved && (
           <span>
-            <span className="good">저장됨</span> · <Link to={`/me/${saved.id}`}>내 기록에서 보기</Link>
+            <span className="good">저장됨</span> ·{' '}
+            <Link className="save-link" to={`/me/${saved.id}`}>
+              내 기록에서 보기
+            </Link>
           </span>
         )}
       </div>

@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { CopyIcon } from './icons';
 import { INTENSITIES, type Intensity, TARGETS, type Target } from '../prompt/promptBuilder';
 import { rewritePrompt } from '../prompt/rewritePrompt';
 import type { AnalysisState } from '../state/analysisStore';
@@ -20,8 +21,10 @@ export function PromptPanel({ state }: { state: AnalysisState }) {
     });
 
   return (
-    <section className="card">
-      <h2>고쳐 쓰기 프롬프트</h2>
+    <section className="panel panel--prompt" aria-label="프롬프트 만들기">
+      <div className="panel-head">
+        <h2 id="prompt-title">고쳐 쓰기 프롬프트</h2>
+      </div>
       <div className="row">
         <label>
           대상{' '}
@@ -39,15 +42,11 @@ export function PromptPanel({ state }: { state: AnalysisState }) {
             ))}
           </select>
         </label>
-        <button type="button" onClick={() => void copy()}>
-          {copyStatus?.tone === 'good' ? '복사됨' : '복사'}
+        <button type="button" className="btn btn--primary" onClick={() => void copy()}>
+          <CopyIcon size={16} />
+          {copyStatus?.tone === 'good' ? '복사됨' : '프롬프트 복사'}
         </button>
       </div>
-      {copyStatus && (
-        <p role={copyStatus.tone === 'warn' ? 'alert' : 'status'} className={copyStatus.tone}>
-          {copyStatus.text}
-        </p>
-      )}
       <textarea className="prompt" readOnly value={prompt} rows={14} aria-label="고쳐 쓰기 프롬프트" />
     </section>
   );

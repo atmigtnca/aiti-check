@@ -21,11 +21,13 @@ test('걸린 항목을 규칙과 수준으로 걸러 보고 조건을 지운다'
   await page.getByLabel('수준').selectOption('conditional');
   await expect(page.getByTestId('hit-filter-summary')).toContainText('지금 조건 1곳');
   await expect(rows).toHaveCount(1);
-  await expect(rows).toContainText('AST-28');
+  await expect(rows).toContainText('도전을 해결하다');
+  await expect(rows).not.toContainText('AST-28');
 
   await page.getByLabel('수준').selectOption('priority');
   await expect(rows).toHaveCount(1);
-  await expect(rows).toContainText('WEB-079');
+  await expect(rows).toContainText('~에 있어서');
+  await expect(rows).not.toContainText('WEB-079');
 
   await page.getByLabel('규칙').selectOption('AST-28');
   await expect(page.getByTestId('hit-filter-empty')).toContainText('이 조건에 맞는 지적이 없습니다.');
@@ -44,7 +46,7 @@ test('걸린 항목을 규칙과 수준으로 걸러 보고 조건을 지운다'
   await expect(rows).toHaveCount(2);
   await page.getByLabel('수준').selectOption('conditional');
   await expect(rows).toHaveCount(1);
-  await expect(rows).toContainText('AST-28');
+  await expect(rows).toContainText('도전을 해결하다');
 });
 
 test('360px에서도 거르개 조작부가 잘리지 않고 44px를 지킨다', async ({ page }) => {

@@ -47,7 +47,7 @@ describe('Markdown 보고서 표', () => {
     const result = analyze('그는 갑니다. 그는 봅니다. 그는 잡니다. 그는 먹습니다.');
     const md = new MarkdownReportExport(result).render();
     expect(md).toContain('## 문서 경고');
-    expect(md).toContain('같은 종결어미 연속: 같은 종결어미가 4문장 연속됩니다. 연속된 문장의 끝을 서로 다른 어미로 바꿉니다. 뜻과 말투는 그대로 둡니다.');
+    expect(md).toContain('같은 종결어미 연속: 같은 종결어미("니다")가 4문장 연속됩니다. 걸린 문장: 1~4번째. 연속된 문장의 끝을 서로 다른 어미로 바꿉니다. 뜻과 말투는 그대로 둡니다.');
   });
 
   it('걸린 곳이 없으면 먼저 고칠 문장 절을 넣지 않는다', () => {
@@ -62,6 +62,25 @@ describe('Markdown 보고서 표', () => {
     const md = new MarkdownReportExport(result).render();
     expect(md).toContain('표\\|안 줄');
     expect(md.split('\n').filter((line) => line.startsWith('| 1 |'))).toHaveLength(1);
+  });
+
+  it('표 구분선 바로 아래에 첫 행이 붙고 본문 절은 빈 줄로 나뉜다', () => {
+    const md = new MarkdownReportExport(analyze('이 문제에 있어 중요하다. 설계에 있어서 핵심이다.')).render();
+    const lines = md.split('\n');
+    const separator = lines.findIndex((line) => line.startsWith('| ---'));
+    expect(lines[separator + 1]).toMatch(/^\| \d/);
+    expect(lines[separator + 2]).toMatch(/^\| \d/);
+    const section = lines.findIndex((line) => line.startsWith('## 먼저 고칠 문장'));
+    expect(section).toBeGreaterThan(separator);
+    expect(lines[section - 1]).toBe('');
+    expect(lines[section - 2]).toMatch(/^\|/);
+  });
+
+  it('걸린 곳이 없으면 빈 안내 행도 구분선 바로 아래에 붙는다', () => {
+    const md = new MarkdownReportExport(analyze('좋은 날이다.')).render();
+    const lines = md.split('\n');
+    const separator = lines.findIndex((line) => line.startsWith('| ---'));
+    expect(lines[separator + 1]).toBe('| - | - | - | 걸린 곳이 없습니다 |');
   });
 
   it('규칙별 감점과 모두 고친 뒤 점수를 적는다', () => {
@@ -88,6 +107,32 @@ describe('Markdown 보고서 표', () => {
     expect(md).toContain('## 규칙별 감점');
     expect(md).toContain('- WEB-079 ~에 있어서: 3곳 6점');
     expect(md).not.toContain('- A-3 ');
+  });
+
+  it('무시한 지적을 빼면 보고서 머리에 무시 수와 되살린 점수를 적는다', () => {
+    const result = analyze('이 문제에 있어 중요하다. 설계에 있어서 핵심이다. 운영에 있어 필요하다.');
+    const ignored = new Set(result.spans.filter((span) => span.ruleId === 'A-3').map(spanKey));
+    const md = new MarkdownReportExport(result, null, ignored).render();
+    expect(md).toContain(
+      `- 무시한 지적: 3곳 뺌 · 모두 되살리면 걸린 곳 ${result.spans.length}개·${result.score.per100}점(${result.score.grade})`,
+    );
+    expect(md.indexOf('- 무시한 지적:')).toBeGreaterThan(md.indexOf('- 걸린 곳:'));
+  });
+
+  it('무시한 지적이 없으면 보고서 머리에 무시 줄을 넣지 않는다', () => {
+    const result = analyze('이 문제에 있어 중요하다. 설계에 있어서 핵심이다. 운영에 있어 필요하다.');
+    expect(new MarkdownReportExport(result).render()).not.toContain('- 무시한 지적:');
+    expect(new MarkdownReportExport(result, null, new Set(['없는 규칙:0'])).render()).not.toContain('- 무시한 지적:');
+  });
+
+  it('걸린 지적을 모두 무시해도 보고서 머리에 무시 수와 되살린 점수를 적는다', () => {
+    const result = analyze('이 문제에 있어 중요하다. 설계에 있어서 핵심이다.');
+    const ignored = new Set(result.spans.map(spanKey));
+    const md = new MarkdownReportExport(result, null, ignored).render();
+    expect(md).toContain('- 걸린 곳: 0개');
+    expect(md).toContain(
+      `- 무시한 지적: ${result.spans.length}곳 뺌 · 모두 되살리면 걸린 곳 ${result.spans.length}개·${result.score.per100}점(${result.score.grade})`,
+    );
   });
 
   it('걸린 지적을 모두 무시하면 규칙별 감점 절도 넣지 않는다', () => {

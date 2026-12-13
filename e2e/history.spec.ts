@@ -46,7 +46,8 @@ test('글 검사, 저장, 목록·새로고침 유지, 제목 수정, 삭제', a
   await expect(page.getByRole('button', { name: '기록 저장' })).toBeDisabled();
   await page.screenshot({ path: `${SHOTS}/10-history-02-saved.png`, fullPage: true });
 
-  await page.getByRole('link', { name: EMAIL }).click();
+  await page.getByRole('button', { name: EMAIL }).click();
+  await page.getByRole('link', { name: '내 기록', exact: true }).click();
   await expect(page).toHaveURL(/\/me$/);
   await expect(page.locator('.record-title')).toHaveText(DEFAULT_TITLE);
   await expect(page.locator('.record').first()).toContainText('걸린 곳 6개');
@@ -95,7 +96,9 @@ test('글 검사, 저장, 목록·새로고침 유지, 제목 수정, 삭제', a
   await expect(page.locator('.hits li').first()).toBeVisible();
   await page.getByText('원문에서 걸린 곳 보기').click();
   await expect(page.locator('.stored-highlight mark').first()).toBeVisible();
-  await expect(page.locator('.stored-highlight mark .sr-only').first()).toHaveText(/\([A-Z]+-\d+ .+\)/);
+  const storedMarkLabel = ((await page.locator('.stored-highlight mark .sr-only').first().textContent()) ?? '').trim();
+  expect(storedMarkLabel).toMatch(/^\(.+\)$/);
+  expect(storedMarkLabel).not.toMatch(/\b[A-Z]{1,4}-\d{1,3}\b/);
   await page.getByRole('button', { name: '걸린 항목 복사' }).click();
   await expect(page.getByText('지금 규칙으로 걸린 항목을 복사했습니다.')).toBeVisible();
   const detailDigest = await page.evaluate(() => navigator.clipboard.readText());
@@ -163,7 +166,8 @@ test('글 검사, 저장, 목록·새로고침 유지, 제목 수정, 삭제', a
   await page.getByLabel('저장할 메모').fill('직접 쓴 메모');
   await page.getByRole('button', { name: '기록 저장' }).click();
   await expect(page.getByText('저장됨')).toBeVisible();
-  await page.getByRole('link', { name: EMAIL }).click();
+  await page.getByRole('button', { name: EMAIL }).click();
+  await page.getByRole('link', { name: '내 기록', exact: true }).click();
   await expect(page.locator('.record-title')).toHaveText('직접 붙인 제목');
   await expect(page.locator('.record-memo')).toHaveText('직접 쓴 메모');
   await page.screenshot({ path: `${SHOTS}/10-history-09b-custom-title.png`, fullPage: true });
@@ -174,7 +178,8 @@ test('글 검사, 저장, 목록·새로고침 유지, 제목 수정, 삭제', a
   await page.getByLabel('저장할 제목').fill('하하하 기록');
   await page.getByRole('button', { name: '기록 저장' }).click();
   await expect(page.getByText('저장됨')).toBeVisible();
-  await page.getByRole('link', { name: EMAIL }).click();
+  await page.getByRole('button', { name: EMAIL }).click();
+  await page.getByRole('link', { name: '내 기록', exact: true }).click();
   await expect(page.locator('.record-title').first()).toHaveText('하하하 기록');
   await page.getByLabel('정렬').selectOption('title');
   await expect(page.locator('.record-title').first()).toHaveText('직접 붙인 제목');
@@ -191,7 +196,7 @@ test('원문이 20,000자를 넘으면 저장 버튼이 잠기고 이유를 알�
   await expect(page).toHaveURL(/\/$/);
 
   await page.getByLabel('검사할 글').fill('가'.repeat(20001));
-  await expect(page.getByText('20,001자 · 저장 한도 20,000자')).toBeVisible();
+  await expect(page.getByText('20,001자 / 20,000자')).toBeVisible();
   await page.getByRole('button', { name: '검사', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('원문이 20,000자를 넘어 저장할 수 없습니다.');
   await expect(page.getByRole('button', { name: '기록 저장' })).toBeDisabled();
@@ -257,7 +262,8 @@ test('목록에서 확인을 거쳐 바로 삭제한다', async ({ page }) => {
   await page.getByLabel('저장할 제목').fill('목록 삭제 기록');
   await page.getByRole('button', { name: '기록 저장' }).click();
   await expect(page.getByText('저장됨')).toBeVisible();
-  await page.getByRole('link', { name: EMAIL }).click();
+  await page.getByRole('button', { name: EMAIL }).click();
+  await page.getByRole('link', { name: '내 기록', exact: true }).click();
   await expect(page).toHaveURL(/\/me$/);
 
   await expect(page.getByRole('button', { name: '목록 삭제 기록 삭제' })).toBeVisible();

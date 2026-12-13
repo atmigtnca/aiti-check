@@ -4,12 +4,21 @@
   gap: 8px 16px;
   align-items: center;
   margin: 0 0 4px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .hit-filter label {
   display: inline-flex;
   gap: 6px;
   align-items: center;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.hit-filter select {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .hit-filter-summary {

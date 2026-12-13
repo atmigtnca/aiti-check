@@ -18,7 +18,7 @@ import {
   type RoundDraft,
   RoundValidationError,
 } from '../history/rounds';
-import { CheckStoreError } from './errors';
+import { CheckStoreError, type StoreAction } from './errors';
 import type { FirebaseFacade } from './facade';
 
 type FirestoreSdk = typeof import('firebase/firestore');
@@ -52,7 +52,7 @@ export class FirestoreCheckRepository implements CheckRepository {
 
   async create(uid: string, draft: CheckDraft): Promise<CheckRecord> {
     const fields = normalizeDraft(draft);
-    return this.attempt(async () => {
+    return this.attempt('save', async () => {
       const sdk = await this.sdk();
       const db = await this.database();
       const ref = await sdk.addDoc(this.collectionOf(sdk, db, uid), {
@@ -65,7 +65,7 @@ export class FirestoreCheckRepository implements CheckRepository {
   }
 
   list(uid: string): Promise<CheckSummary[]> {
-    return this.attempt(async () => {
+    return this.attempt('load', async () => {
       const sdk = await this.sdk();
       const db = await this.database();
       const snapshot = await sdk.getDocs(sdk.query(this.collectionOf(sdk, db, uid), sdk.orderBy('createdAt', 'desc')));
@@ -77,7 +77,7 @@ export class FirestoreCheckRepository implements CheckRepository {
   }
 
   get(uid: string, id: string): Promise<CheckRecord | null> {
-    return this.attempt(async () => {
+    return this.attempt('load', async () => {
       const sdk = await this.sdk();
       const db = await this.database();
       const snapshot = await sdk.getDoc(this.docOf(sdk, db, uid, id));
@@ -87,7 +87,7 @@ export class FirestoreCheckRepository implements CheckRepository {
 
   async update(uid: string, id: string, edit: CheckEdit): Promise<CheckRecord> {
     const fields = normalizeEdit(edit);
-    return this.attempt(async () => {
+    return this.attempt('save', async () => {
       const sdk = await this.sdk();
       const db = await this.database();
       const ref = this.docOf(sdk, db, uid, id);
@@ -97,7 +97,7 @@ export class FirestoreCheckRepository implements CheckRepository {
   }
 
   async archive(uid: string, id: string): Promise<CheckRecord> {
-    return this.attempt(async () => {
+    return this.attempt('save', async () => {
       const sdk = await this.sdk();
       const db = await this.database();
       const ref = this.docOf(sdk, db, uid, id);
@@ -107,7 +107,7 @@ export class FirestoreCheckRepository implements CheckRepository {
   }
 
   remove(uid: string, id: string): Promise<void> {
-    return this.attempt(async () => {
+    return this.attempt('delete', async () => {
       const sdk = await this.sdk();
       const db = await this.database();
       await sdk.deleteDoc(this.docOf(sdk, db, uid, id));
@@ -116,7 +116,7 @@ export class FirestoreCheckRepository implements CheckRepository {
 
   async saveRound(uid: string, checkId: string, draft: RoundDraft): Promise<ComparisonRound> {
     const fields = normalizeRoundDraft(draft);
-    return this.attempt(async () => {
+    return this.attempt('save', async () => {
       const sdk = await this.sdk();
       const db = await this.database();
       const ref = await sdk.addDoc(this.roundsOf(sdk, db, uid, checkId), {
@@ -130,7 +130,7 @@ export class FirestoreCheckRepository implements CheckRepository {
   }
 
   listRounds(uid: string, checkId: string): Promise<ComparisonRound[]> {
-    return this.attempt(async () => {
+    return this.attempt('load', async () => {
       const sdk = await this.sdk();
       const db = await this.database();
       const snapshot = await sdk.getDocs(sdk.query(this.roundsOf(sdk, db, uid, checkId), sdk.orderBy('createdAt', 'asc')));
@@ -139,7 +139,7 @@ export class FirestoreCheckRepository implements CheckRepository {
   }
 
   removeRound(uid: string, checkId: string, roundId: string): Promise<void> {
-    return this.attempt(async () => {
+    return this.attempt('delete', async () => {
       const sdk = await this.sdk();
       const db = await this.database();
       await sdk.deleteDoc(sdk.doc(this.roundsOf(sdk, db, uid, checkId), roundId));
@@ -147,7 +147,7 @@ export class FirestoreCheckRepository implements CheckRepository {
   }
 
   removeAll(uid: string): Promise<void> {
-    return this.attempt(async () => {
+    return this.attempt('delete', async () => {
       const sdk = await this.sdk();
       const db = await this.database();
       for (;;) {
@@ -205,12 +205,12 @@ export class FirestoreCheckRepository implements CheckRepository {
     return fromStored(snapshot.id, withMillis(snapshot.data() ?? {}));
   }
 
-  private async attempt<T>(action: () => Promise<T>): Promise<T> {
+  private async attempt<T>(action: StoreAction, run: () => Promise<T>): Promise<T> {
     try {
-      return await action();
+      return await run();
     } catch (error) {
       if (error instanceof CheckValidationError || error instanceof RoundValidationError || error instanceof CheckStoreError) throw error;
-      throw new CheckStoreError(errorCode(error));
+      throw new CheckStoreError(errorCode(error), action);
     }
   }
 }

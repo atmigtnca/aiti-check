@@ -1,13 +1,13 @@
-.intro { padding: 4px 0 22px; }
-.intro-title { margin: 0 0 6px; font-size: 1.35rem; font-weight: 650; line-height: 1.4; }
-.intro-lead { margin: 0 0 16px; max-width: 62ch; color: var(--muted-ink); font-size: 0.98rem; }
-.intro-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin: 0 0 14px; padding: 0; list-style: none; }
-.intro-steps li { display: flex; gap: 10px; align-items: flex-start; font-size: 0.92rem; line-height: 1.6; color: var(--muted-ink); }
-.intro-steps strong { display: block; color: var(--ink); font-weight: 650; }
-.intro-step-index { flex: none; min-width: 1.4rem; font-size: 0.88rem; line-height: 1.7; font-variant-numeric: tabular-nums; color: var(--muted-ink); }
+.intro { padding: 2px 0 26px; }
+.intro-title { margin: 0 0 8px; max-width: 36ch; font-size: 1.75rem; font-weight: 700; line-height: 1.35; }
+.intro-lead { margin: 0 0 20px; max-width: 62ch; color: var(--muted-ink); font-size: 1rem; }
+.intro-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 0 0 16px; padding: 0; list-style: none; }
+.intro-steps li { display: flex; gap: 10px; align-items: flex-start; padding: 12px 0 0; border-top: 2px solid var(--line); font-size: 0.9rem; line-height: 1.6; color: var(--muted-ink); }
+.intro-steps strong { display: block; color: var(--ink); font-weight: 700; }
+.intro-step-index { flex: none; min-width: 1.2rem; font-family: var(--font-prose); font-size: 1.1rem; line-height: 1.5; color: var(--accent); font-variant-numeric: tabular-nums; }
 .intro-privacy { margin: 0; max-width: 62ch; font-size: 0.84rem; color: var(--muted-ink); }
-.field-label { display: block; margin-bottom: 6px; font-weight: 650; font-size: 0.92rem; }
-@media (max-width: 700px) {
-  .intro-steps { grid-template-columns: 1fr; gap: 12px; }
-  .intro-title { font-size: 1.2rem; }
+.field-label { display: block; margin: 0 0 8px; font-weight: 700; font-size: 0.92rem; }
+@media (max-width: 760px) {
+  .intro-steps { grid-template-columns: 1fr; gap: 10px; }
+  .intro-title { font-size: 1.4rem; }
 }

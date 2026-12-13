@@ -1,5 +1,5 @@
-import { type MarkupRange, scanMarkup, visibleSlice } from './markdown';
-import type { Span } from './types';
+import { type MarkupRange, matchProjection, scanMarkup, visibleSlice } from './markdown';
+import type { MatchRange, Span } from './types';
 
 export interface AnalysisNode {
   readonly start: number;
@@ -76,8 +76,16 @@ export class DocumentNode extends CompositeNode {
     readonly paragraphs: ParagraphNode[],
     readonly hidden: readonly MarkupRange[],
     readonly hasMarkup: boolean,
+    readonly matchText: string,
+    private readonly matchOrigin: readonly number[] | undefined,
   ) {
     super(0, text.length);
+  }
+  originalRange(start: number, end: number): MatchRange {
+    if (this.matchOrigin === undefined) return { start, end };
+    const originStart = this.matchOrigin[start] ?? this.text.length;
+    const originEnd = Math.max(originStart + 1, this.matchOrigin[end] ?? this.text.length);
+    return { start: originStart, end: Math.min(originEnd, this.text.length) };
   }
   children(): AnalysisNode[] {
     return this.paragraphs;
@@ -130,9 +138,16 @@ function countTextChars(text: string): number {
 
 const PARAGRAPH_BREAK = /\n[ ]*\n+/g;
 const CLOSING_MARKS = '"\'\u201d\u2019)\\]\u300d\u300f\u3009\u300b\u3015\u3011\u00bb\u203a\uff5d\uff02';
-const SENTENCE_BREAK = new RegExp(`[.?!\u2026]+[${CLOSING_MARKS}]*(?=\\s|$)|\\n|[\u3002\uff01\uff1f\uff61]+[${CLOSING_MARKS}]*`, 'g');
+const FOOTNOTE_REF = '\\[\\^[^\\]\\n]{1,60}\\]';
+const ENTITY_TERMINAL = '(?:&#(?:46|33|63|8230);|&#[xX](?:2[eE]|21|3[fF]|2026);|&hellip;)';
+const ENTITY_SPACE = '(?:&#32;|&#[xX]20;|&nbsp;)';
+const SENTENCE_BREAK = new RegExp(`(?:[.?!\u2026]+|${ENTITY_TERMINAL})(?:[${CLOSING_MARKS}]|${FOOTNOTE_REF})*(?=(?:\\s|${ENTITY_SPACE})|$|<)|\\n|[\\u3002\\uff01\\uff1f\\uff61]+(?:[${CLOSING_MARKS}]|${FOOTNOTE_REF})*`, 'g');
 const CJK_TERMINALS = /^[\u3002\uff01\uff1f\uff61]/;
 const INITIALISM_TAIL = /[A-Za-z](?:\.[A-Za-z])+\.$/;
+const HARD_LINE_BREAK = /(?: {2,}|\\)$/;
+const NEXT_BLOCK_LINE = /^[ \t]{0,3}(?:#{1,6}[ \t]|>|\||`{3,}|~{3,}|[-*+][ \t]|\d{1,9}[.)][ \t]|\[[^\]\n]{1,60}\]:)/;
+const CONTINUED_BLOCK_LINE = /^[ \t]{0,3}(?:#{1,6}[ \t]|>|\||`{3,}|~{3,}|\[[^\]\n]{1,60}\]:)/;
+const RULE_LINE = /^[ \t]{0,3}(?:(?:-[ \t]*){3,}|(?:=[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})[ \t]*$/;
 const LIST_MARKER_TAIL = /(?:^|\s)\d{1,3}\.$/;
 const BRACKET_CLOSERS: Record<string, string> = {
   '(': ')',
@@ -147,6 +162,20 @@ const BRACKET_CLOSERS: Record<string, string> = {
   '\u3010': '\u3011',
 };
 const CLOSER_SET = new Set(Object.values(BRACKET_CLOSERS));
+
+function lineAround(body: string, newline: number): { previous: string; next: string } {
+  const previous = body.slice(body.lastIndexOf('\n', newline - 1) + 1, newline);
+  const nextEnd = body.indexOf('\n', newline + 1);
+  return { previous, next: body.slice(newline + 1, nextEnd === -1 ? body.length : nextEnd) };
+}
+
+function softWrapped(body: string, newline: number): boolean {
+  const { previous, next } = lineAround(body, newline);
+  if (HARD_LINE_BREAK.test(previous)) return false;
+  if (CONTINUED_BLOCK_LINE.test(previous) || NEXT_BLOCK_LINE.test(next)) return false;
+  if (RULE_LINE.test(previous) || RULE_LINE.test(next)) return false;
+  return true;
+}
 
 function lastClosers(body: string): Map<string, number> {
   const found = new Map<string, number>();
@@ -167,6 +196,34 @@ function keepsSentenceGoing(body: string, matched: string, matchStart: number, m
   const closer = open[open.length - 1];
   const closingAt = closer === undefined ? undefined : last.get(closer);
   return closingAt !== undefined && closingAt >= matchEnd;
+}
+
+function startsInsideHidden(hidden: readonly MarkupRange[], offset: number): boolean {
+  let low = 0;
+  let high = hidden.length - 1;
+  let candidate: MarkupRange | undefined;
+  while (low <= high) {
+    const mid = (low + high) >> 1;
+    const range = hidden[mid];
+    if (range.start <= offset) {
+      candidate = range;
+      low = mid + 1;
+    } else high = mid - 1;
+  }
+  return candidate !== undefined && offset < candidate.end;
+}
+
+function htmlTagStartsAt(hidden: readonly MarkupRange[], offset: number): boolean {
+  let low = 0;
+  let high = hidden.length - 1;
+  while (low <= high) {
+    const mid = (low + high) >> 1;
+    const range = hidden[mid];
+    if (range.start === offset) return range.kind === 'html';
+    if (range.start < offset) low = mid + 1;
+    else high = mid - 1;
+  }
+  return false;
 }
 
 function trimRange(text: string, start: number, end: number): [number, number] {
@@ -197,7 +254,9 @@ export function buildDocument(text: string): DocumentNode {
     let scanned = 0;
     const pushSentence = (from: number, to: number) => {
       const [a, b] = trimRange(text, pStart + from, pStart + to);
-      if (a < b) sentences.push(new SentenceNode(index++, a, b, text.slice(a, b), visibleSlice(text, a, b, hidden)));
+      if (a < b) {
+        sentences.push(new SentenceNode(index++, a, b, text.slice(a, b).replace(/[ \t]*\n[ \t]*/g, ' '), visibleSlice(text, a, b, hidden)));
+      }
     };
     for (const m of body.matchAll(SENTENCE_BREAK)) {
       const end = m.index + m[0].length;
@@ -208,13 +267,17 @@ export function buildDocument(text: string): DocumentNode {
         else if (open[open.length - 1] === ch) open.pop();
       }
       scanned = end;
+      if (m[0][0] === '\n' && softWrapped(body, m.index)) continue;
       if (m[0][0] === '\n') open.length = 0;
+      if (m[0][0] !== '\n' && startsInsideHidden(hidden, pStart + m.index)) continue;
       if (keepsSentenceGoing(body, m[0], m.index, end, open, last)) continue;
+      if (m[0][0] !== '\n' && body[end] === '<' && !htmlTagStartsAt(hidden, pStart + end)) continue;
       pushSentence(s, end);
       s = end;
     }
     pushSentence(s, body.length);
     paragraphs.push(new ParagraphNode(pStart, pEnd, sentences));
   }
-  return new DocumentNode(text, paragraphs, hidden, hasMarkup);
+  const projection = matchProjection(text, hidden);
+  return new DocumentNode(text, paragraphs, hidden, hasMarkup, projection.text, projection.origin);
 }

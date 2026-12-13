@@ -35,9 +35,15 @@ export interface Span extends MatchRange {
   keepWhen?: string;
 }
 
+export interface SentenceRange {
+  first: number;
+  last: number;
+}
+
 export interface DocumentWarning {
   id: string;
   name: string;
   value: number;
   message: string;
+  sentenceRange?: SentenceRange;
 }

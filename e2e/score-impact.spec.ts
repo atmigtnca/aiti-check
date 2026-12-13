@@ -12,11 +12,12 @@ test('점수 상세에 규칙별 감점, 고친 뒤 점수, 함께 고친 점수
   await page.goto('/');
   await page.getByLabel('검사할 글').fill(TEXT);
   await page.getByRole('button', { name: '검사', exact: true }).click();
-  await page.locator('.score-detail summary').click();
+  await page.locator('.score-detail button.disclosure-trigger').click();
 
   const impacts = page.getByTestId('score-impact');
   await expect(impacts).toBeVisible();
-  await expect(impacts).toContainText('A-3');
+  await expect(impacts).toContainText('"~에 있어(서)"');
+  await expect(impacts).not.toContainText('A-3');
   await expect(impacts).toContainText('3곳');
   await expect(impacts.locator('li').first()).toContainText('모두 고치면');
   await expect(impacts.locator('li').first()).toContainText('지금보다');

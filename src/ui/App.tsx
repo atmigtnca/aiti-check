@@ -8,6 +8,7 @@ import { SiteFooter } from './SiteFooter';
 import { TopBar } from './TopBar';
 import { VerifyEmailNotice } from './VerifyEmailNotice';
 import { CrashBoundary } from './CrashBoundary';
+import { ToastProvider } from './toast';
 import './trust.css';
 
 const TrustPage = lazy(() => import('./TrustPage').then((module) => ({ default: module.TrustPage })));
@@ -22,12 +23,12 @@ export function App() {
   useDraftAutosave(useStore());
   const location = useLocation();
   return (
-    <>
+    <ToastProvider>
+      <a className="skip-link" href="#main">
+        본문으로 건너뛰기
+      </a>
+      <TopBar />
       <main id="main" tabIndex={-1}>
-        <a className="skip-link" href="#main">
-          본문으로 건너뛰기
-        </a>
-        <TopBar />
         <VerifyEmailNotice />
         <CrashBoundary key={location.pathname}>
           <Suspense fallback={<p className="muted" role="status">화면을 불러오는 중…</p>}>
@@ -69,6 +70,6 @@ export function App() {
         </CrashBoundary>
       </main>
       <SiteFooter />
-    </>
+    </ToastProvider>
   );
 }

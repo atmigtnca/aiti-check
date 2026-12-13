@@ -9,6 +9,29 @@ describe('전후 비교', () => {
     expect(c.improved).toBe(true);
   });
 
+  it('문서 경고만 줄면 점수가 같아도 개선으로 친다', () => {
+    const pairs: [string, string][] = [
+      [
+        '이 태도는 중요하다. 이 습관은 결과를 바꾼다. 이 방식은 삶을 만들다.',
+        '2023년 조사에서 응답자 61%가 이 방식을 쓴다고 답했다. 같은 기간 비용은 12% 줄었다. 다음 달에도 이 조사를 이어간다.',
+      ],
+      [
+        '노력은 중요하다. 습관은 결과를 바꾼다. 태도는 삶을 만들다.',
+        '지난해 방문객은 1,204명이었다. 안내 창구는 오전 9시부터 오후 5시까지 열었다. 새 표지판은 214곳에 붙였다.',
+      ],
+    ];
+    for (const [before, after] of pairs) {
+      const c = compare(before, after, '일반');
+      expect(c.scoreDelta, before).toBe(0);
+      expect(c.after.warnings.length, before).toBeLessThan(c.before.warnings.length);
+      expect(c.after.spans.length, before).toBeLessThanOrEqual(c.before.spans.length);
+      expect(c.meaningChanges, before).toEqual([]);
+      expect(c.improved, before).toBe(true);
+    }
+    const same = '이 태도는 중요하다. 이 습관은 결과를 바꾼다. 이 방식은 삶을 만들다.';
+    expect(compare(same, same, '일반').improved).toBe(false);
+  });
+
   it('숫자가 바뀌면 의미 변경 의심이고 개선으로 치지 않는다', () => {
     const c = compare('결론적으로 매출이 30% 늘었다.', '매출이 40% 늘었다.');
     expect(c.meaningChanges).toEqual([
@@ -18,6 +41,19 @@ describe('전후 비교', () => {
     expect(c.improved).toBe(false);
   });
 
+  it('천 단위 쉼표만 다른 같은 수는 의미 변경으로 짚지 않는다', () => {
+    expect(detectMeaningLoss('참가자는 3,000명이었습니다.', '참가자는 3000명이었습니다.')).toEqual([]);
+    expect(detectMeaningLoss('참가자는 3000명이었습니다.', '참가자는 3,000명이었습니다.')).toEqual([]);
+    expect(detectMeaningLoss('예산은 1,250,000원이었습니다.', '예산은 1250000원이었습니다.')).toEqual([]);
+    expect(detectMeaningLoss('비율은 3,000.5였습니다.', '비율은 3000.5였습니다.')).toEqual([]);
+    expect(compare('결론적으로 참가자는 3,000명이었습니다.', '참가자는 3000명이었습니다.').improved).toBe(true);
+  });
+
+  it('천 단위 쉼표가 있어도 값이 다르면 의미 변경이다', () => {
+    expect(detectMeaningLoss('참가자는 3,000명이었습니다.', '참가자는 4,000명이었습니다.')).toMatchObject([{ kind: '숫자', original: '3,000' }]);
+    expect(detectMeaningLoss('참가자는 3,000명이었습니다.', '참가자는 300명이었습니다.')).toMatchObject([{ kind: '숫자', original: '3,000' }]);
+  });
+
   it('말투가 존댓말과 반말 사이에서 바뀌면 의미 변경 의심이다', () => {
     expect(detectMeaningLoss('비용이 낮습니다. 속도도 빠릅니다.', '비용이 낮다. 속도도 빠르다.')).toContainEqual({
       kind: '말투',
@@ -25,6 +61,16 @@ describe('전후 비교', () => {
     });
     expect(detectMeaningLoss('비용이 낮습니다. 속도도 빠릅니다.', '비용이 낮습니다. 속도는 충분합니다.')).toEqual([]);
     expect(detectMeaningLoss('비용은 낮다. 속도는 빠릅니다.', '비용은 낮습니다. 속도는 빠릅니다.')).toEqual([]);
+    expect(detectMeaningLoss('검토가 필요합니다.', '검토가 필요하다.')).toContainEqual({
+      kind: '말투',
+      original: '존댓말 → 반말',
+    });
+    expect(detectMeaningLoss('검토가 필요하다.', '검토가 필요합니다.')).toContainEqual({
+      kind: '말투',
+      original: '반말 → 존댓말',
+    });
+    expect(detectMeaningLoss('검토가 필요합니다.', '검토가 필요합니다.')).toEqual([]);
+    expect(detectMeaningLoss('검토 결과입니다. 첨부 파일을 확인하세요.', '검토 결과입니다. 첨부 파일을 확인하세요.')).toEqual([]);
     const c = compare('결론적으로 비용이 낮습니다. 속도도 빠릅니다.', '비용이 낮다. 속도도 빠르다.');
     expect(c.scoreDelta).toBeLessThan(0);
     expect(c.improved).toBe(false);
@@ -105,6 +151,26 @@ describe('전후 비교', () => {
     expect(c.meaningChanges[0].sentence).toEqual({ index: 2, before: '매출이 30% 늘었다.', after: null });
   });
 
+  it('고친 글 앞에 문장이 끼어들어도 숫자 변경을 제 문장과 짝짓는다', () => {
+    const c = compare('첫 문장이다. 매출이 30% 늘었다.', '새 문장이다. 첫 문장이다. 매출이 40% 늘었다.');
+    expect(c.meaningChanges).toEqual([
+      {
+        kind: '숫자',
+        original: '30',
+        sentence: { index: 2, before: '매출이 30% 늘었다.', after: '매출이 40% 늘었다.' },
+      },
+    ]);
+  });
+
+  it('고친 글 앞에 문장이 끼어들어도 인용 변경을 제 문장과 짝짓는다', () => {
+    const c = compare('첫 문장이다. 그는 "내일 간다"고 했다.', '새 문장이다. 첫 문장이다. 그는 "모레 간다"고 했다.');
+    expect(c.meaningChanges[0]).toMatchObject({
+      kind: '인용',
+      original: '내일 간다',
+      sentence: { index: 2, before: '그는 "내일 간다"고 했다.', after: '그는 "모레 간다"고 했다.' },
+    });
+  });
+
   it('인용 변경은 그 문장을 찾고 말투 변경은 문장 짝이 없다', () => {
     const quote = compare('그는 "내일 간다"고 했다. 끝이다.', '그는 "모레 간다"고 했다. 끝이다.');
     expect(quote.meaningChanges[0]).toMatchObject({
@@ -114,5 +180,130 @@ describe('전후 비교', () => {
     });
     const speech = compare('비용이 낮습니다. 속도도 빠릅니다.', '비용이 낮다. 속도도 빠르다.');
     expect(speech.meaningChanges.find((change) => change.kind === '말투')?.sentence).toBeUndefined();
+  });
+});
+
+describe('숫자·인용 문장 짝은 닮은 문장에만 붙인다', () => {
+  const unrelatedPairs = [
+    { before: '첫 문장이다. 매출이 30% 늘었다.', after: '완전히 다른 글이다. 다른 얘기만 한다.' },
+    { before: '이 글은 초안이다. 참가자는 3,000명이었다.', after: '구성을 바꿨다. 날씨가 좋았다.' },
+    { before: '요약이다. 예산은 40억이었다. 끝이다.', after: '다른 글이다. 사람들이 모였다. 끝이다.' },
+    { before: '서론이다. 그는 "내일 간다"고 했다.', after: '서론을 고쳤다. 모두 웃었다.' },
+  ];
+
+  it('내용이 다른 문장을 숫자·인용 변경의 고친 문장으로 보여 주지 않는다', () => {
+    for (const pair of unrelatedPairs) {
+      const changes = compare(pair.before, pair.after).meaningChanges;
+      expect(changes.length).toBeGreaterThan(0);
+      expect(changes.map((change) => change.sentence?.after ?? null)).toEqual(changes.map(() => null));
+    }
+  });
+
+  it('긴 글에서 문장이 멀리 옮겨져도 숫자 변경의 짝을 찾는다', () => {
+    const filler = Array.from({ length: 60 }, (_, i) => `안건 ${i + 1}번 자료를 검토했다.`);
+    const head = '매출은 30% 늘었다.';
+    const tail = '매출은 40% 늘었다.';
+    const changes = compare([head, ...filler].join(' '), [...filler, tail].join(' ')).meaningChanges;
+    expect(changes).toContainEqual({
+      kind: '숫자',
+      original: '30',
+      sentence: { index: 1, before: head, after: tail },
+    });
+    expect(changes.filter((change) => change.kind === '부정')).toEqual([]);
+  });
+
+  it('숫자만 바뀐 짧은 문장도 제 짝을 그대로 보여 준다', () => {
+    const c = compare('값은 3개다.', '값은 5개다.');
+    expect(c.meaningChanges).toEqual([
+      { kind: '숫자', original: '3', sentence: { index: 1, before: '값은 3개다.', after: '값은 5개다.' } },
+    ]);
+  });
+
+  it('문장 일부를 고쳐도 숫자 자리가 남으면 짝을 보여 준다', () => {
+    const c = compare('결론적으로 매출이 30% 늘었다.', '매출이 40% 늘었다.');
+    expect(c.meaningChanges[0].sentence).toEqual({
+      index: 1,
+      before: '결론적으로 매출이 30% 늘었다.',
+      after: '매출이 40% 늘었다.',
+    });
+  });
+});
+
+describe('본문 밖 숫자는 의미 변경으로 세지 않는다', () => {
+  it('인용 안 숫자가 바뀌면 인용 한 건으로만 짚는다', () => {
+    const changes = detectMeaningLoss('보고서는 "3일 만에 끝났다"고 했다.', '보고서는 "5일 만에 끝났다"고 했다.');
+    expect(changes).toEqual([{ kind: '인용', original: '3일 만에 끝났다' }]);
+  });
+
+  it('인용 밖 본문의 같은 숫자가 바뀌면 그대로 짚는다', () => {
+    const changes = detectMeaningLoss('그는 "3일"이라고 했다. 실제로는 3일 걸렸다.', '그는 "3일"이라고 했다. 실제로는 5일 걸렸다.');
+    expect(changes).toEqual([{ kind: '숫자', original: '3' }]);
+  });
+
+  it('코드 안 숫자와 링크 주소 숫자는 숫자 변경이 아니다', () => {
+    expect(detectMeaningLoss('버전은 `3.2`다.', '버전은 `3.4`다.')).toEqual([]);
+    expect(detectMeaningLoss('자료는 [문서](https://example.com/3)에 있다.', '자료는 [문서](https://example.com/4)에 있다.')).toEqual([]);
+  });
+
+  it('본문 숫자가 바뀌면 인용이 있어도 짚는다', () => {
+    const c = compare('그는 "내일 간다"고 했다. 매출은 30% 늘었다.', '그는 "내일 간다"고 했다. 매출은 40% 늘었다.');
+    expect(c.meaningChanges).toEqual([
+      { kind: '숫자', original: '30', sentence: { index: 2, before: '매출은 30% 늘었다.', after: '매출은 40% 늘었다.' } },
+    ]);
+  });
+});
+
+describe('숫자는 제 문장 안에서 맞댄다', () => {
+  it('두 문장의 값이 함께 밀린 경우 변경 두 건을 센다', () => {
+    const changes = detectMeaningLoss('매출은 20% 늘었다. 비용은 30% 줄었다.', '매출은 30% 늘었다. 비용은 40% 줄었다.');
+    expect(changes).toEqual([
+      { kind: '숫자', original: '20' },
+      { kind: '숫자', original: '30' },
+    ]);
+  });
+
+  it('한 문장을 둘로 나눠도 숫자는 변경이 아니다', () => {
+    expect(detectMeaningLoss('매출은 20%이고 비용은 30%다.', '매출은 20%다. 비용은 30%다.')).toEqual([]);
+  });
+
+  it('두 문장을 하나로 합쳐도 숫자는 변경이 아니다', () => {
+    expect(detectMeaningLoss('매출은 20%다. 비용은 30%다.', '매출은 20%이고 비용은 30%다.')).toEqual([]);
+  });
+
+  it('문장 순서를 바꿔도 숫자는 변경이 아니다', () => {
+    expect(detectMeaningLoss('매출은 20% 늘었다. 비용은 30% 줄었다.', '비용은 30% 줄었다. 매출은 20% 늘었다.')).toEqual([]);
+  });
+
+  it('두 문장의 값이 서로 뒤바뀌면 두 건을 짚는다', () => {
+    const changes = detectMeaningLoss('매출은 20% 늘었다. 비용은 30% 줄었다.', '매출은 30% 늘었다. 비용은 20% 줄었다.');
+    expect(changes.map((change) => change.original)).toEqual(['20', '30']);
+  });
+});
+
+describe('인용은 나온 횟수만큼 맞댄다', () => {
+  it('같은 인용이 두 문장에 있고 한 곳만 바뀌면 그 문장을 짚는다', () => {
+    const c = compare('그는 "간다"고 했다. 그녀도 "간다"고 했다.', '그는 "간다"고 했다. 그녀도 "먹는다"고 했다.');
+    expect(c.meaningChanges).toEqual([
+      { kind: '인용', original: '간다', sentence: { index: 2, before: '그녀도 "간다"고 했다.', after: '그녀도 "먹는다"고 했다.' } },
+    ]);
+  });
+
+  it('같은 인용이 두 번 남아 있으면 짚지 않는다', () => {
+    expect(detectMeaningLoss('그는 "간다"고 했다. 그녀도 "간다"고 했다.', '그는 "간다"고 했다. 그녀도 "간다"고 했다.')).toEqual([]);
+  });
+
+  it('한 문장 안에서 같은 인용을 두 번 썼는데 한 번만 남으면 짚는다', () => {
+    expect(detectMeaningLoss('그는 "간다"고 말하고 "간다"고 썼다.', '그는 "간다"고 말하고 "먹는다"고 썼다.')).toEqual([
+      { kind: '인용', original: '간다' },
+    ]);
+  });
+
+  it('인용이 다른 문장으로 옮겨 가기만 하면 짚지 않는다', () => {
+    expect(detectMeaningLoss('그는 "내일 온다"고 했다. 오늘은 비가 온다.', '오늘은 비가 온다. 그는 "내일 온다"고 했다.')).toEqual([]);
+  });
+
+  it('앞 문장의 인용만 바뀌면 앞 문장을 짚는다', () => {
+    const c = compare('그는 "간다"고 했다. 그녀도 "간다"고 했다.', '그는 "먹는다"고 했다. 그녀도 "간다"고 했다.');
+    expect(c.meaningChanges[0].sentence?.index).toBe(1);
   });
 });

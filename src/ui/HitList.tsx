@@ -51,7 +51,7 @@ export function HitList({ result, ignored }: { result: AnalysisResult; ignored: 
               <option value="">전체 규칙 {remaining}곳</option>
               {rules.map((rule) => (
                 <option key={rule.ruleId} value={rule.ruleId}>
-                  {rule.ruleId} {rule.name} · {rule.remaining}곳
+                  {rule.name} · {rule.remaining}곳
                 </option>
               ))}
             </select>
@@ -87,7 +87,7 @@ export function HitList({ result, ignored }: { result: AnalysisResult; ignored: 
       {shown.length === 0 ? (
         <p className="muted hit-filter-empty" data-testid="hit-filter-empty">
           이 조건에 맞는 지적이 없습니다.{' '}
-          <button type="button" className="link" onClick={() => setFilter(EVERY_HIT)}>
+          <button type="button" className="btn btn--ghost btn--sm" onClick={() => setFilter(EVERY_HIT)}>
             조건 지우기
           </button>
         </p>
@@ -106,7 +106,7 @@ export function HitList({ result, ignored }: { result: AnalysisResult; ignored: 
                 ignored={off}
                 onJump={() => jump(entry.span, entry.sentence)}
                 action={
-                  <button type="button" onClick={toggle}>
+                  <button type="button" className={off ? 'btn btn--ghost btn--sm' : 'btn btn--secondary btn--sm'} onClick={toggle}>
                     {off ? '되살리기' : '무시'}
                   </button>
                 }

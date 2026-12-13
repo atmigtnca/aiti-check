@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { distinctSpans } from '../src/engine/overlaps';
 import { prioritySentences } from '../src/engine/priority';
 import { analyze } from '../src/engine/pipeline';
 import { spanKey } from '../src/prompt/promptBuilder';
@@ -36,11 +37,31 @@ describe('먼저 고칠 문장', () => {
   it('문장마다 그 문장 원문과 걸린 곳 수를 그대로 들고 있다', () => {
     const result = analyze(TEXT, '일반');
     const texts = new Map(result.doc.sentences().map((sentence) => [sentence.index, sentence.text]));
-    for (const sentence of prioritySentences(result)) expect(sentence.text).toBe(texts.get(sentence.number));
-    const first = prioritySentences(result).find((sentence) => sentence.number === 1)!;
-    expect(first.hits).toBe(result.doc.sentences()[0].spans().length);
-    const oneIgnored = prioritySentences(result, new Set([spanKey(result.doc.sentences()[0].spans()[0])]));
-    expect(oneIgnored.find((sentence) => sentence.number === 1)?.hits).toBe(first.hits - 1);
+    const all = prioritySentences(result, new Set(), Number.POSITIVE_INFINITY);
+    for (const sentence of all) expect(sentence.text).toBe(texts.get(sentence.number));
+    for (const sentence of all) {
+      const node = result.doc.sentences().find((candidate) => candidate.index === sentence.number)!;
+      expect(sentence.hits).toBe(distinctSpans(node.spans()).length);
+      expect(sentence.weight).toBe(distinctSpans(node.spans()).reduce((total, span) => total + span.weight, 0));
+    }
+    const node = result.doc.sentences()[1];
+    const [place] = distinctSpans(node.spans());
+    const inside = node.spans().filter((span) => span.start < place.end && span.end > place.start);
+    const kept = node.spans().filter((span) => !inside.includes(span));
+    const reduced = prioritySentences(result, new Set(inside.map(spanKey)), Number.POSITIVE_INFINITY);
+    expect(reduced.find((sentence) => sentence.number === node.index)?.hits).toBe(distinctSpans(kept).length);
+  });
+
+  it('같은 자리에 두 규칙이 걸려도 점수와 같은 무게로 센다', () => {
+    const result = analyze('인공지능 기술은 우리 사회에 매우 중요한 영향을 미치고 있다.', '일반');
+    const node = result.doc.sentences()[0];
+    const [first] = prioritySentences(result);
+    expect(node.spans().length).toBeGreaterThan(1);
+    expect(first.weight).toBe(distinctSpans(node.spans()).reduce((total, span) => total + span.weight, 0));
+    expect(first.weight).toBeLessThan(node.spans().reduce((total, span) => total + span.weight, 0));
+    expect(first.hits).toBe(1);
+    expect(first.items).toHaveLength(1);
+    expect(first.rules).toHaveLength(node.spans().length);
   });
 
   it('무시한 항목은 가중치와 규칙에서 빠진다', () => {
@@ -48,6 +69,17 @@ describe('먼저 고칠 문장', () => {
     const ignored = new Set([spanKey(result.spans[0])]);
     expect(prioritySentences(result, ignored)).toEqual([]);
     expect(prioritySentences(result)).toHaveLength(1);
+  });
+
+  it('문장마다 무시한 지적 수를 들고 있다', () => {
+    const result = analyze(TEXT, '일반');
+    const target = result.spans.find((span) => span.text === '설계에 있어서');
+    if (!target) throw new Error('표본에 "설계에 있어서" 지적이 없다');
+    const priorities = prioritySentences(result, new Set([spanKey(target)]), Number.POSITIVE_INFINITY);
+    expect(priorities.length).toBeGreaterThan(0);
+    for (const item of priorities) {
+      expect(item.ignoredCount).toBe(item.text.includes('설계에 있어서') ? 1 : 0);
+    }
   });
 
   it('걸린 곳이 없으면 빈 목록이고 개수 제한을 지킨다', () => {
@@ -74,7 +106,7 @@ describe('먼저 고칠 문장', () => {
 
   it('문장마다 걸린 표현과 규칙 이름과 처방을 들고 있다', () => {
     const result = analyze(TEXT, '일반');
-    const spans = new Map(result.doc.sentences().map((sentence) => [sentence.index, sentence.spans()]));
+    const spans = new Map(result.doc.sentences().map((sentence) => [sentence.index, distinctSpans(sentence.spans())]));
     for (const sentence of prioritySentences(result)) {
       const expected = spans.get(sentence.number) ?? [];
       expect(sentence.items).toHaveLength(expected.length);
@@ -97,5 +129,20 @@ describe('먼저 고칠 문장', () => {
     expect(reduced.hits).toBe(1);
     expect(reduced.rules).not.toContain(first.ruleId);
     expect(reduced.rules).toContain(second.ruleId);
+  });
+
+  it('한 자리를 두 규칙이 짚으면 두 규칙 이름과 처방을 모두 들고 있다', () => {
+    const result = analyze('이는 대표적인 사례라고 할 수 있습니다. 이 방식은 효과적이라고 할 수 있습니다.', '일반');
+    const priorities = prioritySentences(result, new Set(), Number.POSITIVE_INFINITY);
+    const overlapped = priorities.flatMap((sentence) => sentence.items).filter((item) => item.prescriptions.length > 1);
+    expect(overlapped).toHaveLength(2);
+    for (const item of overlapped) {
+      expect(item.labels).toContain('D-1 결산·요약 상투구');
+      expect(item.labels).toContain('WEB-078 ~라고 할 수 있습니다·~로 볼 수 있습니다');
+      expect(item.prescriptions).toContain('결산 문장을 지우거나 앞 문단의 구체 결론으로 대신한다.');
+      expect(item.prescriptions).toContain(
+        "삭제: 형식적 꼬리만 떼어 '~이다'로 끝낸다. 판단 유보가 담긴 완곡은 그대로 둔다.",
+      );
+    }
   });
 });

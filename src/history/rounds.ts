@@ -42,11 +42,20 @@ function asNumber(value: unknown): number {
 export function normalizeRoundDraft(draft: RoundDraft): RoundDraft {
   const text = draft.text;
   if (!text.trim()) throw new RoundValidationError('비교할 고친 글이 비어 있습니다.');
-  if (text.length > ROUND_TEXT_MAX) {
+  if ([...text].length > ROUND_TEXT_MAX) {
     throw new RoundValidationError(`고친 글은 ${ROUND_TEXT_LABEL}자까지 저장할 수 있습니다.`);
   }
   if (!CHANGE_LEVELS.includes(draft.changeLevel)) throw new RoundValidationError('판정이 올바르지 않습니다.');
   return { ...draft, text };
+}
+
+export function roundImproved(comparison: Comparison): boolean {
+  const warningDelta = comparison.after.warnings.length - comparison.before.warnings.length;
+  const hitsDelta = comparison.after.spans.length - comparison.before.spans.length;
+  return (
+    comparison.meaningChanges.length === 0 &&
+    (comparison.scoreDelta < 0 || (comparison.scoreDelta === 0 && warningDelta < 0 && hitsDelta <= 0))
+  );
 }
 
 export function roundDraftOf(comparison: Comparison, text: string): RoundDraft {
@@ -58,7 +67,7 @@ export function roundDraftOf(comparison: Comparison, text: string): RoundDraft {
     changeRate: comparison.changeRate,
     changeRateEstimated: comparison.changeRateEstimated,
     changeLevel: comparison.changeLevel,
-    improved: comparison.improved,
+    improved: roundImproved(comparison),
   });
 }
 
@@ -86,6 +95,11 @@ export function formatDelta(delta: number): string {
 
 export type TrendDirection = '개선' | '정체' | '악화';
 
+export interface RoundTrendStep {
+  round: number;
+  delta: number;
+}
+
 export interface RoundTrend {
   count: number;
   firstScore: number;
@@ -95,6 +109,7 @@ export interface RoundTrend {
   bestIndex: number;
   bestScore: number;
   improvedCount: number;
+  steps: RoundTrendStep[];
 }
 
 export function roundTrend(rounds: readonly ComparisonRound[]): RoundTrend | null {
@@ -103,6 +118,10 @@ export function roundTrend(rounds: readonly ComparisonRound[]): RoundTrend | nul
   const latestScore = rounds[rounds.length - 1].afterScore;
   const delta = Math.round((latestScore - firstScore) * 100) / 100;
   const bestIndex = rounds.reduce((best, round, index) => (round.afterScore < rounds[best].afterScore ? index : best), 0);
+  const steps = rounds.slice(1).map((round, index) => ({
+    round: index + 2,
+    delta: Math.round((round.afterScore - rounds[index].afterScore) * 100) / 100,
+  }));
   return {
     count: rounds.length,
     firstScore,
@@ -112,14 +131,22 @@ export function roundTrend(rounds: readonly ComparisonRound[]): RoundTrend | nul
     bestIndex: bestIndex + 1,
     bestScore: rounds[bestIndex].afterScore,
     improvedCount: rounds.filter((round) => round.improved).length,
+    steps,
   };
 }
 
 export function describeRoundTrend(trend: RoundTrend): string {
   if (trend.count === 1) return `회차 1개 · 1회차 ${trend.latestScore}점`;
-  if (trend.direction === '개선') return `회차 ${trend.count}개 · 1회차 ${trend.firstScore}점에서 마지막 ${trend.latestScore}점으로 ${Math.abs(trend.delta)}점 줄었습니다`;
-  if (trend.direction === '악화') return `회차 ${trend.count}개 · 1회차 ${trend.firstScore}점에서 마지막 ${trend.latestScore}점으로 ${trend.delta}점 늘었습니다`;
-  return `회차 ${trend.count}개 · 1회차와 마지막이 모두 ${trend.latestScore}점입니다`;
+  const base =
+    trend.direction === '개선'
+      ? `회차 ${trend.count}개 · 1회차 ${trend.firstScore}점에서 마지막 ${trend.latestScore}점으로 ${Math.abs(trend.delta)}점 줄었습니다`
+      : trend.direction === '악화'
+        ? `회차 ${trend.count}개 · 1회차 ${trend.firstScore}점에서 마지막 ${trend.latestScore}점으로 ${trend.delta}점 늘었습니다`
+        : `회차 ${trend.count}개 · 1회차와 마지막이 모두 ${trend.latestScore}점입니다`;
+  const reverses = trend.steps.some((step) => step.delta > 0) && trend.steps.some((step) => step.delta < 0);
+  if (!reverses) return base;
+  const changes = trend.steps.map((step) => `${step.round}회차 ${formatDelta(step.delta)}점`).join(' · ');
+  return `${base} · 회차별 변화 ${changes}`;
 }
 
 export interface RoundRemaining {

@@ -4,7 +4,7 @@ export interface TrustSection {
   readonly heading: string;
   readonly paragraphs: readonly string[];
   readonly items?: readonly string[];
-  readonly list?: 'data' | 'runtime' | 'build';
+  readonly list?: 'data' | 'runtime' | 'build' | 'font';
 }
 
 export interface TrustDocument {
@@ -216,6 +216,13 @@ export const TRUST_DOCUMENTS: Readonly<Record<TrustSlug, TrustDocument>> = {
         heading: '화면과 데이터를 처리하는 라이브러리',
         paragraphs: ['브라우저에서 함께 내려받아 쓰는 라이브러리입니다.'],
         list: 'runtime',
+      },
+      {
+        heading: '글꼴',
+        paragraphs: [
+          '화면을 그리는 글꼴은 이 서비스가 직접 보내고, 라이선스 전문은 public/fonts/LICENSE에 있습니다.',
+        ],
+        list: 'font',
       },
       {
         heading: '빌드와 검사에 쓰는 도구',

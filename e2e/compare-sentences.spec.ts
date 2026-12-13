@@ -19,9 +19,10 @@ test('바뀐 문장을 원문과 나란히 보여 주고 그대로인 문장은 
 
   const details = page.getByTestId('compare-sentences');
   await expect(details).toBeVisible();
-  await expect(details.locator('summary')).toContainText('바뀐 문장 1개');
-  await expect(details.locator('summary')).toContainText('그대로 2개');
-  await details.locator('summary').click();
+  const trigger = details.locator('button.disclosure-trigger');
+  await expect(trigger).toContainText('바뀐 문장 1개');
+  await expect(trigger).toContainText('그대로 2개');
+  await trigger.click();
   const changed = page.getByTestId('sentence-diff-1');
   await expect(changed).toContainText('원문 · 이 문제에 있어 중요하다.');
   await expect(changed).toContainText('고친 글 · 이 문제에서 중요하다.');

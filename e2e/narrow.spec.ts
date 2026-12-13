@@ -14,11 +14,17 @@ test.beforeAll(() => {
   mkdirSync(SHOTS, { recursive: true });
 });
 
+async function waitForFirstControl(page: Page) {
+  await expect(page.locator('button:visible').first()).toBeVisible();
+}
+
 async function expectNoSideScroll(page: Page) {
+  await waitForFirstControl(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 }
 
 async function expectTouchTargets(page: Page) {
+  await waitForFirstControl(page);
   const small = await page.evaluate(() =>
     [...document.querySelectorAll<HTMLElement>('button, select, input:not([type="checkbox"]), a.button')]
       .filter((element) => element.getClientRects().length > 0)
@@ -64,7 +70,7 @@ test('360px 화면에서 검사·비교·목록·상세·규칙이 가로로 넘
   await page.getByLabel('고친 글').fill('이 문제에 있어 중요하다. 설계에 있어서 핵심이다. 운영에 있어 필요하다.');
   await page.getByRole('button', { name: '비교', exact: true }).click();
   await expect(page.getByTestId('compare-result')).toBeVisible();
-  await page.locator('.compare-highlight summary').click();
+  await page.locator('.compare-highlight button.disclosure-trigger').click();
   await expect(page.locator('.compare-highlight mark').first()).toBeVisible();
   await expectNoSideScroll(page);
   await page.screenshot({ path: `${SHOTS}/12-narrow-01b-compared.png`, fullPage: true });
@@ -73,7 +79,8 @@ test('360px 화면에서 검사·비교·목록·상세·규칙이 가로로 넘
   await page.getByLabel('저장할 메모').fill('긴 주소가 든 기록');
   await page.getByRole('button', { name: '기록 저장' }).click();
   await expect(page.getByText('저장됨')).toBeVisible();
-  await page.getByRole('link', { name: EMAIL }).click();
+  await page.getByRole('button', { name: '메뉴 열기' }).click();
+  await page.getByRole('link', { name: '내 기록', exact: true }).click();
   await expect(page).toHaveURL(/\/me$/);
   await expect(page.locator('.record-title')).toHaveText('좁은 화면 기록');
   await expectNoSideScroll(page);
@@ -92,10 +99,10 @@ test('360px 화면에서 검사·비교·목록·상세·규칙이 가로로 넘
 
   await page.goto('/rules');
   await expect(page.getByRole('heading', { name: '검사 규칙' })).toBeVisible();
-  await expect(page.getByText('보이는 규칙 232개')).toBeVisible();
+  await expect(page.locator('.rule-list li')).toHaveCount(30);
   await expectNoSideScroll(page);
   await page.getByLabel('규칙 찾기').fill('A-3');
-  await expect(page.locator('.rule-list li')).toHaveCount(1);
+  await expect(page.locator('.rule-list li').first()).toContainText('A-3');
   await expectNoSideScroll(page);
   await expectTouchTargets(page);
   await page.screenshot({ path: `${SHOTS}/12-narrow-04-rules.png`, fullPage: true });
@@ -107,6 +114,7 @@ test.describe('390px 화면', () => {
   test('첫 화면에서 검사와 프롬프트 복사를 엄지로 할 수 있다', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto('/');
+    await waitForFirstControl(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await expectTouchTargets(page);
     await page.getByRole('button', { name: '예시 글 넣기' }).click();
@@ -114,8 +122,14 @@ test.describe('390px 화면', () => {
     await page.getByRole('button', { name: '검사', exact: true }).click();
     await expect(page.getByTestId('score')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    const filterRight = await page.getByTestId('hit-filter').evaluate((element) => element.getBoundingClientRect().right);
+    expect(filterRight).toBeLessThanOrEqual(390);
+    const selectRights = await page.locator('.hit-filter select').evaluateAll((elements) =>
+      elements.map((element) => element.getBoundingClientRect().right),
+    );
+    for (const right of selectRights) expect(right).toBeLessThanOrEqual(390);
     await expectTouchTargets(page);
-    await page.getByRole('button', { name: '복사', exact: true }).click();
+    await page.getByRole('button', { name: '프롬프트 복사', exact: true }).click();
     await expect(page.getByRole('button', { name: '복사됨' })).toBeVisible();
     await expect(page.getByText('프롬프트를 복사했습니다.')).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/12-narrow-05-390.png`, fullPage: true });

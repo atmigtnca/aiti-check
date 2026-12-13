@@ -1,3 +1,4 @@
+import { distinctSpans } from './overlaps';
 import type { AnalysisResult } from './pipeline';
 import { GRADE_LIMITS, type Grade, type Score, computeScore, gradeGap } from './score';
 import type { Span } from './types';
@@ -29,14 +30,14 @@ export interface GradePlan {
 }
 
 export function nextGradePlan(result: {
-  spans: readonly Pick<Span, 'ruleId' | 'name' | 'weight'>[];
+  spans: readonly Pick<Span, 'ruleId' | 'name' | 'weight' | 'start' | 'end'>[];
   bodyChars: number;
   score: Score;
 }): GradePlan | null {
   const gap = gradeGap(result.score);
   if (gap === null) return null;
   const limit = gap.grade === '보통' ? GRADE_LIMITS.mid : GRADE_LIMITS.low;
-  const ordered = [...result.spans].sort((left, right) => right.weight - left.weight);
+  const ordered = distinctSpans(result.spans).sort((left, right) => right.weight - left.weight);
   let removed = 0;
   for (let count = 1; count <= ordered.length; count += 1) {
     removed += ordered[count - 1].weight;
@@ -64,7 +65,7 @@ export function ruleScoreImpacts(
   limit: number = IMPACT_LIMIT,
 ): RuleImpact[] {
   const totals = new Map<string, RuleTotal>();
-  for (const span of result.spans) {
+  for (const span of distinctSpans(result.spans)) {
     const current = totals.get(span.ruleId);
     if (current) {
       current.count += 1;
@@ -85,7 +86,7 @@ export function ruleScoreImpacts(
       count: total.count,
       points: total.points,
       after,
-      gain: Math.round((computeScore(result.spans, result.bodyChars).per100 - after.per100) * 100) / 100,
+      gain: Math.round((computeScore(distinctSpans(result.spans), result.bodyChars).per100 - after.per100) * 100) / 100,
     };
   });
 }
@@ -96,7 +97,7 @@ export function scoreAfterFixing(
 ): Score {
   const fixed = new Set(ruleIds);
   return computeScore(
-    result.spans.filter((span) => !fixed.has(span.ruleId)),
+    distinctSpans(result.spans.filter((span) => !fixed.has(span.ruleId))),
     result.bodyChars,
   );
 }
