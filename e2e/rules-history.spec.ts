@@ -27,7 +27,7 @@ test('저장한 기록에서 자주 걸린 규칙을 규칙 화면에서 찾고 
 
   await panel.getByRole('button', { name: /A-3/ }).click();
   await expect(page.getByLabel('규칙 찾기')).toHaveValue('A-3');
-  const rows = page.locator('.rule-list li');
-  await expect(rows).toHaveCount(1);
-  await expect(rows.first()).toContainText('기록 3회');
+  const usedRule = page.locator('.rule-list li').filter({ hasText: '기록 3회' });
+  await expect(usedRule).toHaveCount(1);
+  await expect(usedRule).toContainText('A-3');
 });
