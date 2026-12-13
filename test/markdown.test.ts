@@ -188,6 +188,23 @@ describe('마크다운 본문 경계', () => {
     expect(analyze('<span title="a>b">본문</span>입니다.').doc.prose()).toBe('본문입니다.');
   });
 
+  it('HTML 엔터티는 화면에 보이는 글자로 읽는다', () => {
+    const spaced = analyze('가&nbsp;나 &amp; 다');
+    expect(spaced.doc.prose()).toBe('가 나 & 다');
+    expect(spaced.bodyChars).toBe(4);
+    expect(analyze('&#39;인용&#39;입니다. 다음입니다.').doc.proseSentences().map((sentence) => sentence.visible)).toEqual([
+      "'인용'입니다.",
+      '다음입니다.',
+    ]);
+    expect(analyze('A&mdash;B &#x1F600;').doc.prose()).toBe('A\u2014B \u{1F600}');
+    expect(analyze('&unknown; 그대로').doc.prose()).toBe('&unknown; 그대로');
+  });
+
+  it('엔터티로 적은 꺾쇠는 태그로 보지 않고 글자로 센다', () => {
+    expect(analyze('&lt;pre&gt;본문입니다.').doc.prose()).toBe('<pre>본문입니다.');
+    expect(analyze('&lt;pre&gt;본문입니다.').bodyChars).toBe('<pre>본문입니다.'.length);
+  });
+
   it('닫는 태그가 없는 코드 요소는 문서 끝까지 본문에서 뺀다', () => {
     const unclosed = '<pre>\n' + flagged + '\n\n본문입니다.';
     const result = analyze(unclosed);
