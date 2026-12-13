@@ -19,6 +19,7 @@ const IMAGE = /!\[[^\]\n]*\]\([^)\n]*\)/g;
 const LINK_TARGET_FALLBACK = /\]\([^)\n]*\)/g;
 const REFERENCE_TARGET = /\]\[[^\]\n]*\]/g;
 const BARE_URL = /https?:\/\/[^\s<>()[\]\"'`]+/g;
+const BARE_WWW = /www\.(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}[^\s<>()[\]\"'`\u1100-\u11FF\u3130-\u318F\uAC00-\uD7A3]*/gi;
 const FOOTNOTE_REF = /\[\^[^\]\n]{1,60}\]/g;
 const REFERENCE_LINE = /^ {0,3}\[[^\]\n]+\]:[ \t]*\S[^\n]*$/;
 const REFERENCE_TITLE_LINE = /^[ \t]*(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\))[ \t]*$/;
@@ -262,6 +263,12 @@ function bareUrlRanges(text: string): MarkupRange[] {
     const start = match.index ?? 0;
     const trimmed = match[0].replace(BARE_URL_TRAILING, '');
     if (trimmed.endsWith('://')) continue;
+    out.push({ start, end: start + trimmed.length, kind: 'link' });
+  }
+  for (const match of text.matchAll(BARE_WWW)) {
+    const start = match.index ?? 0;
+    if (start > 0 && /[A-Za-z0-9.\-]/.test(text[start - 1])) continue;
+    const trimmed = match[0].replace(BARE_URL_TRAILING, '');
     out.push({ start, end: start + trimmed.length, kind: 'link' });
   }
   return out;
