@@ -180,6 +180,43 @@ describe('긴 글의 고쳐 쓰기 프롬프트 길이', () => {
     expect(fitted.endsWith(original)).toBe(true);
   });
 
+  it('이모지가 많은 글도 글자 수 기준으로 세어 상세 안내를 남긴다', () => {
+    const sentence = `결론적으로 혁신을 이끌어내고 있으며 앞으로도 지속될 것으로 보인다. ${'🚀'.repeat(64)} `;
+    const text = sentence.repeat(190);
+    expect([...text].length).toBeLessThanOrEqual(20_000);
+    const fitted = rewritePrompt(analyze(text, '일반'));
+    expect([...fitted].length).toBeLessThanOrEqual(PROMPT_CHAR_MAX);
+    expect(fitted).toMatch(/문장 [\d, ]+ 외 \d+곳 · 표현/);
+  });
+
+  it('원문이 이모지투성이여도 처방을 남기고 글자 수 한도를 지킨다', () => {
+    const original = '🚀'.repeat(19_000);
+    const items = Array.from({ length: 5 }, (_, index) => ({
+      ruleId: `R-${index}`,
+      sentence: index + 1,
+      sentenceText: '',
+      expression: `표현${index}`,
+      ruleName: `R-${index} 규칙 ${index}`,
+      prescriptions: [`처방 ${index}`],
+      points: 5 - index,
+    }));
+    const spec: RewritePrompt = {
+      target: 'ChatGPT',
+      intensity: '보통',
+      genre: '일반',
+      preserveRules: [],
+      warnings: [],
+      items,
+      ignoredCount: 0,
+      original,
+    };
+    const prompt = `머리말\n[고칠 곳] ${'x'.repeat(12_000)}\n\n[출력 전 확인]\n확인\n${original}`;
+    const fitted = fitPromptToLimit(prompt, spec);
+    expect([...fitted].length).toBeLessThanOrEqual(PROMPT_CHAR_MAX);
+    expect(fitted).toContain('R-0 규칙 0 — 처방 0');
+    expect(fitted.endsWith(original)).toBe(true);
+  });
+
   it('묶어도 원문·보존 규칙·출력 전 확인은 그대로 남는다', () => {
     expect(prompt).toContain('[지킬 것]');
     expect(prompt).toContain('[출력 전 확인]');
