@@ -26,7 +26,7 @@ describe('"그치지 않는다" 범위 확장의 무게', () => {
   it('옆자리 규칙은 종전 무게를 유지함', () => {
     const expectation = spansOf('이번 협약은 지역 경제 활성화에 기여할 것으로 기대됩니다.', '일반', 'A-30');
     expect(expectation.map((span) => span.severity)).toEqual(['S2']);
-    const abstract = spansOf('중장기 물류 효율을 제고하는 동시에 처우를 개선한다.', '보고서', 'E-11');
-    expect(abstract.map((span) => span.severity)).toEqual(['S2']);
+    const slogan = spansOf('새로운 시대가 열리고 있습니다.', '일반', 'A-37');
+    expect(slogan.map((span) => span.severity)).toEqual(['S2']);
   });
 });

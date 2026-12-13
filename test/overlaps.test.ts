@@ -56,7 +56,7 @@ describe('겹친 지적과 점수 상세', () => {
 
   it('감싸인 규칙은 감점 목록에서 빠진다', () => {
     const result = analyze(AI_PROSE[0]);
-    expect(ruleScoreImpacts(result, 20).map((impact) => impact.ruleId)).not.toContain('E-1');
+    expect(ruleScoreImpacts(result, 20).map((impact) => impact.ruleId)).not.toContain('D-2');
   });
 
   it('한 규칙을 고친 뒤 점수가 다시 계산한 점수와 같다', () => {
@@ -67,6 +67,6 @@ describe('겹친 지적과 점수 상세', () => {
 
   it('감싸인 지적만 고쳐도 점수는 그대로다', () => {
     const result = analyze(AI_PROSE[0]);
-    expect(scoreAfterFixing(result, ['E-1'])).toEqual(result.score);
+    expect(scoreAfterFixing(result, ['D-2'])).toEqual(result.score);
   });
 });
