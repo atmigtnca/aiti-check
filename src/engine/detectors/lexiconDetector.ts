@@ -9,7 +9,7 @@ export class LexiconDetector implements Detector {
 
   detect(ctx: DetectContext): DetectorOutput {
     const spans = this.rules.flatMap((rule) => {
-      const matches = occurrencesEnough(rule.id, rule.find(ctx.doc.text));
+      const matches = occurrencesEnough(rule.id, rule.find(ctx.doc.text), ctx.genre);
       return matches.map((m) => toSpan(rule, m.start, m.end, ctx, spanWeight({ source: 'lexicon', tier: rule.tier })));
     });
     return { spans, warnings: [] };

@@ -1,9 +1,10 @@
 import type { DocumentNode } from '../document';
 import type { PrescriptionSelector, Thresholds } from '../genre';
-import type { DocumentWarning, Rule, Span } from '../types';
+import type { DocumentWarning, Genre, Rule, Span } from '../types';
 
 export interface DetectContext {
   doc: DocumentNode;
+  genre: Genre;
   selector: PrescriptionSelector;
   thresholds: Thresholds;
 }
