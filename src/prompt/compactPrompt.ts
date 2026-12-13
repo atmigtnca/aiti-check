@@ -2,6 +2,20 @@ import type { FixItem, RewritePrompt } from './promptBuilder';
 
 export const PROMPT_CHAR_MAX = 30_000;
 
+function codePointLength(text: string): number {
+  let pairs = 0;
+  for (let index = 0; index < text.length; index += 1) {
+    const code = text.charCodeAt(index);
+    if (code < 0xd800 || code > 0xdbff) continue;
+    const next = text.charCodeAt(index + 1);
+    if (next >= 0xdc00 && next <= 0xdfff) {
+      pairs += 1;
+      index += 1;
+    }
+  }
+  return text.length - pairs;
+}
+
 const FIX_HEADER = '\n[고칠 곳] ';
 const FOOTER_START = '\n\n[출력 전 확인]';
 const SENTENCE_SAMPLE = 5;
@@ -82,8 +96,19 @@ function droppedTail(count: number): string {
 
 function fitSection(head: string, foot: string, groups: readonly RuleGroup[]): string {
   const header = headerLine(groups);
+  const headLength = codePointLength(head);
+  const footLength = codePointLength(foot);
+  const headerLength = codePointLength(header);
+  const lineLengths = new Map<string, number>();
+  const lineLength = (line: string): number => {
+    const cached = lineLengths.get(line);
+    if (cached !== undefined) return cached;
+    const length = codePointLength(line);
+    lineLengths.set(line, length);
+    return length;
+  };
   const totalLength = (lines: readonly string[]): number =>
-    head.length + 1 + [header, ...lines].join('\n').length + foot.length;
+    headLength + 1 + headerLength + lines.reduce((sum, line) => sum + lineLength(line), 0) + lines.length + footLength;
   const byPoints = [...groups].sort((left, right) => right.points - left.points);
   const kept: RuleGroup[] = [];
   for (const group of byPoints) {
@@ -114,7 +139,7 @@ function fitSection(head: string, foot: string, groups: readonly RuleGroup[]): s
 }
 
 export function fitPromptToLimit(prompt: string, spec: RewritePrompt): string {
-  if (prompt.length <= PROMPT_CHAR_MAX) return prompt;
+  if (codePointLength(prompt) <= PROMPT_CHAR_MAX) return prompt;
   const headerEnd = prompt.indexOf(FIX_HEADER);
   const footerStart = prompt.indexOf(FOOTER_START, headerEnd);
   if (headerEnd < 0 || footerStart < 0) return prompt;
@@ -122,8 +147,8 @@ export function fitPromptToLimit(prompt: string, spec: RewritePrompt): string {
   const foot = prompt.slice(footerStart);
   const groups = groupByRule(spec.items);
   const detailed = `${head}\n${renderSection(groups, true)}${foot}`;
-  if (detailed.length <= PROMPT_CHAR_MAX) return detailed;
+  if (codePointLength(detailed) <= PROMPT_CHAR_MAX) return detailed;
   const prescriptions = `${head}\n${renderSection(groups, false)}${foot}`;
-  if (prescriptions.length <= PROMPT_CHAR_MAX) return prescriptions;
+  if (codePointLength(prescriptions) <= PROMPT_CHAR_MAX) return prescriptions;
   return `${head}\n${fitSection(head, foot, groups)}${foot}`;
 }
