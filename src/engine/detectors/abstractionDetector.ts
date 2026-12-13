@@ -1,3 +1,4 @@
+import { describeSentenceNumbers, sentenceRangeOf } from '../sentenceRange';
 import type { DocumentWarning, Genre } from '../types';
 import type { DetectContext, Detector, DetectorOutput } from './detector';
 
@@ -42,28 +43,30 @@ export class AbstractAssertionDetector implements Detector {
 
   detect(ctx: DetectContext): DetectorOutput {
     const warnings: DocumentWarning[] = [];
-    const sentences = ctx.doc.proseSentences().map((sentence) => sentence.visible);
+    const sentences = ctx.doc.proseSentences();
     if (GENERAL_GENRES.includes(ctx.genre)) {
       if (sentences.length < MIN_SENTENCES) return { spans: [], warnings };
-      const abstract = sentences.filter(countsAsUnsupportedClaim).length;
-      if (abstract < MIN_ABSTRACT_SENTENCES || abstract / sentences.length < MIN_ABSTRACT_RATIO) return { spans: [], warnings };
+      const abstract = sentences.flatMap((sentence, index) => (countsAsUnsupportedClaim(sentence.visible) ? [index + 1] : []));
+      if (abstract.length < MIN_ABSTRACT_SENTENCES || abstract.length / sentences.length < MIN_ABSTRACT_RATIO) return { spans: [], warnings };
       warnings.push({
         id: 'M-ABSTRACT-ASSERTION',
         name: '구체적 근거 없는 단언',
-        value: abstract,
-        message: `숫자·고유명사·인용 없이 평가나 일반론으로 끝나는 문장이 ${sentences.length}문장 중 ${abstract}문장입니다.`,
+        value: abstract.length,
+        message: `숫자·고유명사·인용 없이 평가나 일반론으로 끝나는 문장이 ${sentences.length}문장 중 ${abstract.length}문장입니다. 걸린 문장: ${describeSentenceNumbers(abstract)}.`,
+        sentenceRange: sentenceRangeOf(abstract),
       });
       return { spans: [], warnings };
     }
     if (!REPORT_GENRES.includes(ctx.genre)) return { spans: [], warnings };
     if (sentences.length < REPORT_MIN_SENTENCES) return { spans: [], warnings };
-    const maxims = sentences.filter(isMaxim).length;
-    if (maxims < REPORT_MIN_MAXIMS || maxims / sentences.length < REPORT_MIN_RATIO) return { spans: [], warnings };
+    const maxims = sentences.flatMap((sentence, index) => (isMaxim(sentence.visible) ? [index + 1] : []));
+    if (maxims.length < REPORT_MIN_MAXIMS || maxims.length / sentences.length < REPORT_MIN_RATIO) return { spans: [], warnings };
     warnings.push({
       id: 'M-ABSTRACT-ASSERTION',
       name: '구체적 근거 없는 단언',
-      value: maxims,
-      message: `수치·고유명사·인용 없이 일반론으로 끝나는 문장이 ${sentences.length}문장 중 ${maxims}문장입니다.`,
+      value: maxims.length,
+      message: `수치·고유명사·인용 없이 일반론으로 끝나는 문장이 ${sentences.length}문장 중 ${maxims.length}문장입니다. 걸린 문장: ${describeSentenceNumbers(maxims)}.`,
+      sentenceRange: sentenceRangeOf(maxims),
     });
     return { spans: [], warnings };
   }

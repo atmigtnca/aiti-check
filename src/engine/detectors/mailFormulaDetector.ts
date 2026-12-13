@@ -1,3 +1,4 @@
+import { describeSentenceNumbers, sentenceRangeOf } from '../sentenceRange';
 import type { DocumentWarning } from '../types';
 import type { DetectContext, Detector, DetectorOutput } from './detector';
 
@@ -29,7 +30,9 @@ export class MailFormulaDetector implements Detector {
     if (sentences.length < MIN_SENTENCES) return { spans: [], warnings: [] };
     if (CONCRETE_ANCHOR.test(ctx.doc.prose())) return { spans: [], warnings: [] };
 
-    const formulas = sentences.filter((sentence) => FORMULA_SENTENCES.some((pattern) => pattern.test(sentence.visible.trim())));
+    const formulas = sentences.flatMap((sentence, index) =>
+      FORMULA_SENTENCES.some((pattern) => pattern.test(sentence.visible.trim())) ? [index + 1] : [],
+    );
     if (formulas.length < MIN_FORMULA_SENTENCES) return { spans: [], warnings: [] };
     if (formulas.length / sentences.length < FORMULA_SENTENCE_RATIO) return { spans: [], warnings: [] };
 
@@ -38,7 +41,8 @@ export class MailFormulaDetector implements Detector {
         id: 'M-MAIL-FORMULA',
         name: '형식만 남은 메일 문장',
         value: formulas.length,
-        message: `인사·감사·요청만 하고 내용을 담지 않은 문장이 ${formulas.length}개입니다.`,
+        message: `인사·감사·요청만 하고 내용을 담지 않은 문장이 ${formulas.length}개입니다. 걸린 문장: ${describeSentenceNumbers(formulas)}.`,
+        sentenceRange: sentenceRangeOf(formulas),
       },
     ];
     return { spans: [], warnings };

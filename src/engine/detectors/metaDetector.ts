@@ -1,3 +1,4 @@
+import { describeSentenceNumbers, sentenceRangeOf } from '../sentenceRange';
 import type { DocumentWarning } from '../types';
 import type { DetectContext, Detector, DetectorOutput } from './detector';
 
@@ -33,39 +34,45 @@ export class MetaDiscourseDetector implements Detector {
     if (paragraphs.length === 0) return { spans: [], warnings: [] };
 
     const warnings: DocumentWarning[] = [];
+    const prose = ctx.doc.proseSentences();
+    const proseIndex = new Map(prose.map((sentence, index) => [sentence, index] as const));
     const first = paragraphs.find((paragraph) => paragraph.sentences.some((sentence) => sentence.visible !== ''));
     const last = [...paragraphs].reverse().find((paragraph) => paragraph.sentences.some((sentence) => sentence.visible !== ''));
-    const openers = first ? first.sentences.filter((sentence) => OPENER_FORMULAS.some((formula) => formula.test(sentence.visible))).length : 0;
-    if (openers > 0) {
+    const openerSentences = first ? first.sentences.filter((sentence) => OPENER_FORMULAS.some((formula) => formula.test(sentence.visible))) : [];
+    if (openerSentences.length > 0) {
+      const openers = openerSentences.map((sentence) => proseIndex.get(sentence)! + 1);
       warnings.push({
         id: 'M-META-OPEN',
         name: '글 도입 인사말·예고',
-        value: openers,
-        message: `도입 인사말이나 예고가 ${openers}문장 있습니다. "오늘은 ~ 알아보겠습니다" 같은 문장을 지우고 첫 내용부터 시작합니다.`,
+        value: openers.length,
+        message: `도입 인사말이나 예고가 ${openers.length}문장 있습니다. 걸린 문장: ${describeSentenceNumbers(openers)}. "오늘은 ~ 알아보겠습니다" 같은 문장을 지우고 첫 내용부터 시작합니다.`,
+        sentenceRange: sentenceRangeOf(openers),
       });
     }
 
     const closing = last ? last.sentences.filter((sentence) => sentence.visible !== '').slice(-2) : [];
-    const closers = closing.filter((sentence) => CLOSER_FORMULAS.some((formula) => formula.test(sentence.visible))).length;
-    if (closers > 0) {
+    const closerSentences = closing.filter((sentence) => CLOSER_FORMULAS.some((formula) => formula.test(sentence.visible)));
+    if (closerSentences.length > 0) {
+      const closers = closerSentences.map((sentence) => proseIndex.get(sentence)! + 1);
       warnings.push({
         id: 'M-META-CLOSE',
         name: '글 마무리 인사·댓글 부탁',
-        value: closers,
-        message: `마무리 인사나 댓글 부탁이 ${closers}문장 있습니다. "지금까지 ~ 알아보았습니다" 같은 문장을 지우고 마지막 내용 문장으로 끝냅니다.`,
+        value: closers.length,
+        message: `마무리 인사나 댓글 부탁이 ${closers.length}문장 있습니다. 걸린 문장: ${describeSentenceNumbers(closers)}. "지금까지 ~ 알아보았습니다" 같은 문장을 지우고 마지막 내용 문장으로 끝냅니다.`,
+        sentenceRange: sentenceRangeOf(closers),
       });
     }
 
-    const prose = ctx.doc.proseSentences();
     const questions =
       ctx.genre === '일반'
-        ? prose.filter(
-            (sentence, index) =>
-              index > 0 &&
-              index < prose.length - 1 &&
-              QUESTION_WORD.test(sentence.visible) &&
-              QUESTION_TAIL.test(sentence.visible) &&
-              (STRATEGY_WORD.test(sentence.visible) || DISCOURSE_LEAD.test(sentence.visible)),
+        ? prose.flatMap((sentence, index) =>
+            index > 0 &&
+            index < prose.length - 1 &&
+            QUESTION_WORD.test(sentence.visible) &&
+            QUESTION_TAIL.test(sentence.visible) &&
+            (STRATEGY_WORD.test(sentence.visible) || DISCOURSE_LEAD.test(sentence.visible))
+              ? [index + 1]
+              : [],
           )
         : [];
     if (questions.length > 0 && prose.length >= QUESTION_MIN_SENTENCES && ctx.doc.bodyChars() >= QUESTION_MIN_DOC_CHARS) {
@@ -73,7 +80,8 @@ export class MetaDiscourseDetector implements Detector {
         id: 'M-META-QUESTION',
         name: '답을 유도하는 수사 의문문',
         value: questions.length,
-        message: `답을 유도하는 의문문이 ${questions.length}문장 있습니다. "~무엇일까요?" 같은 물음 대신 답을 바로 서술합니다.`,
+        message: `답을 유도하는 의문문이 ${questions.length}문장 있습니다. 걸린 문장: ${describeSentenceNumbers(questions)}. "~무엇일까요?" 같은 물음 대신 답을 바로 서술합니다.`,
+        sentenceRange: sentenceRangeOf(questions),
       });
     }
 
