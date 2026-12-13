@@ -1,6 +1,12 @@
 import type { Grade } from '../engine/score';
 import type { CheckSummary } from './checkModel';
 
+export interface GenreTally {
+  genre: string;
+  count: number;
+  averageScore: number;
+}
+
 export interface RecordStats {
   count: number;
   averageScore: number;
@@ -8,6 +14,18 @@ export interface RecordStats {
   worstScore: number;
   totalHits: number;
   grades: Record<Grade, number>;
+  genres: GenreTally[];
+}
+
+function tallyGenres(records: readonly CheckSummary[]): GenreTally[] {
+  const sums = new Map<string, { count: number; score: number }>();
+  for (const record of records) {
+    const entry = sums.get(record.genre) ?? { count: 0, score: 0 };
+    sums.set(record.genre, { count: entry.count + 1, score: entry.score + record.score });
+  }
+  return [...sums.entries()]
+    .map(([genre, { count, score }]) => ({ genre, count, averageScore: Math.round((score / count) * 10) / 10 }))
+    .sort((left, right) => right.count - left.count || left.genre.localeCompare(right.genre, 'ko'));
 }
 
 export function recordStats(records: readonly CheckSummary[]): RecordStats | null {
@@ -31,5 +49,6 @@ export function recordStats(records: readonly CheckSummary[]): RecordStats | nul
     worstScore,
     totalHits,
     grades,
+    genres: tallyGenres(records),
   };
 }

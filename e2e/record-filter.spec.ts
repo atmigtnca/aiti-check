@@ -49,11 +49,12 @@ test('내 기록을 장르로 걸러 보고 요약도 거른 목록을 따른다
 
   await page.getByLabel('장르').selectOption('메일');
   await expect(page.locator('.records li')).toHaveCount(0);
-  await expect(page.getByText('고른 장르·등급과 맞는 기록이 없습니다. 조건을 바꿔 보세요.')).toBeVisible();
+  await expect(page.getByText('지금 조건(장르 메일)과 맞는 기록이 없습니다.')).toBeVisible();
   await expect(page.getByTestId('record-stats')).toHaveCount(0);
   await expect(page.getByTestId('record-grades')).toHaveCount(0);
 
-  await page.getByLabel('장르').selectOption('전체');
+  await page.getByRole('button', { name: '조건 지우기' }).click();
+  await expect(page.getByLabel('장르')).toHaveValue('전체');
   await expect(page.locator('.records li')).toHaveCount(2);
   await expect(page.getByTestId('record-stats')).not.toContainText('고른 조건 기준');
 });

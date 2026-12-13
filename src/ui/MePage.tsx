@@ -66,6 +66,17 @@ export function MePage() {
   const shown = paginate(visible, page);
   const stats = recordStats(visible);
   const narrowed = hasRecordFilter(query, genreFilter, gradeFilter);
+  const conditions = [
+    query.trim() !== '' && `찾기 “${query.trim()}”`,
+    genreFilter !== '전체' && `장르 ${genreFilter}`,
+    gradeFilter !== '전체' && `등급 ${gradeFilter}`,
+  ].filter((label): label is string => typeof label === 'string');
+  const clearConditions = (): void => {
+    setQuery('');
+    setGenreFilter('전체');
+    setGradeFilter('전체');
+    setPage(1);
+  };
 
   const downloadList = (): void => {
     try {
@@ -167,6 +178,12 @@ export function MePage() {
               </p>
             </>
           )}
+          {stats && stats.genres.length > 0 && (
+            <p className="muted" data-testid="record-genres">
+              장르별 평균:{' '}
+              {stats.genres.map((tally) => `${tally.genre} ${tally.count}개 ${tally.averageScore}점`).join(' · ')}
+            </p>
+          )}
           <div className="row">
             <label htmlFor="record-search">기록 찾기</label>
             <input
@@ -230,11 +247,18 @@ export function MePage() {
             </p>
           )}
           {visible.length === 0 ? (
-            <p className="muted">
-              {query.trim() !== ''
-                ? `“${query.trim()}”와 맞는 기록이 없습니다.`
-                : '고른 장르·등급과 맞는 기록이 없습니다. 조건을 바꿔 보세요.'}
-            </p>
+            <div className="empty-filter" data-testid="record-empty">
+              <p className="muted">
+                {conditions.length > 0
+                  ? `지금 조건(${conditions.join(' · ')})과 맞는 기록이 없습니다.`
+                  : '보여 줄 기록이 없습니다.'}
+              </p>
+              {conditions.length > 0 && (
+                <button type="button" onClick={clearConditions}>
+                  조건 지우기
+                </button>
+              )}
+            </div>
           ) : (
             <ul className="records">
               {shown.items.map((record) => (

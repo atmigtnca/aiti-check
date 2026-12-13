@@ -52,6 +52,7 @@ test('글 검사, 저장, 목록·새로고침 유지, 제목 수정, 삭제', a
   await expect(page.locator('.record').first()).toContainText('걸린 곳 6개');
   await expect(page.getByText('기록 1개')).toBeVisible();
   await expect(page.getByTestId('record-stats')).toContainText('걸린 곳 합계 6개');
+  await expect(page.getByTestId('record-genres')).toContainText('일반 1개');
   const listDownload = page.waitForEvent('download');
   await page.getByRole('button', { name: '목록 내려받기' }).click();
   const listDownloaded = await listDownload;
@@ -72,7 +73,12 @@ test('글 검사, 저장, 목록·새로고침 유지, 제목 수정, 삭제', a
   await expect(page.locator('.record')).toHaveCount(0);
   await expect(page.getByText('찾은 기록 0개')).toBeVisible();
   await expect(page.getByRole('button', { name: '목록 내려받기' })).toBeDisabled();
+  await expect(page.getByTestId('record-empty')).toContainText('찾기 “없는말”');
   await page.screenshot({ path: `${SHOTS}/10-history-04b-search-empty.png`, fullPage: true });
+  await page.getByRole('button', { name: '조건 지우기' }).click();
+  await expect(page.getByLabel('기록 찾기')).toHaveValue('');
+  await expect(page.locator('.record')).toHaveCount(1);
+  await expect(page.getByText('찾은 기록 0개')).toHaveCount(0);
   await page.getByLabel('기록 찾기').fill(DEFAULT_TITLE.slice(0, 5));
   await expect(page.locator('.record')).toHaveCount(1);
   await expect(page.locator('.record-title')).toHaveText(DEFAULT_TITLE);
