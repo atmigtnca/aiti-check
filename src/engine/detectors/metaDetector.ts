@@ -27,7 +27,8 @@ const CONCLUSION_OPENER = /^(?:결론부터|핵심만|간단히)\s?(?:말하면|
 const IMAGINE_OPENER = /상상해\s?(?:보세요|봅시다|보자|보십시오|보시겠어요|보시렵니까)/;
 const READER_THANKS = /(?:읽어|봐|방문해|찾아)\s?주셔서\s?감사/;
 const QUESTION_WORD = /(?:무엇|어떻게|어떤|어떨|왜|무슨)/;
-const QUESTION_TAIL = /(?:까요|가요|나요|일지\s?알아보)/;
+const QUESTION_TAIL = /(?:까요|인가요|가요|나요|일지\s?알아보)/;
+const ANSWER_LEAD = /^(?:바로\s|그것은\s|그게\s?바로\s|답은\s|정답은\s|그\s?이유는\s|그\s?답은\s)/;
 const STRATEGY_WORD = /(?:방법|기준|원칙|전략|습관|방식|차이|핵심|자세|점검|요소|역할|의미|실천|활용|접근|해법|비결|선택|중요|과제|문제|방향|목표|메시지)/;
 const DISCOURSE_LEAD = /^(?:그렇다면|그러면|그런데|그래서)/;
 
@@ -88,7 +89,7 @@ export class MetaDiscourseDetector implements Detector {
       });
     }
 
-    const questions =
+    const strategyQuestions =
       ctx.genre === '일반'
         ? prose.flatMap((sentence, index) =>
             index > 0 &&
@@ -100,13 +101,29 @@ export class MetaDiscourseDetector implements Detector {
               : [],
           )
         : [];
-    if (questions.length > 0 && prose.length >= QUESTION_MIN_SENTENCES && ctx.doc.bodyChars() >= QUESTION_MIN_DOC_CHARS) {
+    const pairQuestions =
+      ctx.genre === '일반'
+        ? prose.flatMap((sentence, index) =>
+            index < prose.length - 1 &&
+            QUESTION_WORD.test(sentence.visible) &&
+            QUESTION_TAIL.test(sentence.visible) &&
+            ANSWER_LEAD.test(prose[index + 1].visible)
+              ? [index + 1]
+              : [],
+          )
+        : [];
+    const longEnough = prose.length >= QUESTION_MIN_SENTENCES && ctx.doc.bodyChars() >= QUESTION_MIN_DOC_CHARS;
+    const questions = [...new Set([...(longEnough ? strategyQuestions : []), ...pairQuestions])].sort(
+      (a, b) => a - b,
+    );
+    if (questions.length > 0) {
+      const answerNumbers = pairQuestions.map((number) => number + 1);
       warnings.push({
         id: 'M-META-QUESTION',
         name: '답을 유도하는 수사 의문문',
         value: questions.length,
         message: `답을 유도하는 의문문이 ${questions.length}문장 있습니다. 걸린 문장: ${describeSentenceNumbers(questions)}. "~무엇일까요?" 같은 물음 대신 답을 바로 서술합니다.`,
-        sentenceRange: sentenceRangeOf(questions),
+        sentenceRange: sentenceRangeOf([...questions, ...answerNumbers]),
       });
     }
 
