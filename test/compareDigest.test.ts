@@ -241,4 +241,29 @@ describe('전후 비교 복사문', () => {
     expect(lines[3]).toContain('등급');
     expect(lines[4]).toBe('문장별 변경: 바뀐 문장 3개 · 그대로 0개');
   });
+
+  it('숫자가 바뀌면 원래 값과 바뀐 값을 함께 적는다', () => {
+    const digest = compareDigest(compare('2024년 예산은 3억 원이었다. 바람이 분다.', '2025년 예산은 3억 원이었다. 바람이 분다.'));
+    expect(digest).toContain('숫자 "2024" → "2025"');
+  });
+
+  it('인용이 바뀌면 원래 인용과 바뀐 인용을 함께 적는다', () => {
+    const digest = compareDigest(compare('그는 "성장했다"고 말했다. 바람이 분다.', '그는 "후퇴했다"고 말했다. 바람이 분다.'));
+    expect(digest).toContain('인용 "성장했다" → "후퇴했다"');
+  });
+
+  it('숫자가 있던 문장이 없어지면 문장 없어짐을 함께 적는다', () => {
+    const digest = compareDigest(compare('예산은 2024년에 확정됐다. 바람이 분다. 하늘이 맑다.', '바람이 분다. 하늘이 맑다.'));
+    expect(digest).toContain('숫자 "2024"');
+    expect(digest).toContain('문장 없어짐');
+  });
+
+  it('걸린 곳과 문서 경고가 함께 남으면 경고 이름을 복사문에 적는다', () => {
+    const after = '이 문제에 있어 중요하다. 우리는 매일 노력합니다. 우리는 함께 성장합니다. 우리는 꾸준히 기여합니다. 우리는 크게 발전합니다.';
+    const comparison = compare(after, after, '일반');
+    expect(comparison.after.spans.length).toBeGreaterThan(0);
+    expect(comparison.after.warnings.length).toBeGreaterThan(0);
+    const digest = compareDigest(comparison);
+    for (const warning of comparison.after.warnings) expect(digest).toContain(warning.name);
+  });
 });

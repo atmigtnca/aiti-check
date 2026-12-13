@@ -1,11 +1,44 @@
 import { visibleResult } from '../engine/ignored';
 import type { AnalysisResult } from '../engine/pipeline';
 import { spanKey } from '../prompt/promptBuilder';
-import type { Comparison, RuleDelta, WarningDelta } from './compare';
+import type { Comparison, MeaningChange, RuleDelta, WarningDelta } from './compare';
 import { remainingRules } from './remaining';
 import { describeSentenceDiff, sentenceDiff } from './sentenceDiff';
 
 const percent = (rate: number): string => `${Math.round(rate * 100)}%`;
+
+const DIGEST_NUMBER = /\d+(?:[.,]\d+)*/g;
+const DIGEST_QUOTE = /"([^"\n]+)"|“([^”\n]+)”|‘([^’\n]+)’|「([^」\n]+)」|『([^』\n]+)』/g;
+
+function surplusValues(kind: MeaningChange['kind'], before: string, after: string): string[] {
+  const extract =
+    kind === '숫자'
+      ? (text: string) => [...text.matchAll(DIGEST_NUMBER)].map((match) => match[0].replace(/,/g, ''))
+      : kind === '인용'
+        ? (text: string) => [...text.matchAll(DIGEST_QUOTE)].map((match) => match.slice(1).find((group) => group !== undefined)!)
+        : null;
+  if (extract === null) return [];
+  const beforeValues = extract(before);
+  return extract(after).filter((value) => {
+    const at = beforeValues.indexOf(value);
+    if (at < 0) return true;
+    beforeValues.splice(at, 1);
+    return false;
+  });
+}
+
+function meaningChangeLabel(change: MeaningChange): string {
+  const base = `${change.kind} "${change.original}"`;
+  if (change.sentence === undefined) return base;
+  const revised = surplusValues(change.kind, change.sentence.before, change.sentence.after ?? '');
+  const head =
+    revised.length > 0
+      ? `${base} → ${revised.map((value) => `"${value}"`).join(', ')}`
+      : change.sentence.after === null
+        ? `${base} · 문장 없어짐`
+        : base;
+  return `${head} (문장 ${change.sentence.index})`;
+}
 
 interface RuleCount {
   name: string;
@@ -86,9 +119,7 @@ export function compareDigest(comparison: Comparison, ignored: ReadonlySet<strin
   if (sentences !== null) lines.push(sentences);
   if (comparison.meaningChanges.length > 0) {
     lines.push(
-      `의미 변경 의심: ${comparison.meaningChanges
-        .map((change) => `${change.kind} "${change.original}"${change.sentence ? ` (문장 ${change.sentence.index})` : ''}`)
-        .join(', ')}`,
+      `의미 변경 의심: ${comparison.meaningChanges.map((change) => meaningChangeLabel(change)).join(', ')}`,
     );
   }
   const hidden = comparison.after.spans.filter((span) => ignored.has(spanKey(span)));
@@ -107,7 +138,7 @@ export function compareDigest(comparison: Comparison, ignored: ReadonlySet<strin
   const warningNames = after.warnings.map((warning) => warning.name).join(', ');
   lines.push(
     remaining.length > 0
-      ? `고친 글에 남은 AI 티: ${after.spans.length}곳 · ${remaining.map((rule) => `${rule.ruleId} ${rule.count}회`).join(', ')}${after.warnings.length > 0 ? ` · 문서 경고 ${after.warnings.length}건` : ''}`
+      ? `고친 글에 남은 AI 티: ${after.spans.length}곳 · ${remaining.map((rule) => `${rule.ruleId} ${rule.count}회`).join(', ')}${after.warnings.length > 0 ? ` · 문서 경고 ${after.warnings.length}건(${warningNames})` : ''}`
       : after.warnings.length > 0
         ? `고친 글에 남은 AI 티: 문장별 없음 · 문서 경고 ${after.warnings.length}건(${warningNames})`
         : '고친 글에 남은 AI 티: 없음',
