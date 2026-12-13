@@ -5,6 +5,7 @@ import { repeatedRules } from '../engine/ruleFrequency';
 import { ruleScoreImpacts } from '../engine/scoreImpact';
 import type { DocumentWarning } from '../engine/types';
 import { type FixGroup, type RewritePrompt, type Target, fixGroups } from './promptBuilder';
+import { ruleBriefs } from './ruleBrief';
 
 export abstract class ExportTemplate<T, I> {
   constructor(protected readonly data: T) {}
@@ -86,6 +87,8 @@ export class PromptExport extends ExportTemplate<RewritePrompt, FixGroup> {
       ? ['[문서 전체]', ...p.warnings.map((w) => `- ${w.name}: ${withAction(w)}`)]
       : [];
     const groups = fixGroups(p.items);
+    const briefs = ruleBriefs(p.items);
+    const points = p.items.reduce((sum, item) => sum + item.points, 0);
     return [
       frame.head,
       `장르: ${p.genre} / 강도: ${p.intensity}. ${INTENSITY_LINE[p.intensity]}`,
@@ -93,7 +96,16 @@ export class PromptExport extends ExportTemplate<RewritePrompt, FixGroup> {
       ...p.preserveRules.map((r) => `- ${r}`),
       ...warnings,
       p.items.length
-        ? `[고칠 곳] 문장 ${groups.length}곳 · 표현 ${p.items.length}개. 번호 순서대로 작업합니다.`
+        ? [
+            `[고칠 곳] 문장 ${groups.length}곳 · 표현 ${p.items.length}개 · 감점 ${points}점. 번호 순서대로 작업합니다.`,
+            `[규칙 요약] 감점이 큰 규칙부터 손봅니다. 같은 규칙의 처방은 여기에 한 번만 적습니다.`,
+            ...briefs.map((brief) => {
+              const score = `${brief.count}곳 ${brief.points}점`;
+              return brief.prescriptions.length
+                ? `- ${brief.ruleName} ${score}: ${brief.prescriptions.join(' / ')}`
+                : `- ${brief.ruleName} ${score}`;
+            }),
+          ].join('\n')
         : '[고칠 곳] 문장별로 표시된 곳이 없습니다.',
     ].join('\n');
   }
@@ -102,7 +114,7 @@ export class PromptExport extends ExportTemplate<RewritePrompt, FixGroup> {
   }
   protected item(group: FixGroup, index: number): string {
     const head = `${index + 1}. 문장 ${group.sentence} — "${group.sentenceText}"`;
-    const lines = group.items.map((item) => `   - "${item.expression}" (${item.ruleName}): ${item.prescription}`);
+    const lines = group.items.map((item) => `   - "${item.expression}" (${item.ruleName})`);
     return [head, ...lines].join('\n');
   }
   protected empty(): string {
