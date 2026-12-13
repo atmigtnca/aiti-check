@@ -33,7 +33,7 @@ describe('마무리 상투구의 무게', () => {
   });
 
   it('같은 파일의 다른 마무리는 종전 무게를 유지함', () => {
-    const spans = spansOf('이 제안은 주목할 만한 진전이며 단순한 모방에 그치지 않는다.', '일반', 'A-28');
+    const spans = spansOf('관심이 필요한 시점입니다.', '일반', 'A-31');
     expect(spans.map((span) => span.severity)).toEqual(['S2']);
     expect(spans.map((span) => span.weight)).toEqual([2]);
   });
