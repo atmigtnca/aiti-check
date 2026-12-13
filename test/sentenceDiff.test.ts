@@ -156,6 +156,30 @@ describe('문장별 비교', () => {
     expect(diff.addedCount).toBe(0);
   });
 
+  it('같은 문장이 번갈아 나오는 아주 긴 글 맨 앞에 문장이 늘어도 그대로로 센다', () => {
+    const before = Array.from({ length: 1200 }, (_, i) => (i % 2 === 0 ? '그는 고개를 끄덕였다.' : '그녀는 미소를 지었다.'));
+    const added = Array.from({ length: 30 }, (_, i) => `새 문장 ${i + 1}번이다.`);
+    const after = [...added, ...before];
+    const started = Date.now();
+    const diff = sentenceDiff(before, after);
+    expect(diff.sameCount).toBe(1200);
+    expect(diff.addedCount).toBe(30);
+    expect(diff.changedCount).toBe(0);
+    expect(diff.removedCount).toBe(0);
+    expect(Date.now() - started).toBeLessThan(500);
+  });
+
+  it('같은 문장이 번갈아 나오는 아주 긴 글 중간에 문장이 끼어도 나머지는 그대로로 센다', () => {
+    const before = Array.from({ length: 1200 }, (_, i) => (i % 2 === 0 ? '그는 고개를 끄덕였다.' : '그녀는 미소를 지었다.'));
+    const added = Array.from({ length: 30 }, (_, i) => `새 문장 ${i + 1}번이다.`);
+    const after = [...before.slice(0, 600), ...added, ...before.slice(600)];
+    const diff = sentenceDiff(before, after);
+    expect(diff.sameCount).toBe(1200);
+    expect(diff.addedCount).toBe(30);
+    expect(diff.changedCount).toBe(0);
+    expect(diff.removedCount).toBe(0);
+  });
+
   it('엔진이 나눈 문장 텍스트를 그대로 짝지어 넘긴다', () => {
     expect(texts('첫 문장이다. 둘째 문장이다.')).toEqual(['첫 문장이다.', '둘째 문장이다.']);
   });
