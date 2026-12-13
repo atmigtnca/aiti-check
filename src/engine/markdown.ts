@@ -57,7 +57,16 @@ const NAMED_ENTITIES: Record<string, string> = {
   rsquo: '\u2019',
   ldquo: '\u201c',
   rdquo: '\u201d',
+  shy: '',
+  zwnj: '',
+  zwj: '',
+  lrm: '',
+  rlm: '',
 };
+const INVISIBLE_ENTITY_CODES: ReadonlySet<number> = new Set([
+  0x00ad, 0x200b, 0x200c, 0x200d, 0x200e, 0x200f, 0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2060, 0x2066, 0x2067, 0x2068,
+  0x2069, 0xfeff,
+]);
 const ENTITY = /&(?:#(\d{1,7})|#[xX]([0-9a-fA-F]{1,6})|([a-zA-Z]{2,8}));/g;
 
 interface SourceLine {
@@ -287,7 +296,7 @@ function entityCharacter(decimal?: string, hex?: string, name?: string): string 
   if (name !== undefined) return NAMED_ENTITIES[name];
   const code = decimal !== undefined ? Number.parseInt(decimal, 10) : Number.parseInt(hex ?? '', 16);
   if (!Number.isInteger(code) || code <= 0 || code > 0x10ffff) return undefined;
-  return String.fromCodePoint(code);
+  return INVISIBLE_ENTITY_CODES.has(code) ? '' : String.fromCodePoint(code);
 }
 
 function decodeEntities(text: string): string {
