@@ -34,7 +34,7 @@ describe('요즘 짧은 AI 글 인식', () => {
   });
 
   it('"결국 성과로 이어집니다" 단정도 E-9로 짚는다', () => {
-    expect(idsOf('신뢰는 결국 성과로 이어집니다.')).toContain('E-9');
+    expect(idsOf('신뢰는 결국 성과로 이어집니다. 협력은 결국 신뢰로 이어집니다.')).toContain('E-9');
     expect(idsOf('그 일은 다음 회의로 이어졌다.')).not.toContain('E-9');
   });
 
