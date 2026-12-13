@@ -9,7 +9,8 @@ test('Alt+↓·Alt+↑로 지적 사이를 옮겨 다니고 입력 중에는 움
 
   const nav = page.getByTestId('hit-nav');
   await expect(nav).toContainText('지적 6곳');
-  await expect(nav).toContainText('Alt+↓');
+  await expect(nav.getByRole('button', { name: '다음 지적' })).toHaveAttribute('title', 'Alt+↓');
+  await expect(nav.getByRole('button', { name: '이전 지적' })).toHaveAttribute('title', 'Alt+↑');
 
   await page.keyboard.press('Alt+ArrowDown');
   await expect(nav).toContainText('지적 1/6');

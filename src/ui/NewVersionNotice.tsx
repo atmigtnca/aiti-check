@@ -41,7 +41,7 @@ export function NewVersionNotice() {
   if (!deployed) return null;
   return (
     <section className="panel new-version" role="status" aria-live="polite" data-testid="new-version">
-      <p>새 버전({deployed})이 배포되었습니다. 지금 쓰는 화면은 v{APP_VERSION}입니다. 새로고침하면 바뀐 규칙과 화면을 씁니다.</p>
+      <p>새 버전이 배포되었습니다. 새로고침하면 바뀐 규칙과 화면을 씁니다.</p>
       <button type="button" className="btn btn--secondary" onClick={() => window.location.reload()}>
         새로고침
       </button>

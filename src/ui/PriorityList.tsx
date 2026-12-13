@@ -8,8 +8,6 @@ import { Disclosure } from './Disclosure';
 import { flashOnce, markId } from './markAnchor';
 import { useClipboard } from './useClipboard';
 
-const PRIORITY_EXCERPT = 34;
-
 interface PriorityListProps {
   sentences: PrioritySentence[];
   spansBySentence: Map<number, Span[]>;
@@ -25,15 +23,13 @@ interface PriorityEntryProps {
 }
 
 function PriorityEntry({ sentence, prompt, onJump, onCopy }: PriorityEntryProps) {
-  const excerpt = sentence.text.length > PRIORITY_EXCERPT ? `${sentence.text.slice(0, PRIORITY_EXCERPT)}…` : sentence.text;
+  const names = [...new Set(sentence.items.map((item) => item.ruleName))];
   return (
     <div className="priority-entry">
       <button type="button" className="priority-jump" onClick={() => onJump(sentence)} title={sentence.text}>
-        {sentence.number}번 · “{excerpt}”
+        {sentence.number}번 문장
       </button>
-      <p className="priority-meta">
-        {sentence.number}번 · 가중치 {sentence.weight} · 걸린 곳 {sentence.hits}개 · {sentence.rules.join(', ')}
-      </p>
+      <p className="priority-meta">{names.join(', ')}</p>
       <div className="row">
         <button
           type="button"
@@ -76,10 +72,7 @@ export function PriorityList({ sentences, spansBySentence, target, intensity }: 
   const later = sentences.slice(PRIORITY_LIMIT);
   return (
     <div className="priority" data-testid="priority-sentences">
-      <p className="priority-head">
-        먼저 고칠 문장 · 걸린 문장 {sentences.length}곳
-        {later.length > 0 ? ` 중 가중치 큰 ${visible.length}곳` : ''}
-      </p>
+      <p className="priority-head">먼저 고칠 문장</p>
       <div className="priority-list">
         {visible.map((sentence) => (
           <PriorityEntry

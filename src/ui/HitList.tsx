@@ -51,7 +51,7 @@ export function HitList({ result, ignored }: { result: AnalysisResult; ignored: 
               <option value="">전체 규칙 {remaining}곳</option>
               {rules.map((rule) => (
                 <option key={rule.ruleId} value={rule.ruleId}>
-                  {rule.ruleId} {rule.name} · {rule.remaining}곳
+                  {rule.name} · {rule.remaining}곳
                 </option>
               ))}
             </select>

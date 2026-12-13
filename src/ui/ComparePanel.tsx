@@ -20,6 +20,7 @@ import { Highlighter } from './Highlighter';
 import { SaveFields } from './SaveFields';
 import { useClipboard } from './useClipboard';
 import { useToast } from './toast';
+import { scoreText } from './scoreText';
 
 const NO_IGNORED: ReadonlySet<string> = new Set();
 
@@ -77,7 +78,6 @@ export function ComparePanel({ state }: { state: AnalysisState }) {
     <section className="panel panel--flat" aria-labelledby="compare-heading">
       <div className="panel-head">
         <h2 id="compare-heading">전후 비교</h2>
-        <p className="panel-note">AI가 고쳐 온 글을 붙여 넣으면 점수 변화와 남은 지적을 확인합니다.</p>
       </div>
       <textarea
         value={state.revised}
@@ -96,8 +96,8 @@ export function ComparePanel({ state }: { state: AnalysisState }) {
           <div className="compare-verdict">
             {shown?.improved ? <span className="badge badge--good">개선</span> : <span className="badge badge--warn">개선으로 보지 않음</span>}
             <span className="muted">
-              점수 {c.before.score.per100} → {c.after.score.per100} ({c.scoreDelta > 0 ? '+' : ''}
-              {c.scoreDelta}) · 변경률 {c.changeRateEstimated ? '약 ' : ''}
+              점수 {scoreText(c.before.score.per100)} → {scoreText(c.after.score.per100)} ({c.scoreDelta > 0 ? '+' : ''}
+              {scoreText(c.scoreDelta)}) · 변경률 {c.changeRateEstimated ? '약 ' : ''}
               {Math.round(c.changeRate * 100)}%{' '}
               {c.changeLevel !== '정상' && <span className="warn">{c.changeLevel === '과윤문' ? '과윤문(50% 초과)' : '변경 많음(30% 초과)'}</span>}
             </span>
@@ -123,7 +123,7 @@ export function ComparePanel({ state }: { state: AnalysisState }) {
             </div>
           )}
           {c.newRestoreTells.length > 0 && (
-            <p className="warn">새로 생긴 AI 티: {c.newRestoreTells.map((t) => `${t.text}(${t.ruleId})`).join(', ')}</p>
+            <p className="warn">새로 생긴 AI 티: {c.newRestoreTells.map((t) => `${t.text}(${t.name})`).join(', ')}</p>
           )}
           {c.warningDeltas.length > 0 && (
             <p>
@@ -153,8 +153,8 @@ export function ComparePanel({ state }: { state: AnalysisState }) {
               </ol>
             </Disclosure>
           )}
-          <p>줄어든 항목: {c.reduced.map((d) => `${d.ruleId} ${d.before}→${d.after}`).join(', ') || '없음'}</p>
-          <p>새로 생긴 항목: {c.added.map((d) => `${d.ruleId} ${d.before}→${d.after}`).join(', ') || '없음'}</p>
+          <p>줄어든 항목: {c.reduced.map((d) => `${d.name} ${d.before}→${d.after}`).join(', ') || '없음'}</p>
+          <p>새로 생긴 항목: {c.added.map((d) => `${d.name} ${d.before}→${d.after}`).join(', ') || '없음'}</p>
           <div className="row">
             <button
               type="button"
@@ -184,7 +184,11 @@ export function ComparePanel({ state }: { state: AnalysisState }) {
             )}
           </div>
           <p data-testid="compare-remaining">
-            {visibleAfter ? remainingLine(visibleAfter, afterIgnored.size) : '고친 글에 남은 AI 티가 없습니다.'}
+            {visibleAfter
+              ? remaining.length > 0
+                ? `남은 걸린 곳 ${visibleAfter.spans.length}개 · ${remaining.map((rule) => `${rule.name} ${rule.count}회`).join(' · ')}${visibleAfter.warnings.length > 0 ? ` · 문서 경고 ${visibleAfter.warnings.length}건` : ''}`
+                : remainingLine(visibleAfter, afterIgnored.size)
+              : '고친 글에 남은 AI 티가 없습니다.'}
           </p>
           {(remaining.length > 0 || afterIgnored.size > 0) && (
             <div className="row compare-ignore" data-testid="compare-ignore">
@@ -197,7 +201,7 @@ export function ComparePanel({ state }: { state: AnalysisState }) {
                     setIgnoredFor({ after: c.after, ignored: ignoringRule(afterIgnored, c.after.spans, rule.ruleId) })
                   }
                 >
-                  {rule.ruleId} {rule.count}회 모두 무시
+                  {rule.name} {rule.count}회 모두 무시
                 </button>
               ))}
               {afterIgnored.size > 0 && (

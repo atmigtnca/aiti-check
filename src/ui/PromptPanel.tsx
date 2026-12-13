@@ -24,7 +24,6 @@ export function PromptPanel({ state }: { state: AnalysisState }) {
     <section className="panel panel--prompt" aria-label="프롬프트 만들기">
       <div className="panel-head">
         <h2 id="prompt-title">고쳐 쓰기 프롬프트</h2>
-        <p className="panel-note">AI에 그대로 붙여 넣으면 이 진단을 바탕으로 고쳐 씁니다.</p>
       </div>
       <div className="row">
         <label>

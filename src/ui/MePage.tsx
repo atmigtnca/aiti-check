@@ -29,6 +29,7 @@ import { TrashIcon } from './icons';
 import { useDocumentTitle } from './documentTitle';
 import { dayStamp, downloadText } from './download';
 import { useToast } from './toast';
+import { scoreText } from './scoreText';
 
 export function MePage() {
   useDocumentTitle('내 기록');
@@ -175,7 +176,7 @@ export function MePage() {
           {stats && (
             <>
               <p className="muted" data-testid="record-stats">
-                {narrowed ? '고른 조건 기준 · ' : ''}평균 {stats.averageScore}점 · 가장 높은 {stats.bestScore}점 · 가장 낮은 {stats.worstScore}점 · 걸린 곳 합계{' '}
+                {narrowed ? '고른 조건 기준 · ' : ''}평균 {scoreText(stats.averageScore)}점 · 가장 높은 {scoreText(stats.bestScore)}점 · 가장 낮은 {scoreText(stats.worstScore)}점 · 걸린 곳 합계{' '}
                 {stats.totalHits}개
               </p>
               <p className="muted" data-testid="record-grades">
@@ -186,7 +187,7 @@ export function MePage() {
           {stats && stats.genres.length > 0 && (
             <p className="muted" data-testid="record-genres">
               장르별 평균:{' '}
-              {stats.genres.map((tally) => `${tally.genre} ${tally.count}개 ${tally.averageScore}점`).join(' · ')}
+              {stats.genres.map((tally) => `${tally.genre} ${tally.count}개 ${scoreText(tally.averageScore)}점`).join(' · ')}
             </p>
           )}
           <div className="row record-filters">
@@ -274,7 +275,7 @@ export function MePage() {
                         </span>
                       )}
                       <span className="muted">
-                        {record.genre} · {record.score}점 · {record.grade} · 걸린 곳 {record.hitCount}개 · {formatDay(record.createdAt)}
+                        {record.genre} · {scoreText(record.score)}점 · {record.grade} · 걸린 곳 {record.hitCount}개 · {formatDay(record.createdAt)}
                         {record.archived && <span className="badge record-archived"> 보관됨</span>}
                       </span>
                     </Link>
@@ -327,7 +328,6 @@ export function MePage() {
       {user && (
         <section className="account-settings" aria-labelledby="password-heading">
           <h3 id="password-heading">비밀번호 변경</h3>
-          <p className="muted">지금 비밀번호를 확인한 뒤 새 비밀번호로 바꿉니다.</p>
           <label htmlFor="current-password">지금 비밀번호</label>
           <input
             id="current-password"

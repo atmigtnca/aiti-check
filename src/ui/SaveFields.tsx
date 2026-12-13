@@ -33,22 +33,26 @@ export function SaveFields({
         value={title}
         placeholder={titlePlaceholder}
         onChange={(event) => onTitle(event.target.value)}
-        aria-describedby={`${titleId}-count`}
+        aria-describedby={title.length > MAX_TITLE_LENGTH * 0.8 ? `${titleId}-count` : undefined}
       />
-      <p id={`${titleId}-count`} className={`muted char-count${title.length > MAX_TITLE_LENGTH ? ' warn' : ''}`} aria-live="polite">
-        제목 {title.length}자 / {MAX_TITLE_LENGTH}자
-      </p>
+      {title.length > MAX_TITLE_LENGTH * 0.8 && (
+        <p id={`${titleId}-count`} className={`muted char-count${title.length > MAX_TITLE_LENGTH ? ' warn' : ''}`} aria-live="polite">
+          제목 {title.length}자 / {MAX_TITLE_LENGTH}자
+        </p>
+      )}
       <label htmlFor={memoId}>{memoLabel}</label>
       <input
         id={memoId}
         value={memo}
         placeholder={memoPlaceholder}
         onChange={(event) => onMemo(event.target.value)}
-        aria-describedby={`${memoId}-count`}
+        aria-describedby={memo.length > MAX_MEMO_LENGTH * 0.8 ? `${memoId}-count` : undefined}
       />
-      <p id={`${memoId}-count`} className={`muted char-count${memo.length > MAX_MEMO_LENGTH ? ' warn' : ''}`} aria-live="polite">
-        메모 {memo.length}자 / {MAX_MEMO_LENGTH}자
-      </p>
+      {memo.length > MAX_MEMO_LENGTH * 0.8 && (
+        <p id={`${memoId}-count`} className={`muted char-count${memo.length > MAX_MEMO_LENGTH ? ' warn' : ''}`} aria-live="polite">
+          메모 {memo.length}자 / {MAX_MEMO_LENGTH}자
+        </p>
+      )}
     </div>
   );
 }

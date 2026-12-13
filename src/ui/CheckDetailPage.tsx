@@ -26,6 +26,9 @@ import { ReportDownload } from './ReportDownload';
 import { useDocumentTitle } from './documentTitle';
 import { useClipboard } from './useClipboard';
 import { useToast } from './toast';
+import { scoreText } from './scoreText';
+import { plainPrescription } from './spanLevel';
+import { analyze } from '../engine/pipeline';
 import './rounds.css';
 
 const NO_IGNORED: ReadonlySet<string> = new Set();
@@ -104,7 +107,7 @@ function RecordView({ record, uid, onSaved }: { record: CheckRecord; uid: string
           <div>
             <p className="score-counts">점수</p>
             <div className="score-amount">
-              <span className="score-value">{record.score}</span>
+              <span className="score-value">{scoreText(record.score)}</span>
               <span className="score-unit">/ 100자</span>
             </div>
           </div>
@@ -194,9 +197,9 @@ function RecordView({ record, uid, onSaved }: { record: CheckRecord; uid: string
                       setPendingJump({ span: group.first.span, sentence: group.first.sentence });
                     }}
                   >
-                    {group.ruleId} {group.name} {group.count}곳
+                    {group.name} {group.count}곳
                   </button>
-                  <div className="rx">{group.first.span.prescription}</div>
+                  <div className="rx">{plainPrescription(group.first.span.prescription)}</div>
                 </li>
               ))}
             </ul>
@@ -206,7 +209,7 @@ function RecordView({ record, uid, onSaved }: { record: CheckRecord; uid: string
           <ol className="hits">
             {hits.hits.map((hit, index) => (
               <li key={`${hit.ruleId}-${index}`}>
-                문장 {hit.sentence} · {hit.ruleId} {hit.label}
+                문장 {hit.sentence} · {hit.label}
               </li>
             ))}
           </ol>
@@ -229,7 +232,6 @@ function RecordView({ record, uid, onSaved }: { record: CheckRecord; uid: string
         {analysis.warnings.length > 0 && (
           <>
             <h3>문서 경고</h3>
-            <p className="muted">문장 하나가 아니라 글 전체에 걸린 신호입니다. 지금 규칙으로 다시 본 결과입니다.</p>
             <ul className="warnings" data-testid="detail-warnings">
               {analysis.warnings.map((warning) => (
                 <li key={warning.id}>
@@ -335,6 +337,20 @@ function RoundPanel({ record, uid, rules }: { record: CheckRecord; uid: string; 
     () => (latestRound ? roundRemaining(latestRound.text, record.genre, rules) : null),
     [latestRound, record.genre, rules],
   );
+  const remainingNames = useMemo(() => {
+    if (!latestRound || !remaining) return [];
+    const nameById = new Map(analyze(latestRound.text, record.genre, undefined, rules).spans.map((span) => [span.ruleId, span.name]));
+    return remaining.ruleIds.flatMap((id) => nameById.get(id) ?? []);
+  }, [latestRound, remaining, record.genre, rules]);
+  const trendLine = trend
+    ? describeRoundTrend({
+        ...trend,
+        firstScore: Math.round(trend.firstScore * 10) / 10,
+        latestScore: Math.round(trend.latestScore * 10) / 10,
+        delta: Math.round(trend.delta * 10) / 10,
+        bestScore: Math.round(trend.bestScore * 10) / 10,
+      })
+    : null;
 
   async function removeRound(roundId: string): Promise<void> {
     if (removePending) return;
@@ -371,7 +387,6 @@ function RoundPanel({ record, uid, rules }: { record: CheckRecord; uid: string; 
   return (
     <section className="rounds-panel">
       <h3>2차 비교 회차</h3>
-      <p className="muted">고친 글을 이 기록의 원문과 비교해 점수 변화·변경률·판정을 회차로 남깁니다. 회차는 이 기록 아래에 쌓입니다.</p>
       {state.status === 'loading' && <p className="muted">회차를 불러오는 중…</p>}
       {state.status === 'error' && <LoadFailure message={state.message} code={state.code} onRetry={retry} />}
       {state.status === 'ready' && rounds.length === 0 && <p className="muted">아직 저장한 회차가 없습니다.</p>}
@@ -380,7 +395,7 @@ function RoundPanel({ record, uid, rules }: { record: CheckRecord; uid: string; 
           {rounds.map((round, index) => (
             <li key={round.id}>
               <p>
-                {index + 1}회차 · {round.beforeScore}→{round.afterScore}점({formatDelta(round.scoreDelta)}) · 변경률{' '}
+                {index + 1}회차 · {scoreText(round.beforeScore)}→{scoreText(round.afterScore)}점({formatDelta(Math.round(round.scoreDelta * 10) / 10)}) · 변경률{' '}
                 {formatRate(round.changeRate, round.changeRateEstimated)} · {round.changeLevel}
                 {round.improved ? ' · 개선' : ''}
               </p>
@@ -415,16 +430,16 @@ function RoundPanel({ record, uid, rules }: { record: CheckRecord; uid: string; 
       )}
       {trend && (
         <div className="round-trend" data-testid="round-trend">
-          <p>{describeRoundTrend(trend)}</p>
+          <p>{trendLine}</p>
           <p className="muted">
-            가장 낮은 점수는 {trend.bestIndex}회차 {trend.bestScore}점 · 개선 판정 {trend.improvedCount}회
+            가장 낮은 점수는 {trend.bestIndex}회차 {scoreText(trend.bestScore)}점 · 개선 판정 {trend.improvedCount}회
           </p>
           {remaining &&
             (remaining.hitCount === 0 ? (
               <p className="muted">마지막 회차에는 지금 규칙으로 걸린 곳이 없습니다.</p>
             ) : (
               <p className="muted">
-                마지막 회차에 지금 규칙으로 {remaining.hitCount}곳이 남았습니다: {remaining.ruleIds.join(', ')}
+                마지막 회차에 지금 규칙으로 {remaining.hitCount}곳이 남았습니다{remainingNames.length > 0 ? `: ${remainingNames.join(', ')}` : ''}
               </p>
             ))}
         </div>
@@ -433,7 +448,7 @@ function RoundPanel({ record, uid, rules }: { record: CheckRecord; uid: string; 
       <textarea id="round-text" rows={5} value={text} onChange={(event) => setText(event.target.value)} />
       {preview && (
         <p className="muted" data-testid="round-preview">
-          점수 {preview.before.score.per100}→{preview.after.score.per100}점({formatDelta(preview.scoreDelta)}) · 변경률{' '}
+          점수 {scoreText(preview.before.score.per100)}→{scoreText(preview.after.score.per100)}점({formatDelta(Math.round(preview.scoreDelta * 10) / 10)}) · 변경률{' '}
           {formatRate(preview.changeRate, preview.changeRateEstimated)} · {preview.changeLevel}
           {preview.improved ? ' · 개선' : ''}
         </p>

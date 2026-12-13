@@ -4,11 +4,7 @@ import type { Span } from '../engine/types';
 import { spanKey } from '../prompt/promptBuilder';
 import { hitSegments, orderedHitSpans } from './hitLayout';
 import { flashOnce, hitId, markId } from './markAnchor';
-
-function level(span: Span): string {
-  if (span.source === 'lexicon') return span.tier === 'change' ? 's2' : 's3';
-  return span.severity?.toLowerCase() ?? 's3';
-}
+import { highlightLevel } from './spanLevel';
 
 function pick(span: Span): void {
   const item = document.getElementById(hitId(span));
@@ -72,7 +68,6 @@ export function Highlighter({
           <p className="muted" aria-live="polite">
             {currentIndex < 0 ? `지적 ${ordered.length}곳` : `지적 ${currentIndex + 1}/${ordered.length}`}
           </p>
-          <span className="muted hint">Alt+↓ · Alt+↑</span>
         </div>
       )}
       {result.doc.paragraphs.map((p) => (
@@ -86,13 +81,13 @@ export function Highlighter({
               const key = spanKey(segment.span);
               const id = anchored.has(key) ? undefined : markId(segment.span);
               anchored.add(key);
-              const rules = segment.covers.map((span) => `${span.ruleId} ${span.name}`).join(', ');
+              const rules = segment.covers.map((span) => span.name).join(', ');
               parts.push(
                 <mark
                   key={segment.start}
                   id={id}
                   tabIndex={pickable ? -1 : undefined}
-                  className={level(segment.span)}
+                  className={highlightLevel(segment.span)}
                   title={rules}
                   onClick={
                     pickable

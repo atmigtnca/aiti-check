@@ -93,7 +93,7 @@ test('360px 화면에서 검사·비교·목록·상세·규칙이 가로로 넘
 
   await page.goto('/rules');
   await expect(page.getByRole('heading', { name: '검사 규칙' })).toBeVisible();
-  await expect(page.getByText('보이는 규칙 265개')).toBeVisible();
+  await expect(page.locator('.rule-list li')).toHaveCount(30);
   await expectNoSideScroll(page);
   await page.getByLabel('규칙 찾기').fill('A-3');
   await expect(page.locator('.rule-list li').first()).toContainText('A-3');

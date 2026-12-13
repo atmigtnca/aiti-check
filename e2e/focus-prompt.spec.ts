@@ -8,7 +8,9 @@ test('먼저 고칠 문장에서 그 문장만 고치는 프롬프트를 복사�
 
   const priority = page.getByTestId('priority-sentences');
   await expect(priority).toContainText('먼저 고칠 문장');
-  await expect(priority).toContainText('1번 · 가중치');
+  await expect(priority).toContainText('1번 문장');
+  await expect(priority).toContainText('결산·요약 상투구');
+  await expect(priority).not.toContainText('가중치');
 
   await page.getByRole('button', { name: '1번 문장만 고치기 프롬프트 복사' }).click();
   await expect(page.getByText('1번 문장 고치기 프롬프트를 복사했습니다.')).toBeVisible();
