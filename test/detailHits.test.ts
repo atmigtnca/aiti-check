@@ -50,8 +50,29 @@ describe('기록 상세의 걸린 항목', () => {
     expect(hits.currentCount).toBe(0);
     expect(hits.hits).toEqual(storedHits);
     expect(hitCountNotice(hits)).toBe(
-      '저장할 때 3곳이 걸렸고 지금 규칙으로는 걸리는 곳이 없습니다. 저장 당시 목록을 보여 줍니다.',
+      '저장할 때 3곳이 걸렸고 지금 규칙으로는 걸리는 곳이 없습니다. 저장 당시 목록을 보여 줍니다. 저장 당시 상위 2곳만 남겼습니다.',
     );
+  });
+
+  it('저장 당시 목록이 모두 남았으면 절단을 알리지 않는다', () => {
+    const hits = detailHits({ hitCount: 2, topHits: storedHits }, sentencesOf([], []));
+    expect(hits.source).toBe('stored');
+    expect(hitCountNotice(hits)).toBe(
+      '저장할 때 2곳이 걸렸고 지금 규칙으로는 걸리는 곳이 없습니다. 저장 당시 목록을 보여 줍니다.',
+    );
+  });
+
+  it('저장할 때 걸린 곳이 상위 목록보다 많으면 몇 곳만 남겼는지 알린다', () => {
+    const topHits: TopHit[] = Array.from({ length: 10 }, (_, index) => ({
+      ruleId: `A-${index + 1}`,
+      label: '이중 수식',
+      sentence: index + 1,
+    }));
+    const hits = detailHits({ hitCount: 56, topHits }, sentencesOf([], []));
+    expect(hits.source).toBe('stored');
+    expect(hits.hits).toHaveLength(10);
+    expect(hitCountNotice(hits)).toContain('저장할 때 56곳');
+    expect(hitCountNotice(hits)).toContain('저장 당시 상위 10곳만 남겼습니다.');
   });
 
   it('저장 당시와 지금 수효가 다르면 두 수를 함께 알린다', () => {
