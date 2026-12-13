@@ -7,6 +7,8 @@ export interface RoundSentenceRow {
   before: string;
   after: string;
   kind: SentencePair['kind'];
+  beforeNumber: number | null;
+  afterNumber: number | null;
 }
 
 export interface RoundSentenceView {
@@ -24,16 +26,29 @@ export function roundSentenceView(original: string, revised: string): RoundSente
       .sentences()
       .map((sentence) => sentence.text),
   );
-  const changed = diff.pairs.filter((pair) => pair.kind !== '같음');
+  const rows: RoundSentenceRow[] = [];
+  let beforeSeen = 0;
+  let afterSeen = 0;
+  for (const pair of diff.pairs) {
+    const beforeCount = pair.kind === '더함' ? 0 : pair.fold?.kind === '합침' ? pair.fold.count : 1;
+    const afterCount = pair.kind === '지움' ? 0 : pair.fold?.kind === '나눔' ? pair.fold.count : 1;
+    if (pair.kind !== '같음') {
+      rows.push({
+        index: pair.index,
+        label: sentenceChangeLabel(pair),
+        before: pair.before,
+        after: pair.after,
+        kind: pair.kind,
+        beforeNumber: beforeCount > 0 ? beforeSeen + 1 : null,
+        afterNumber: afterCount > 0 ? afterSeen + 1 : null,
+      });
+    }
+    beforeSeen += beforeCount;
+    afterSeen += afterCount;
+  }
   return {
     summary: describeSentenceDiff(diff),
-    rows: changed.map((pair) => ({
-      index: pair.index,
-      label: sentenceChangeLabel(pair),
-      before: pair.before,
-      after: pair.after,
-      kind: pair.kind,
-    })),
-    total: changed.length,
+    rows,
+    total: rows.length,
   };
 }
