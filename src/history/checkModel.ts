@@ -57,6 +57,7 @@ export interface CheckSummary {
   score: number;
   grade: Grade;
   hitCount: number;
+  topHits: TopHit[];
   archived: boolean;
   createdAt: number;
 }
@@ -221,6 +222,7 @@ export function summaryOf(record: CheckRecord): CheckSummary {
     score: record.score,
     grade: record.grade,
     hitCount: record.hitCount,
+    topHits: record.topHits.map((hit) => ({ ...hit })),
     archived: record.archived,
     createdAt: record.createdAt,
   };
@@ -236,6 +238,7 @@ export function summarize(id: string, createdAt: number, data: unknown): CheckSu
     score: asNumber(stored.score),
     grade: asGrade(stored.grade),
     hitCount: asCount(stored.hitCount),
+    topHits: asTopHits(stored.topHits),
     archived: stored.archived === true,
     createdAt,
   };

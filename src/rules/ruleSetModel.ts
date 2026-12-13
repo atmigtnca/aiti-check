@@ -112,6 +112,21 @@ export function normalizeRuleSetDraft(draft: RuleSetDraft): RuleSetDraft & { pat
   return { name, pattern, prescription, genre: draft.genre, goodExample, badExample };
 }
 
+export function draftFromRule(rule: RuleSetRecord): RuleSetDraft {
+  return {
+    name: rule.name,
+    pattern: rule.pattern,
+    prescription: rule.prescription,
+    genre: rule.genre,
+    goodExample: rule.goodExample,
+    badExample: rule.badExample,
+  };
+}
+
+export function editFromRule(rule: RuleSetRecord, draft: RuleSetDraft): RuleSetEdit {
+  return { ...draft, shared: rule.shared, memberIds: rule.memberIds };
+}
+
 export function normalizeRuleSetEdit(edit: RuleSetEdit): RuleSetEdit {
   return {
     ...normalizeRuleSetDraft(edit),

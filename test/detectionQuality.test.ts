@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import { analyze } from '../src/engine/pipeline';
+import { AI_BLOG_PROSE, AI_HEDGE_PROSE, AI_PROSE, HUMAN_PROSE } from './qualityCorpus';
+
+const results = HUMAN_PROSE.map((text) => analyze(text));
+
+describe('검사 정확도 표본', () => {
+  it('사람이 쓴 산문 네 문단에는 패턴이 걸리지 않는다', () => {
+    const patternIds = HUMAN_PROSE.flatMap((text) => analyze(text).spans.filter((span) => span.source === 'pattern').map((span) => span.ruleId));
+    expect(patternIds).toEqual([]);
+  });
+
+  it('사람이 쓴 산문의 걸린 곳은 한 곳 이하이고 같은 종결어미 경고가 없다', () => {
+    expect(results.flatMap((result) => result.spans)).toHaveLength(1);
+    expect(results.flatMap((result) => result.warnings).filter((warning) => warning.id === 'M-SAME-ENDING' || warning.id === 'M-DUTY-ENDING')).toEqual([]);
+  });
+
+  it('같은 종결어미가 네 문장 이어질 때만 경고한다', () => {
+    const repeated = analyze('그는 갑니다. 그는 봅니다. 그는 잡니다. 그는 먹습니다.');
+    expect(repeated.warnings.map((warning) => warning.id)).toContain('M-SAME-ENDING');
+    const varied = analyze('그는 왔다. 그는 걸었다. 그는 않았다. 그는 잤다.');
+    expect(varied.warnings.map((warning) => warning.id)).not.toContain('M-SAME-ENDING');
+  });
+
+  it('AI가 쓴 글 열일곱 편 모두에서 걸린 곳을 찾는다', () => {
+    expect(AI_PROSE.filter((text) => analyze(text).spans.length > 0)).toHaveLength(17);
+  });
+
+  it('AI가 쓴 글 열일곱 편 모두에서 걸린 곳이나 문서 경고를 찾는다', () => {
+    const found = AI_PROSE.filter((text) => {
+      const result = analyze(text);
+      return result.spans.length > 0 || result.warnings.length > 0;
+    });
+    expect(found).toHaveLength(17);
+  });
+
+  it('인사말로 시작하거나 끝나는 AI 블로그 표본 여섯 편을 모두 짚는다', () => {
+    const found = AI_BLOG_PROSE.filter((text) => {
+      const result = analyze(text);
+      return result.spans.length > 0 || result.warnings.length > 0;
+    });
+    expect(found).toHaveLength(6);
+  });
+
+  it('대구·빈 반론·범위 상승·결말 시간어·반복 표현·열거 형식을 모두 잡는다', () => {
+    const ids = AI_PROSE.flatMap((text) => analyze(text).spans.filter((span) => span.source === 'pattern').map((span) => span.ruleId));
+    expect(ids).toEqual(expect.arrayContaining(['C-8', 'D-11', 'D-12', 'A-21', 'D-2', 'A-20', 'F-5', 'G-1', 'C-1', 'C-9', 'D-3', 'A-10', 'A-22']));
+  });
+});
+
+describe('추측 종결과 범위 상승 확장 표본', () => {
+  it('전망·기대 종결과 "단순히 ~을 넘어"를 쓴 AI 표본 두 편에서 걸린 곳을 찾는다', () => {
+    const ids = AI_HEDGE_PROSE.flatMap((text) => analyze(text).spans.map((span) => span.ruleId));
+    expect(ids).toEqual(expect.arrayContaining(['G-1', 'A-21']));
+  });
+});

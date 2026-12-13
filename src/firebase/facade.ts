@@ -8,6 +8,7 @@ export type { AuthUser } from './services';
 
 export class FirebaseFacade {
   private instance: Promise<FirebaseServices> | null = null;
+  private databaseInstance: Promise<Firestore> | null = null;
   private readonly settings: FirebaseSettings;
 
   constructor(settings: FirebaseSettings = settingsFromEnvironment()) {
@@ -27,8 +28,34 @@ export class FirebaseFacade {
     await (await this.services()).signOut();
   }
 
+  async reauthenticate(email: string, password: string): Promise<void> {
+    await (await this.services()).reauthenticate(email, password);
+  }
+
+  async updatePassword(password: string): Promise<void> {
+    if (password.length < MIN_PASSWORD_LENGTH) throw new AuthError('auth/weak-password');
+    await (await this.services()).updatePassword(password);
+  }
+
+  async deleteCurrentUser(): Promise<void> {
+    await (await this.services()).deleteCurrentUser();
+  }
+
+  async sendEmailVerification(): Promise<void> {
+    await (await this.services()).sendEmailVerification();
+  }
+
+  async reloadCurrentUser(): Promise<AuthUser> {
+    return (await this.services()).reloadCurrentUser();
+  }
+
+  async sendPasswordReset(email: string): Promise<void> {
+    await (await this.services()).sendPasswordReset(email);
+  }
+
   async database(): Promise<Firestore> {
-    return (await this.services()).firestore;
+    this.databaseInstance ??= import('./firestore').then((module) => module.firestoreOf(this.settings));
+    return this.databaseInstance;
   }
 
   onAuthChanged(callback: (user: AuthUser | null) => void): () => void {

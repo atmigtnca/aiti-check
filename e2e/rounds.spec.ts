@@ -47,7 +47,35 @@ test('비교 결과를 그 기록의 2차 회차로 저장하고 다시 본다',
   await page.getByRole('button', { name: '회차로 저장' }).click();
   await expect(page.locator('.rounds li')).toHaveCount(2);
   await expect(page.locator('.rounds li').nth(1)).toContainText('2회차');
+  await expect(page.getByTestId('round-trend')).toContainText('회차 2개');
+  await expect(page.getByTestId('round-trend')).toContainText('가장 낮은 점수는');
+  await expect(page.getByTestId('round-trend')).toContainText('마지막 회차에는 지금 규칙으로 걸린 곳이 없습니다');
   await page.getByText('고친 글 보기').first().click();
   await expect(page.locator('.rounds .original').first()).toHaveText(FIRST);
   await page.screenshot({ path: `${SHOTS}/15-rounds-02-two.png`, fullPage: true });
+
+  await page.getByLabel('2차 비교할 고친 글').fill(TEXT);
+  await page.getByRole('button', { name: '회차로 저장' }).click();
+  await expect(page.locator('.rounds li')).toHaveCount(3);
+  await expect(page.getByTestId('round-trend')).toContainText('회차 3개');
+  await expect(page.getByTestId('round-trend')).toContainText('늘었습니다');
+  await expect(page.getByTestId('round-trend')).toContainText(/곳이 남았습니다: A-3/);
+  await page.screenshot({ path: `${SHOTS}/15-rounds-03-trend.png`, fullPage: true });
+
+  await page.getByRole('button', { name: '3회차 삭제' }).click();
+  const confirm = page.getByRole('group', { name: '3회차 삭제 확인' });
+  await expect(confirm).toContainText('되돌릴 수 없습니다');
+  await confirm.getByRole('button', { name: '취소' }).click();
+  await expect(page.locator('.rounds li')).toHaveCount(3);
+
+  await page.getByRole('button', { name: '3회차 삭제' }).click();
+  await page
+    .getByRole('group', { name: '3회차 삭제 확인' })
+    .getByRole('button', { name: '삭제' })
+    .click();
+  await expect(page.getByText('회차를 지웠습니다. 추이와 개선 횟수에서 빠졌습니다.')).toBeVisible();
+  await expect(page.locator('.rounds li')).toHaveCount(2);
+  await expect(page.getByTestId('round-trend')).toContainText('회차 2개');
+  await page.reload();
+  await expect(page.locator('.rounds li')).toHaveCount(2);
 });

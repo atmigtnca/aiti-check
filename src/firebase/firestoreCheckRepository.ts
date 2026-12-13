@@ -138,6 +138,42 @@ export class FirestoreCheckRepository implements CheckRepository {
     });
   }
 
+  removeRound(uid: string, checkId: string, roundId: string): Promise<void> {
+    return this.attempt(async () => {
+      const sdk = await this.sdk();
+      const db = await this.database();
+      await sdk.deleteDoc(sdk.doc(this.roundsOf(sdk, db, uid, checkId), roundId));
+    });
+  }
+
+  removeAll(uid: string): Promise<void> {
+    return this.attempt(async () => {
+      const sdk = await this.sdk();
+      const db = await this.database();
+      for (;;) {
+        const snapshot = await sdk.getDocs(sdk.query(this.collectionOf(sdk, db, uid), sdk.limit(50)));
+        if (snapshot.empty) return;
+        let batch = sdk.writeBatch(db);
+        let pending = 0;
+        for (const check of snapshot.docs) {
+          const rounds = await sdk.getDocs(this.roundsOf(sdk, db, uid, check.id));
+          for (const round of rounds.docs) {
+            batch.delete(round.ref);
+            pending += 1;
+            if (pending === 400) {
+              await batch.commit();
+              batch = sdk.writeBatch(db);
+              pending = 0;
+            }
+          }
+          batch.delete(check.ref);
+          pending += 1;
+        }
+        await batch.commit();
+      }
+    });
+  }
+
   private sdk(): Promise<FirestoreSdk> {
     this.sdkModule ??= import('firebase/firestore');
     return this.sdkModule;

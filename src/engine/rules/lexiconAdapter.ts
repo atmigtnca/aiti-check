@@ -1,5 +1,6 @@
 import lexicon from '../../../third_party/im-not-ai/lexicon.json';
 import type { Genre, LexiconTier, MatchRange, Rule } from '../types';
+import { literalFilter, mayMatch } from './literalPrefilter';
 import { compileRegexWithUnicodeFallback } from './regex';
 
 export interface LexiconEntry {
@@ -28,6 +29,7 @@ export class LexiconRuleAdapter {
     const e = this.entry;
     const rx = compileRegexWithUnicodeFallback(e.regex, 'g');
     const ex = e.regex_exclude ? compileRegexWithUnicodeFallback(e.regex_exclude) : null;
+    const filter = literalFilter(e.regex);
     return {
       id: e.id,
       source: 'lexicon',
@@ -39,6 +41,7 @@ export class LexiconRuleAdapter {
       skipGenres: e.skip_genres as Genre[],
       restore: e.restore,
       find(text: string): MatchRange[] {
+        if (!mayMatch(filter, text)) return [];
         const out: MatchRange[] = [];
         for (const range of findRangesAcrossChunks(rx, text)) {
           if (ex) {

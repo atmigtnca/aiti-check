@@ -2,11 +2,14 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuthState } from '../auth/useAuth';
 import type { AnalysisResult } from '../engine/pipeline';
-import { MAX_MEMO_LENGTH, MAX_TEXT_LENGTH, MAX_TITLE_LENGTH } from '../history/checkModel';
+import { MAX_TEXT_LENGTH } from '../history/checkModel';
 import { describeCheckError } from '../history/checkRepository';
 import { draftOf } from '../history/draft';
+import { saveFieldMessage, saveFieldProblem, withSaveFields } from '../history/saveFields';
 import { useCheckRepository } from '../history/useChecks';
 import { useAnalysisState } from '../state/useAnalysisStore';
+import { useConnection } from '../state/useConnection';
+import { SaveFields } from './SaveFields';
 
 export function SavePanel({ result }: { result: AnalysisResult | null }) {
   const { status, user } = useAuthState();
@@ -18,10 +21,11 @@ export function SavePanel({ result }: { result: AnalysisResult | null }) {
   const [error, setError] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [memo, setMemo] = useState('');
+  const offline = useConnection() === 'offline';
   const tooLong = state.text.length > MAX_TEXT_LENGTH;
-  const titleTooLong = title.length > MAX_TITLE_LENGTH;
-  const memoTooLong = memo.length > MAX_MEMO_LENGTH;
-  const metadataInvalid = titleTooLong || memoTooLong;
+  const problem = saveFieldProblem(title, memo);
+  const metadataInvalid = problem !== null;
+  const metadataMessage = saveFieldMessage(problem);
 
   if (status !== 'signedIn' || !user) {
     return <p className="muted">로그인하면 저장할 수 있습니다.</p>;
@@ -30,12 +34,11 @@ export function SavePanel({ result }: { result: AnalysisResult | null }) {
   const uid = user.uid;
 
   async function save(): Promise<void> {
-    if (pending || tooLong || metadataInvalid || !result) return;
+    if (pending || tooLong || metadataInvalid || !result || offline) return;
     setPending(true);
     setError(null);
     try {
-      const draft = draftOf(result, state.text);
-      const record = await repository.create(uid, { ...draft, title: title.trim() === '' ? draft.title : title, memo });
+      const record = await repository.create(uid, withSaveFields(draftOf(result, state.text), title, memo));
       setSaved({ id: record.id, result });
       setTitle('');
       setMemo('');
@@ -48,20 +51,24 @@ export function SavePanel({ result }: { result: AnalysisResult | null }) {
 
   return (
     <div className="save-panel">
-      <div className="save-fields">
-        <label htmlFor="save-title">저장할 제목</label>
-        <input id="save-title" value={title} placeholder="비우면 원문 앞 30자" onChange={(event) => setTitle(event.target.value)} aria-describedby="save-title-count" />
-        <p id="save-title-count" className={`muted char-count${titleTooLong ? ' warn' : ''}`} aria-live="polite">
-          제목 {title.length}자 / {MAX_TITLE_LENGTH}자
-        </p>
-        <label htmlFor="save-memo">저장할 메모</label>
-        <input id="save-memo" value={memo} placeholder="나중에 찾을 말" onChange={(event) => setMemo(event.target.value)} aria-describedby="save-memo-count" />
-        <p id="save-memo-count" className={`muted char-count${memoTooLong ? ' warn' : ''}`} aria-live="polite">
-          메모 {memo.length}자 / {MAX_MEMO_LENGTH}자
-        </p>
-      </div>
+      <SaveFields
+        idPrefix="save"
+        titleLabel="저장할 제목"
+        memoLabel="저장할 메모"
+        titlePlaceholder="비우면 원문 앞 30자"
+        memoPlaceholder="나중에 찾을 말"
+        title={title}
+        memo={memo}
+        onTitle={setTitle}
+        onMemo={setMemo}
+      />
       <div className="row">
-        <button type="button" className="primary" onClick={() => void save()} disabled={pending || tooLong || metadataInvalid || !result || alreadySaved}>
+        <button
+          type="button"
+          className="primary"
+          onClick={() => void save()}
+          disabled={pending || tooLong || metadataInvalid || !result || alreadySaved || offline}
+        >
           {pending ? '저장 중…' : '기록 저장'}
         </button>
         {alreadySaved && saved && (
@@ -70,9 +77,14 @@ export function SavePanel({ result }: { result: AnalysisResult | null }) {
           </span>
         )}
       </div>
-      {metadataInvalid && (
+      {metadataMessage && (
         <p role="alert" className="warn">
-          {titleTooLong ? `제목은 ${MAX_TITLE_LENGTH}자까지 쓸 수 있습니다.` : `메모는 ${MAX_MEMO_LENGTH}자까지 쓸 수 있습니다.`}
+          {metadataMessage}
+        </p>
+      )}
+      {offline && (
+        <p role="status" className="muted">
+          연결이 끊겨 있습니다. 연결이 돌아오면 기록을 저장할 수 있습니다.
         </p>
       )}
       {tooLong && (

@@ -1,7 +1,7 @@
 export type LoadState<T> =
   | { status: 'loading' }
   | { status: 'ready'; value: T }
-  | { status: 'error'; message: string };
+  | { status: 'error'; message: string; code: string };
 
 export class LoadableResource<T> {
   private state: LoadState<T> = { status: 'loading' };
@@ -27,7 +27,7 @@ export class LoadableResource<T> {
       const value = await this.read();
       if (run === this.runId) this.emit({ status: 'ready', value });
     } catch (error) {
-      if (run === this.runId) this.emit({ status: 'error', message: this.toMessage(error) });
+      if (run === this.runId) this.emit({ status: 'error', message: this.toMessage(error), code: codeOf(error) });
     }
   };
 
@@ -40,4 +40,9 @@ export class LoadableResource<T> {
     this.state = next;
     for (const listener of this.listeners) listener();
   }
+}
+
+function codeOf(error: unknown): string {
+  const code = (error as { code?: unknown } | null)?.code;
+  return typeof code === 'string' ? code : 'unknown';
 }

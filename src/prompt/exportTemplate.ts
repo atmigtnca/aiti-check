@@ -1,6 +1,11 @@
+import { visibleResult } from '../engine/ignored';
 import type { AnalysisResult } from '../engine/pipeline';
+import { prioritySentences } from '../engine/priority';
 import { repeatedRules } from '../engine/ruleFrequency';
-import type { RewritePrompt, Target } from './promptBuilder';
+import { ruleScoreImpacts } from '../engine/scoreImpact';
+import type { DocumentWarning } from '../engine/types';
+import { type FixGroup, type RewritePrompt, type Target, fixGroups } from './promptBuilder';
+import { ruleBriefs } from './ruleBrief';
 
 export abstract class ExportTemplate<T, I> {
   constructor(protected readonly data: T) {}
@@ -49,12 +54,23 @@ export const TARGET_FRAMES: Record<Target, TargetFrame> = {
   },
 };
 
-const INTENSITY_LINE = {
+export const INTENSITY_LINE = {
   가볍게: '표시한 표현만 최소한으로 바꿉니다.',
   보통: '표시한 표현을 고치고, 그 문장 안에서 어색해진 곳은 함께 다듬습니다.',
 } as const;
 
-type PromptItem = RewritePrompt['items'][number];
+export const WARNING_ACTIONS: Record<string, string> = {
+  'M-COMMA': '쉼표로 이어 붙인 문장 가운데 몇 개는 두 문장으로 끊습니다.',
+  'M-CONN-COMMA': '연결어미 뒤 쉼표를 지우거나 연결어미를 다른 말로 바꿉니다.',
+  'M-SAME-ENDING': '연속된 문장의 끝을 서로 다른 어미로 바꿉니다. 뜻과 말투는 그대로 둡니다.',
+  'M-UNIFORM': '문장 길이를 섞습니다. 짧게 끊을 문장과 정보를 붙여 늘릴 문장을 고릅니다.',
+  'M-DUTY-ENDING': '당위로 끝나는 문단은 첫 문단만 남기고, 나머지는 당위 문장을 문단 앞이나 중간으로 옮깁니다.',
+  'M-META-OPEN': '인사말 문장을 지우고 첫 내용부터 바로 시작합니다. 원문에 없는 시점·인물은 더하지 않습니다.',
+  'M-SHORT-PARAGRAPHS': '이어지는 한 문장 문단을 묶어 두세 문장으로 만듭니다. 문단 순서와 내용은 그대로 둡니다.',
+  'M-META-CLOSE': '마무리 인사나 댓글 부탁 문장을 지우고 마지막 내용 문장으로 끝냅니다. 원문에 없는 사실은 더하지 않습니다.',
+};
+
+const withAction = (warning: DocumentWarning): string => [warning.message, WARNING_ACTIONS[warning.id]].filter(Boolean).join(' ');
 
 export interface ReportMeta {
   title: string;
@@ -63,43 +79,80 @@ export interface ReportMeta {
 
 const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim();
 
-export class PromptExport extends ExportTemplate<RewritePrompt, PromptItem> {
+export class PromptExport extends ExportTemplate<RewritePrompt, FixGroup> {
   protected header(): string {
     const p = this.data;
     const frame = TARGET_FRAMES[p.target];
+    const warnings = p.warnings.length
+      ? ['[문서 전체]', ...p.warnings.map((w) => `- ${w.name}: ${withAction(w)}`)]
+      : [];
+    const groups = fixGroups(p.items);
+    const briefs = ruleBriefs(p.items);
+    const points = p.items.reduce((sum, item) => sum + item.points, 0);
     return [
       frame.head,
       `장르: ${p.genre} / 강도: ${p.intensity}. ${INTENSITY_LINE[p.intensity]}`,
       '[지킬 것]',
       ...p.preserveRules.map((r) => `- ${r}`),
-      '[고칠 곳]',
+      ...warnings,
+      p.items.length
+        ? [
+            `[고칠 곳] 문장 ${groups.length}곳 · 표현 ${p.items.length}개 · 감점 ${points}점. 번호 순서대로 작업합니다.`,
+            `[규칙 요약] 감점이 큰 규칙부터 손봅니다. 같은 규칙의 처방은 여기에 한 번만 적습니다.`,
+            ...briefs.map((brief) => {
+              const score = `${brief.count}곳 ${brief.points}점`;
+              return brief.prescriptions.length
+                ? `- ${brief.ruleName} ${score}: ${brief.prescriptions.join(' / ')}`
+                : `- ${brief.ruleName} ${score}`;
+            }),
+          ].join('\n')
+        : '[고칠 곳] 문장별로 표시된 곳이 없습니다.',
     ].join('\n');
   }
-  protected items(): PromptItem[] {
-    return this.data.items;
+  protected items(): FixGroup[] {
+    return fixGroups(this.data.items);
   }
-  protected item(item: PromptItem, index: number): string {
-    return `${index + 1}. 문장 ${item.sentence} — "${item.expression}" (${item.ruleName}): ${item.prescription}`;
+  protected item(group: FixGroup, index: number): string {
+    const head = `${index + 1}. 문장 ${group.sentence} — "${group.sentenceText}"`;
+    const lines = group.items.map((item) => `   - "${item.expression}" (${item.ruleName})`);
+    return [head, ...lines].join('\n');
   }
   protected empty(): string {
-    return '- 표시된 곳이 없습니다. 글을 그대로 돌려주세요.';
+    return this.data.warnings.length
+      ? '- 문장별로 고칠 곳은 없습니다. 위 [문서 전체] 지시만 반영해 고쳐 주세요.'
+      : '- 표시된 곳이 없습니다. 글을 그대로 돌려주세요.';
   }
   protected footer(): string {
     const frame = TARGET_FRAMES[this.data.target];
-    return ['[출력 형식]', frame.tail, '', frame.wrapOriginal(this.data.original)].join('\n');
+    return [
+      '[출력 전 확인]',
+      '- 위 목록의 항목을 모두 반영했는가',
+      ...(this.data.warnings.length ? ['- [문서 전체]의 지시를 함께 반영했는가'] : []),
+      '- 원문에 없는 사실·예시·수치를 더하지 않았는가',
+      '- 문장 순서와 말투를 그대로 두었는가',
+      '',
+      '[출력 형식]',
+      frame.tail,
+      '',
+      frame.wrapOriginal(this.data.original),
+    ].join('\n');
   }
 }
 
 export class MarkdownReportExport extends ExportTemplate<AnalysisResult, AnalysisResult['spans'][number]> {
+  private readonly counted: AnalysisResult;
+
   constructor(
     data: AnalysisResult,
     private readonly meta: ReportMeta | null = null,
+    private readonly ignored: ReadonlySet<string> = new Set(),
   ) {
     super(data);
+    this.counted = visibleResult(data, ignored);
   }
 
   protected header(): string {
-    const r = this.data;
+    const r = this.counted;
     const lines = ['# AI 티 검사 결과', ''];
     if (this.meta) {
       lines.push(`- 기록: ${oneLine(this.meta.title)}`);
@@ -110,7 +163,7 @@ export class MarkdownReportExport extends ExportTemplate<AnalysisResult, Analysi
     return lines.join('\n');
   }
   protected items(): AnalysisResult['spans'] {
-    return this.data.spans;
+    return this.counted.spans;
   }
   protected item(span: AnalysisResult['spans'][number]): string {
     const n = this.data.doc.sentenceAt(span.start)?.index ?? '-';
@@ -122,12 +175,36 @@ export class MarkdownReportExport extends ExportTemplate<AnalysisResult, Analysi
   }
   protected footer(): string {
     const sections: string[] = [];
-    if (this.data.warnings.length) {
-      sections.push(['## 문서 경고', ...this.data.warnings.map((w) => `- ${w.name}: ${w.message}`)].join('\n'));
+    const priorities = prioritySentences(this.data, this.ignored);
+    if (priorities.length) {
+      const texts = new Map(this.data.doc.sentences().map((sentence) => [sentence.index, oneLine(sentence.text)]));
+      sections.push(
+        [
+          '## 먼저 고칠 문장',
+          ...priorities.map(
+            (sentence) => `- ${sentence.number}번 · 가중치 ${sentence.weight} · ${sentence.rules.join(', ')}: "${texts.get(sentence.number) ?? ''}"`,
+          ),
+        ].join('\n'),
+      );
     }
-    const repeated = repeatedRules(this.data.spans);
+    if (this.data.warnings.length) {
+      sections.push(['## 문서 경고', ...this.data.warnings.map((w) => `- ${w.name}: ${withAction(w)}`)].join('\n'));
+    }
+    const repeated = repeatedRules(this.counted.spans);
     if (repeated.length) {
       sections.push(['## 반복된 규칙', ...repeated.map((rule) => `- ${rule.ruleId} ${rule.name}: ${rule.count}회`)].join('\n'));
+    }
+    const impacts = ruleScoreImpacts(this.counted);
+    if (impacts.length) {
+      sections.push(
+        [
+          '## 규칙별 감점',
+          ...impacts.map(
+            (impact) =>
+              `- ${impact.ruleId} ${oneLine(impact.name)}: ${impact.count}곳 ${impact.points}점 · 모두 고치면 ${impact.after.per100}점(${impact.after.grade})`,
+          ),
+        ].join('\n'),
+      );
     }
     return sections.join('\n\n');
   }

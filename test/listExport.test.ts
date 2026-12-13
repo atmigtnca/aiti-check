@@ -13,6 +13,7 @@ function record(patch: Partial<CheckSummary> = {}): CheckSummary {
     score: 12,
     grade: '보통',
     hitCount: 3,
+    topHits: [],
     archived: false,
     createdAt: DAY,
     ...patch,
@@ -35,10 +36,30 @@ describe('내 기록 Markdown 목록', () => {
     expect(md.split('\n').filter((line) => line.startsWith('| 표'))).toHaveLength(1);
   });
 
+  it('목록 요약을 평균·최고·최저·걸린 곳 합계와 등급 분포로 적는다', () => {
+    const md = markdownList([record(), record({ id: 'b', score: 4, grade: '낮음', hitCount: 0 })], DAY);
+    expect(md).toContain('- 평균 8점 · 가장 높은 12점 · 가장 낮은 4점 · 걸린 곳 합계 3개');
+    expect(md).toContain('- 등급 분포: 낮음 1개 · 보통 1개 · 높음 0개');
+    expect(md).not.toContain('- 보관된 기록');
+  });
+
+  it('거른 조건을 머리에 한 줄로 적고, 조건이 없으면 줄을 만들지 않는다', () => {
+    const md = markdownList([record()], DAY, '장르 논문 · 정렬 제목순');
+    expect(md).toContain('- 조건: 장르 논문 · 정렬 제목순');
+    expect(md.indexOf('- 조건:')).toBeLessThan(md.indexOf('- 평균 '));
+    expect(markdownList([record()], DAY)).not.toContain('- 조건:');
+  });
+
+  it('보관된 기록이 있으면 요약에 그 수를 적는다', () => {
+    const md = markdownList([record({ archived: true }), record({ id: 'b' }), record({ id: 'c', archived: true })], DAY);
+    expect(md).toContain('- 보관된 기록 2개');
+  });
+
   it('빈 목록은 표 없이 없다고 알린다', () => {
     const md = markdownList([], DAY);
     expect(md).toContain('- 기록 0개');
     expect(md).toContain('저장한 기록이 없습니다.');
+    expect(md).not.toContain('- 평균 ');
     expect(md).not.toContain('| --- |');
   });
 });

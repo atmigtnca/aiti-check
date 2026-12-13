@@ -11,6 +11,8 @@ export interface CheckRepository {
   remove(uid: string, id: string): Promise<void>;
   saveRound(uid: string, checkId: string, draft: RoundDraft): Promise<ComparisonRound>;
   listRounds(uid: string, checkId: string): Promise<ComparisonRound[]>;
+  removeRound(uid: string, checkId: string, roundId: string): Promise<void>;
+  removeAll(uid: string): Promise<void>;
 }
 
 export function describeCheckError(error: unknown): string {

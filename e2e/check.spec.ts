@@ -9,8 +9,19 @@ test.beforeAll(() => {
   mkdirSync(SHOTS, { recursive: true });
 });
 
+test('한 문단에서 같은 말이 되풀이되면 문서 경고로 짚는다', async ({ page }) => {
+  await page.goto('/');
+  await page
+    .getByLabel('검사할 글')
+    .fill('현대 사회에서 스트레스는 피할 수 없는 문제이다. 많은 사람들이 다양한 방법으로 스트레스를 해소하고 있다. 운동은 스트레스를 줄이는 데 매우 효과적이다.');
+  await page.getByRole('button', { name: '검사', exact: true }).click();
+  await expect(page.locator('.warnings')).toContainText('같은 말 되풀이');
+  await expect(page.locator('.warnings')).toContainText('"스트레스"');
+  await page.screenshot({ path: `${SHOTS}/11-check-00-repeat-warning.png`, fullPage: true });
+});
+
 test('검사, 원문 수정 시 결과 잠금, 다시 검사, 프롬프트 복사, 전후 비교', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://127.0.0.1:4179' });
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/');
   await page.getByLabel('검사할 글').fill(TEXT);
   await expect(page.getByText(`${TEXT.length}자 · 저장 한도 20,000자`)).toBeVisible();
@@ -69,6 +80,15 @@ test('검사, 원문 수정 시 결과 잠금, 다시 검사, 프롬프트 복�
   await expect(page.getByTestId('compare-result').getByText('개선', { exact: true })).toBeVisible();
   await expect(page.getByTestId('compare-result')).toContainText('줄어든 항목');
   await expect(page.getByTestId('compare-result')).toContainText('A-3');
+  const summary = page.getByTestId('compare-summary');
+  await expect(summary).toContainText('전후 요약');
+  await expect(summary.getByRole('row', { name: /등급/ })).toContainText('높음');
+  await expect(summary.getByRole('row', { name: /등급/ })).toContainText('낮음');
+  await expect(summary.getByRole('row', { name: /등급/ })).toContainText('바뀜');
+  const hitRow = summary.getByRole('row', { name: /걸린 곳/ });
+  await expect(hitRow).toContainText(/[0-9]+개/);
+  await expect(hitRow).toContainText('0개');
+  await expect(hitRow).toContainText(/-[0-9]+개/);
   await expect(page.getByTestId('compare-remaining')).toContainText('고친 글에 남은 AI 티가 없습니다.');
   await expect(page.getByRole('button', { name: '남은 곳 프롬프트 복사' })).toHaveCount(0);
   await page.getByRole('button', { name: '비교 결과 복사' }).click();
@@ -92,6 +112,18 @@ test('검사, 원문 수정 시 결과 잠금, 다시 검사, 프롬프트 복�
   expect(secondPrompt).toContain('결론적으로');
   await page.screenshot({ path: `${SHOTS}/11-check-04b-remaining.png`, fullPage: true });
 
+  await expect(page.getByTestId('compare-ignore').getByRole('button', { name: /모두 무시/ })).toHaveCount(2);
+  await page.getByTestId('compare-ignore').getByRole('button', { name: /모두 무시/ }).first().click();
+  await expect(page.getByTestId('compare-remaining')).toContainText('남은 걸린 곳 1개');
+  await page.getByTestId('compare-ignore').getByRole('button', { name: /모두 무시/ }).first().click();
+  await expect(page.getByTestId('compare-remaining')).toContainText('남은 AI 티를 모두 무시했습니다');
+  await page.getByRole('button', { name: '비교 결과 복사' }).click();
+  const ignoredText = await page.evaluate(() => navigator.clipboard.readText());
+  expect(ignoredText).toContain('고친 글에 남은 AI 티: 없음');
+  await page.getByRole('button', { name: '무시한 지적 2곳 되살리기' }).click();
+  await expect(page.getByTestId('compare-remaining')).toContainText('남은 걸린 곳 2개');
+  await page.screenshot({ path: `${SHOTS}/11-check-04c-compare-ignore.png`, fullPage: true });
+
   await page.getByLabel('고친 글').fill(`${REVISED} 그리고.`);
   await expect(page.getByTestId('compare-result')).toHaveCount(0);
 
@@ -102,12 +134,12 @@ test('검사, 원문 수정 시 결과 잠금, 다시 검사, 프롬프트 복�
 });
 
 test('검사 규칙을 종류와 장르로 찾아본다', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://127.0.0.1:4179' });
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/');
   await page.getByRole('link', { name: '검사 규칙' }).click();
   await expect(page).toHaveURL(/\/rules$/);
   await expect(page).toHaveTitle('검사 규칙 · AI 티 검사기');
-  await expect(page.getByText('보이는 규칙 209개')).toBeVisible();
+  await expect(page.getByText('보이는 규칙 232개')).toBeVisible();
   await page.getByRole('button', { name: '처방 복사' }).first().click();
   await expect(page.getByText('규칙 처방을 복사했습니다.')).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('한 문단에 3회 이상');
@@ -117,7 +149,7 @@ test('검사 규칙을 종류와 장르로 찾아본다', async ({ page, context
   await expect(page.locator('.rule-list li')).toContainText('어휘');
   await page.getByLabel('규칙 찾기').fill('');
   await page.getByLabel('종류').selectOption('패턴');
-  await expect(page.getByText('보이는 규칙 12개')).toBeVisible();
+  await expect(page.getByText('보이는 규칙 35개')).toBeVisible();
 
   await page.getByLabel('종류').selectOption('전체');
   await page.getByLabel('장르').selectOption('논문');
@@ -213,6 +245,66 @@ test('걸린 항목을 누르면 그 형광펜으로 이동해 잠깐 강조한�
   await hit.click();
   await expect(page.locator('mark.flash')).toHaveCount(1);
   await page.screenshot({ path: `${SHOTS}/11-check-10-hit-focus.png`, fullPage: true });
+});
+
+test('무시한 지적은 점수·등급·걸린 곳 수에서 빼고, 풀면 되돌린다', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('검사할 글').fill('결론적으로 좋다.');
+  await page.getByRole('button', { name: '검사', exact: true }).click();
+  await expect(page.locator('.score-line')).toContainText('점수 37.5');
+  await expect(page.locator('.score-line')).toContainText('등급 높음');
+  await expect(page.locator('.score-line')).toContainText('걸린 곳 1개');
+
+  await page.locator('.hits li').first().getByRole('button', { name: '무시' }).click();
+  await expect(page.locator('.score-line')).toContainText('점수 0 / 100자');
+  await expect(page.locator('.score-line')).toContainText('등급 낮음');
+  await expect(page.locator('.score-line')).toContainText('무시 1곳 뺌');
+  await page.locator('.score-detail summary').click();
+  await expect(page.getByTestId('ignored-score')).toContainText('무시한 지적 1곳');
+  const ignoredDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: '보고서 내려받기' }).click();
+  const ignoredReport = readFileSync((await (await ignoredDownload).path())!, 'utf8');
+  expect(ignoredReport).toContain('- 걸린 곳: 0개');
+  expect(ignoredReport).not.toContain('결론적으로');
+  await page.screenshot({ path: `${SHOTS}/11-check-12-ignored.png`, fullPage: true });
+
+  await page.locator('.ignored-hits summary').click();
+  await expect(page.locator('.ignored-hits')).toContainText('무시한 지적 1곳');
+  await expect(page.locator('.ignored-hits')).toContainText('결론적으로');
+  await expect(page.locator('.ignored-hits')).toContainText('D-1');
+  await page.screenshot({ path: `${SHOTS}/11-check-13-ignored-list.png`, fullPage: true });
+  await page.locator('.ignored-hits').getByRole('button', { name: '모두 되살리기' }).click();
+  await expect(page.locator('.score-line')).toContainText('점수 37.5');
+  await expect(page.locator('.score-line')).toContainText('걸린 곳 1개');
+  await expect(page.locator('.score-line')).not.toContainText('무시');
+  await expect(page.locator('.ignored-hits')).toHaveCount(0);
+});
+
+test('반복된 규칙을 한 번에 무시하고 반복 목록에서 뺀다', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('검사할 글').fill(TEXT);
+  await page.getByRole('button', { name: '검사', exact: true }).click();
+  await expect(page.getByTestId('repeated-rules')).toContainText('A-3');
+  await expect(page.locator('.score-line')).toContainText('걸린 곳 6개');
+
+  await page.getByTestId('repeated-rules').getByRole('button', { name: /A-3 .* 모두 무시/ }).click();
+  await expect(page.locator('.score-line')).toContainText('무시 3곳 뺌');
+  await expect(page.locator('.score-line')).toContainText('걸린 곳 3개');
+  await expect(page.getByTestId('repeated-rules')).not.toContainText('A-3');
+  await expect(page.locator('.ignored-hits')).toContainText('무시한 지적 3곳');
+  await page.screenshot({ path: `${SHOTS}/11-check-14-rule-ignored.png`, fullPage: true });
+});
+
+test('형광펜을 누르면 목록의 그 항목으로 이동해 강조한다', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('검사할 글').fill(TEXT);
+  await page.getByRole('button', { name: '검사', exact: true }).click();
+  await page.locator('.highlight.pickable mark').first().click();
+  const hit = page.locator('.hits li.flash');
+  await expect(hit).toHaveCount(1);
+  await expect(hit).toBeFocused();
+  await expect(hit.locator('.rx')).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/11-check-11-mark-to-hit.png`, fullPage: true });
 });
 
 test('모두 지우기는 확인을 거쳐 글·결과·고친 글을 비운다', async ({ page }) => {

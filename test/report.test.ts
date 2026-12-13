@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { analyze } from '../src/engine/pipeline';
+import { prioritySentences } from '../src/engine/priority';
 import { MarkdownReportExport } from '../src/prompt/exportTemplate';
+import { ruleScoreImpacts } from '../src/engine/scoreImpact';
+import { spanKey } from '../src/prompt/promptBuilder';
 
 describe('Markdown 보고서 표', () => {
   it('두 번 이상 걸린 규칙을 횟수순 요약으로 덧붙인다', () => {
@@ -26,11 +29,72 @@ describe('Markdown 보고서 표', () => {
     expect(new MarkdownReportExport(result).render()).not.toContain('- 기록:');
   });
 
+  it('먼저 고칠 문장을 가중치 순서로 원문과 함께 적는다', () => {
+    const result = analyze('이 문제에 있어 중요하다. 설계에 있어서 핵심이다. 운영에 있어 필요하다.');
+    const md = new MarkdownReportExport(result).render();
+    const priorities = prioritySentences(result);
+    const texts = new Map(result.doc.sentences().map((sentence) => [sentence.index, sentence.text]));
+    expect(priorities).toHaveLength(3);
+    expect(md).toContain('## 먼저 고칠 문장');
+    expect(md.indexOf('## 먼저 고칠 문장')).toBeLessThan(md.indexOf('## 반복된 규칙'));
+    for (const sentence of priorities) {
+      expect(md).toContain(`${sentence.number}번 · 가중치 ${sentence.weight} · ${sentence.rules.join(', ')}: "${texts.get(sentence.number)}"`);
+    }
+    expect(md.indexOf(`- ${priorities[0].number}번`)).toBeLessThan(md.indexOf(`- ${priorities[1].number}번`));
+  });
+
+  it('문서 경고에 무엇을 고칠지 지시를 붙인다', () => {
+    const result = analyze('그는 갑니다. 그는 봅니다. 그는 잡니다. 그는 먹습니다.');
+    const md = new MarkdownReportExport(result).render();
+    expect(md).toContain('## 문서 경고');
+    expect(md).toContain('같은 종결어미 연속: 같은 종결어미가 4문장 연속됩니다. 연속된 문장의 끝을 서로 다른 어미로 바꿉니다. 뜻과 말투는 그대로 둡니다.');
+  });
+
+  it('걸린 곳이 없으면 먼저 고칠 문장 절을 넣지 않는다', () => {
+    const md = new MarkdownReportExport(analyze('좋은 날이다.')).render();
+    expect(md).not.toContain('## 먼저 고칠 문장');
+    expect(md).toContain('걸린 곳이 없습니다');
+  });
+
   it('셀 안의 세로줄과 줄바꿈이 표를 깨지 않는다', () => {
     const result = analyze('이 문제에 있어 중요하다. 설계에 있어서 핵심이다.');
     result.spans = result.spans.map((span) => ({ ...span, text: '표|안\n줄' }));
     const md = new MarkdownReportExport(result).render();
     expect(md).toContain('표\\|안 줄');
     expect(md.split('\n').filter((line) => line.startsWith('| 1 |'))).toHaveLength(1);
+  });
+
+  it('규칙별 감점과 모두 고친 뒤 점수를 적는다', () => {
+    const result = analyze('이 문제에 있어 중요하다. 설계에 있어서 핵심이다. 운영에 있어 필요하다.');
+    const md = new MarkdownReportExport(result).render();
+    expect(md).toContain('## 규칙별 감점');
+    const [top] = ruleScoreImpacts(result);
+    expect(md).toContain(
+      `- ${top.ruleId} ${top.name}: ${top.count}곳 ${top.points}점 · 모두 고치면 ${top.after.per100}점(${top.after.grade})`,
+    );
+    expect(md.indexOf('## 반복된 규칙')).toBeLessThan(md.indexOf('## 규칙별 감점'));
+  });
+
+  it('걸린 곳이 없으면 규칙별 감점 절을 넣지 않는다', () => {
+    const md = new MarkdownReportExport(analyze('좋은 날이다.')).render();
+    expect(md).not.toContain('## 규칙별 감점');
+  });
+
+  it('무시한 규칙은 규칙별 감점에서 빼고 남은 지적으로 센다', () => {
+    const result = analyze('이 문제에 있어 중요하다. 설계에 있어서 핵심이다. 운영에 있어 필요하다.');
+    const ignored = new Set(result.spans.filter((span) => span.ruleId === 'A-3').map(spanKey));
+    const md = new MarkdownReportExport(result, null, ignored).render();
+    expect(md).toContain('- 걸린 곳: 3개');
+    expect(md).toContain('## 규칙별 감점');
+    expect(md).toContain('- WEB-079 ~에 있어서: 3곳 6점');
+    expect(md).not.toContain('- A-3 ');
+  });
+
+  it('걸린 지적을 모두 무시하면 규칙별 감점 절도 넣지 않는다', () => {
+    const result = analyze('이 문제에 있어 중요하다. 설계에 있어서 핵심이다.');
+    const ignored = new Set(result.spans.map(spanKey));
+    const md = new MarkdownReportExport(result, null, ignored).render();
+    expect(md).toContain('- 걸린 곳: 0개');
+    expect(md).not.toContain('## 규칙별 감점');
   });
 });

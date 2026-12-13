@@ -1,0 +1,39 @@
+.hit-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  margin: 0 0 4px;
+}
+
+.hit-filter label {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.hit-filter-summary {
+  margin: 4px 0 10px;
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.hit-filter-empty {
+  margin: 0;
+}
+
+@media (max-width: 480px) {
+  .hit-filter {
+    gap: 4px 12px;
+  }
+
+  .hit-filter label {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+  }
+
+  .hit-filter select {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+}

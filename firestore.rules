@@ -82,6 +82,24 @@ service cloud.firestore {
         && d.updatedAt == request.time;
     }
 
+    function validProfile(d) {
+      return d.keys().hasAll(['displayName', 'defaultGenre', 'defaultTarget', 'createdAt', 'updatedAt'])
+        && d.keys().size() == 5
+        && d.displayName is string && d.displayName.size() <= 40
+        && d.defaultGenre in ['보고서', '논문', '일반', '메일']
+        && d.defaultTarget in ['ChatGPT', 'Claude', 'Gemini', '기타']
+        && d.createdAt == request.time
+        && d.updatedAt == request.time;
+    }
+
+    function validProfileEdit(d) {
+      return d.diff(resource.data).affectedKeys().hasOnly(['displayName', 'defaultGenre', 'defaultTarget', 'updatedAt'])
+        && d.displayName is string && d.displayName.size() <= 40
+        && d.defaultGenre in ['보고서', '논문', '일반', '메일']
+        && d.defaultTarget in ['ChatGPT', 'Claude', 'Gemini', '기타']
+        && d.updatedAt == request.time;
+    }
+
     function canReadRuleSet(d) {
       return request.auth != null
         && (d.ownerId == request.auth.uid
@@ -115,6 +133,12 @@ service cloud.firestore {
         && d.changeLevel in ['정상', '경고', '과윤문']
         && d.improved is bool
         && d.createdAt == request.time;
+    }
+
+    match /users/{uid} {
+      allow read, delete: if isOwner(uid);
+      allow create: if isOwner(uid) && validProfile(request.resource.data);
+      allow update: if isOwner(uid) && validProfileEdit(request.resource.data);
     }
 
     match /users/{uid}/checks/{checkId}/rounds/{roundId} {

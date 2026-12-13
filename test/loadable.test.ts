@@ -24,7 +24,7 @@ describe('다시 시도할 수 있는 불러오기', () => {
     const seen: string[] = [];
     resource.subscribe(() => seen.push(resource.getState().status));
     await resource.load();
-    expect(resource.getState()).toEqual({ status: 'error', message: '권한이 없습니다.' });
+    expect(resource.getState()).toEqual({ status: 'error', message: '권한이 없습니다.', code: 'unknown' });
     await resource.load();
     expect(resource.getState()).toEqual({ status: 'ready', value: ['기록-1'] });
     expect(seen).toEqual(['loading', 'error', 'loading', 'ready']);
@@ -72,6 +72,6 @@ describe('다시 시도할 수 있는 불러오기', () => {
     expect(resource.getState()).toEqual({ status: 'loading' });
     await resource.load();
     resource.change((value: string) => value.toUpperCase());
-    expect(resource.getState()).toEqual({ status: 'error', message: '오류' });
+    expect(resource.getState()).toEqual({ status: 'error', message: '오류', code: 'unknown' });
   });
 });

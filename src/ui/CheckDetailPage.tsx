@@ -4,19 +4,26 @@ import { useAuthState } from '../auth/useAuth';
 import { type CheckRecord, duplicateDraft, formatDay } from '../history/checkModel';
 import { describeCheckError } from '../history/checkRepository';
 import { useCheckRepository } from '../history/useChecks';
-import type { Rule } from '../engine/types';
-import { recordAnalysis } from '../history/recordAnalysis';
-import { formatDelta, formatRate, roundDraftOf } from '../history/rounds';
+import type { Rule, Span } from '../engine/types';
+import { reanalyzeRecord } from '../history/recordAnalysis';
+import { detailHits, hitCountNotice, ruleGroups } from '../history/detailHits';
+import { describeRoundTrend, formatDelta, formatRate, roundDraftOf, roundRemaining, roundTrend } from '../history/rounds';
+import { roundSentenceView } from '../history/roundSentenceView';
 import { useUserRules } from '../rules/useUserRules';
-import { hitDigest } from '../prompt/hitDigest';
+import { hasDigestItems, hitDigest } from '../prompt/hitDigest';
 import { rewritePrompt } from '../prompt/rewritePrompt';
 import { useLoadable } from '../history/useLoadable';
 import { useStore } from '../state/useAnalysisStore';
 import { compare } from '../compare/compare';
 import { Highlighter } from './Highlighter';
+import { HighlightLegend } from './HighlightLegend';
+import { HitRow } from './HitRow';
+import { LoadFailure } from './LoadFailure';
+import { flashOnce, markId } from './markAnchor';
 import { ReportDownload } from './ReportDownload';
 import { useDocumentTitle } from './documentTitle';
 import { useClipboard } from './useClipboard';
+import './rounds.css';
 
 const NO_IGNORED: ReadonlySet<string> = new Set();
 
@@ -43,16 +50,7 @@ export function CheckDetailPage() {
         <Link to="/me">목록으로</Link>
       </div>
       {state.status === 'loading' && <p className="muted">기록을 불러오는 중…</p>}
-      {state.status === 'error' && (
-        <>
-          <p role="alert" className="warn">
-            {state.message}
-          </p>
-          <button type="button" onClick={retry}>
-            다시 시도
-          </button>
-        </>
-      )}
+      {state.status === 'error' && <LoadFailure message={state.message} code={state.code} onRetry={retry} />}
       {state.status === 'ready' && record === null && (
         <>
           <p className="muted">기록을 찾을 수 없습니다. 이미 삭제되었을 수 있습니다.</p>
@@ -71,8 +69,19 @@ function RecordView({ record, uid, onSaved }: { record: CheckRecord; uid: string
   const store = useStore();
   const userRules = useUserRules();
   const { status: copyStatus, copy } = useClipboard();
-  const reanalysis = useMemo(() => recordAnalysis(record, userRules), [record, userRules]);
-  const prompt = useMemo(() => rewritePrompt(reanalysis.result), [reanalysis]);
+  const analysis = useMemo(() => reanalyzeRecord(record, userRules), [record, userRules]);
+  const hits = detailHits(record, analysis.doc.sentences());
+  const groups = useMemo(() => (hits.source === 'current' ? ruleGroups(hits.hits) : []), [hits]);
+  const prompt = useMemo(() => rewritePrompt(analysis), [analysis]);
+  const [showMarks, setShowMarks] = useState(false);
+  const [pendingJump, setPendingJump] = useState<{ span: Span; sentence: number } | null>(null);
+  useEffect(() => {
+    if (!pendingJump) return;
+    const target = document.getElementById(markId(pendingJump.span)) ?? document.getElementById(`sentence-${pendingJump.sentence}`);
+    flashOnce(target);
+    target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setPendingJump(null);
+  }, [pendingJump]);
 
   return (
     <>
@@ -89,14 +98,14 @@ function RecordView({ record, uid, onSaved }: { record: CheckRecord; uid: string
       </p>
       <h3>원문</h3>
       <p className="original">{record.text}</p>
-      <details className="stored-highlight">
-        <summary>원문에서 걸린 곳 보기</summary>
-        {!reanalysis.matchesStored && (
-          <p className="muted">
-            저장할 때는 {record.hitCount}곳이었고 지금 규칙으로는 {reanalysis.currentHitCount}곳입니다. 규칙이 바뀌었을 수 있습니다.
-          </p>
-        )}
-        <Highlighter result={reanalysis.result} ignored={NO_IGNORED} />
+      <details
+        className="stored-highlight"
+        open={showMarks}
+        onToggle={(event) => setShowMarks(event.currentTarget.open)}
+      >
+        <summary>원문에서 걸린 곳 보기 ({hits.currentCount}곳)</summary>
+        <HighlightLegend />
+        <Highlighter result={analysis} ignored={NO_IGNORED} pickable={false} />
       </details>
       <div className="row">
         <button type="button" onClick={() =>
@@ -128,30 +137,84 @@ function RecordView({ record, uid, onSaved }: { record: CheckRecord; uid: string
         <button
           type="button"
           onClick={() =>
-            void copy(hitDigest(reanalysis.result), {
+            void copy(hitDigest(analysis), {
               done: '지금 규칙으로 걸린 항목을 복사했습니다.',
               failed: '복사하지 못했습니다. 걸린 항목을 직접 선택해 복사해 주세요.',
             })
           }
-          disabled={reanalysis.result.spans.length === 0}
+          disabled={!hasDigestItems(analysis)}
         >
           걸린 항목 복사
         </button>
       </div>
       <h3>걸린 항목</h3>
-      {record.topHits.length === 0 ? (
-        <p className="muted">걸린 항목이 없습니다.</p>
-      ) : (
+      <p className="muted" data-testid="detail-hit-notice">
+        {hitCountNotice(hits)}
+      </p>
+      {groups.length > 1 && (
+        <details className="rule-groups">
+          <summary>
+            규칙 {groups.length}가지 {hits.currentCount}곳을 묶어 보기
+          </summary>
+          <ul>
+            {groups.map((group) => (
+              <li key={group.ruleId}>
+                <button
+                  type="button"
+                  className="link"
+                  data-testid={`detail-group-${group.ruleId}`}
+                  onClick={() => {
+                    setShowMarks(true);
+                    setPendingJump({ span: group.first.span, sentence: group.first.sentence });
+                  }}
+                >
+                  {group.ruleId} {group.name} {group.count}곳
+                </button>
+                <div className="rx">{group.first.span.prescription}</div>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {hits.source === 'stored' && hits.hits.length > 0 && (
         <ol className="hits">
-          {record.topHits.map((hit, index) => (
+          {hits.hits.map((hit, index) => (
             <li key={`${hit.ruleId}-${index}`}>
               문장 {hit.sentence} · {hit.ruleId} {hit.label}
             </li>
           ))}
         </ol>
       )}
+      {hits.source === 'current' && hits.hits.length > 0 && (
+        <ol className="hits">
+          {hits.hits.map((hit) => (
+            <HitRow
+              key={markId(hit.span)}
+              sentence={hit.sentence}
+              span={hit.span}
+              onJump={() => {
+                setShowMarks(true);
+                setPendingJump({ span: hit.span, sentence: hit.sentence });
+              }}
+            />
+          ))}
+        </ol>
+      )}
+      {analysis.warnings.length > 0 && (
+        <>
+          <h3>문서 경고</h3>
+          <p className="muted">문장 하나가 아니라 글 전체에 걸린 신호입니다. 지금 규칙으로 다시 본 결과입니다.</p>
+          <ul className="warnings" data-testid="detail-warnings">
+            {analysis.warnings.map((warning) => (
+              <li key={warning.id}>
+                {warning.name}: {warning.message}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       <h3>보고서</h3>
-      <ReportDownload result={reanalysis.result} meta={{ title: record.title, memo: record.memo }} />
+      <ReportDownload result={analysis} meta={{ title: record.title, memo: record.memo }} />
       <RoundPanel record={record} uid={uid} rules={userRules} />
       {record.archived ? (
         <p className="muted">보관한 기록은 제목·메모를 바꿀 수 없습니다. 삭제하거나 복제할 수 있습니다.</p>
@@ -228,11 +291,36 @@ function RoundPanel({ record, uid, rules }: { record: CheckRecord; uid: string; 
   const [text, setText] = useState('');
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<{ tone: 'good' | 'warn'; text: string } | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [removePending, setRemovePending] = useState(false);
+  const [openDiff, setOpenDiff] = useState<string | null>(null);
   const preview = useMemo(
     () => (text.trim() === '' ? null : compare(record.text, text, record.genre, rules)),
     [record.text, record.genre, text, rules],
   );
   const rounds = state.status === 'ready' ? state.value : [];
+  const trend = useMemo(() => roundTrend(rounds), [rounds]);
+  const latestRound = rounds[rounds.length - 1];
+  const remaining = useMemo(
+    () => (latestRound ? roundRemaining(latestRound.text, record.genre, rules) : null),
+    [latestRound, record.genre, rules],
+  );
+
+  async function removeRound(roundId: string): Promise<void> {
+    if (removePending) return;
+    setRemovePending(true);
+    setMessage(null);
+    try {
+      await repository.removeRound(uid, record.id, roundId);
+      change((list) => list.filter((round) => round.id !== roundId));
+      setRemoving(null);
+      setMessage({ tone: 'good', text: '회차를 지웠습니다. 추이와 개선 횟수에서 빠졌습니다.' });
+    } catch (caught) {
+      setMessage({ tone: 'warn', text: describeCheckError(caught) });
+    } finally {
+      setRemovePending(false);
+    }
+  }
 
   async function save(): Promise<void> {
     if (!preview || pending) return;
@@ -255,16 +343,7 @@ function RoundPanel({ record, uid, rules }: { record: CheckRecord; uid: string; 
       <h3>2차 비교 회차</h3>
       <p className="muted">고친 글을 이 기록의 원문과 비교해 점수 변화·변경률·판정을 회차로 남깁니다. 회차는 이 기록 아래에 쌓입니다.</p>
       {state.status === 'loading' && <p className="muted">회차를 불러오는 중…</p>}
-      {state.status === 'error' && (
-        <>
-          <p role="alert" className="warn">
-            {state.message}
-          </p>
-          <button type="button" onClick={retry}>
-            다시 시도
-          </button>
-        </>
-      )}
+      {state.status === 'error' && <LoadFailure message={state.message} code={state.code} onRetry={retry} />}
       {state.status === 'ready' && rounds.length === 0 && <p className="muted">아직 저장한 회차가 없습니다.</p>}
       {rounds.length > 0 && (
         <ol className="rounds">
@@ -279,9 +358,47 @@ function RoundPanel({ record, uid, rules }: { record: CheckRecord; uid: string; 
                 <summary>고친 글 보기</summary>
                 <p className="original">{round.text}</p>
               </details>
+              <RoundSentenceChanges
+                original={record.text}
+                revised={round.text}
+                index={index + 1}
+                open={openDiff === round.id}
+                onToggle={() => setOpenDiff(openDiff === round.id ? null : round.id)}
+              />
+              {removing === round.id ? (
+                <div className="row" role="group" aria-label={`${index + 1}회차 삭제 확인`}>
+                  <p className="muted">이 회차를 지우면 추이와 개선 횟수에서 빠집니다. 되돌릴 수 없습니다.</p>
+                  <button type="button" onClick={() => void removeRound(round.id)} disabled={removePending}>
+                    삭제
+                  </button>
+                  <button type="button" onClick={() => setRemoving(null)} disabled={removePending}>
+                    취소
+                  </button>
+                </div>
+              ) : (
+                <button type="button" onClick={() => setRemoving(round.id)}>
+                  {index + 1}회차 삭제
+                </button>
+              )}
             </li>
           ))}
         </ol>
+      )}
+      {trend && (
+        <div className="round-trend" data-testid="round-trend">
+          <p>{describeRoundTrend(trend)}</p>
+          <p className="muted">
+            가장 낮은 점수는 {trend.bestIndex}회차 {trend.bestScore}점 · 개선 판정 {trend.improvedCount}회
+          </p>
+          {remaining &&
+            (remaining.hitCount === 0 ? (
+              <p className="muted">마지막 회차에는 지금 규칙으로 걸린 곳이 없습니다.</p>
+            ) : (
+              <p className="muted">
+                마지막 회차에 지금 규칙으로 {remaining.hitCount}곳이 남았습니다: {remaining.ruleIds.join(', ')}
+              </p>
+            ))}
+        </div>
       )}
       <label htmlFor="round-text">2차 비교할 고친 글</label>
       <textarea id="round-text" rows={5} value={text} onChange={(event) => setText(event.target.value)} />
@@ -301,6 +418,50 @@ function RoundPanel({ record, uid, rules }: { record: CheckRecord; uid: string; 
         {pending ? '저장 중…' : '회차로 저장'}
       </button>
     </section>
+  );
+}
+
+function RoundSentenceChanges({
+  original,
+  revised,
+  index,
+  open,
+  onToggle,
+}: {
+  original: string;
+  revised: string;
+  index: number;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const view = useMemo(() => roundSentenceView(original, revised), [original, revised]);
+  if (view.total === 0) return <p className="muted">{index}회차는 원문과 문장이 같습니다.</p>;
+  return (
+    <div className="round-changes" data-testid={`round-changes-${index}`}>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={`round-changes-${index}-list`}
+        aria-label={`${index}회차 달라진 문장 보기`}
+        onClick={onToggle}
+      >
+        {open ? '달라진 문장 접기' : '달라진 문장 보기'}
+      </button>
+      <p className="muted">{view.summary}</p>
+      {open && (
+        <ol className="round-changes-list" id={`round-changes-${index}-list`}>
+          {view.rows.map((row) => (
+            <li key={row.index} data-testid={`round-sentence-${row.index}`}>
+              <p className="muted">{row.before === '' ? '원문에 없는 문장' : `원문 · ${row.before}`}</p>
+              <p>{row.after === '' ? '고친 글에서 빠진 문장' : `고친 글 · ${row.after}`}</p>
+              <p className="muted">
+                문장 {row.index} · {row.label}
+              </p>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
   );
 }
 

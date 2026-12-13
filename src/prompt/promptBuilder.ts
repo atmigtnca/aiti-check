@@ -1,5 +1,5 @@
 import type { AnalysisResult } from '../engine/pipeline';
-import type { Genre, Span } from '../engine/types';
+import type { DocumentWarning, Genre, Span } from '../engine/types';
 
 export type Target = 'ChatGPT' | 'Claude' | 'Gemini' | '기타';
 export type Intensity = '가볍게' | '보통';
@@ -7,10 +7,19 @@ export const TARGETS: Target[] = ['ChatGPT', 'Claude', 'Gemini', '기타'];
 export const INTENSITIES: Intensity[] = ['가볍게', '보통'];
 
 export interface FixItem {
+  ruleId: string;
   sentence: number;
+  sentenceText: string;
   expression: string;
   ruleName: string;
   prescription: string;
+  points: number;
+}
+
+export interface FixGroup {
+  sentence: number;
+  sentenceText: string;
+  items: FixItem[];
 }
 
 export const DEFAULT_PRESERVE_RULES = [
@@ -18,13 +27,20 @@ export const DEFAULT_PRESERVE_RULES = [
   '"~할 수 있다"를 단정으로 바꾸지 않는다.',
   '아래 목록에 표시한 곳만 고친다.',
   '전체 변경은 30% 이하로 한다.',
+  '문장 수와 순서, 문단 나눔을 그대로 둔다.',
+  '원문에 없는 사실·예시·수치·시점을 더하지 않는다.',
+  '존댓말·반말과 부정·긍정 방향을 바꾸지 않는다.',
+  '고친 문장에 다른 AI 티 표현을 새로 넣지 않는다.',
 ];
+
+export const MARKUP_PRESERVE_RULES = ['코드 블록·표·링크 주소·HTML 태그는 손대지 않고 그대로 둔다.'];
 
 export interface RewritePrompt {
   target: Target;
   intensity: Intensity;
   genre: Genre;
   preserveRules: string[];
+  warnings: DocumentWarning[];
   items: FixItem[];
   original: string;
 }
@@ -40,6 +56,7 @@ export class PromptBuilder {
   private intensity?: Intensity;
   private genre?: Genre;
   private preserveRules?: string[];
+  private warnings?: DocumentWarning[];
   private items?: FixItem[];
   private original?: string;
 
@@ -57,6 +74,10 @@ export class PromptBuilder {
   }
   preserving(rules: string[] = DEFAULT_PRESERVE_RULES): this {
     this.preserveRules = rules;
+    return this;
+  }
+  withWarnings(warnings: DocumentWarning[]): this {
+    this.warnings = warnings;
     return this;
   }
   withItems(items: FixItem[]): this {
@@ -85,6 +106,7 @@ export class PromptBuilder {
       intensity: this.intensity!,
       genre: this.genre!,
       preserveRules: this.preserveRules!,
+      warnings: this.warnings ?? [],
       items: this.items!,
       original: this.original!,
     };
@@ -99,13 +121,32 @@ export function fixItemsFrom(result: AnalysisResult, ignored: ReadonlySet<string
       const key = `${sentence.index}:${span.ruleId}`;
       const prev = items.get(key);
       if (prev) {
+        prev.points += span.weight;
         if (!prev.expression.split(' / ').includes(span.text)) prev.expression += ` / ${span.text}`;
       } else {
-        items.set(key, { sentence: sentence.index, expression: span.text, ruleName: `${span.ruleId} ${span.name}`, prescription: span.prescription });
+        items.set(key, {
+          sentence: sentence.index,
+          sentenceText: sentence.text,
+          expression: span.text,
+          ruleId: span.ruleId,
+          ruleName: `${span.ruleId} ${span.name}`,
+          prescription: span.prescription,
+          points: span.weight,
+        });
       }
     }
   }
   return [...items.values()];
+}
+
+export function fixGroups(items: FixItem[]): FixGroup[] {
+  const groups: FixGroup[] = [];
+  for (const item of items) {
+    const last = groups[groups.length - 1];
+    if (last && last.sentence === item.sentence) last.items.push(item);
+    else groups.push({ sentence: item.sentence, sentenceText: item.sentenceText, items: [item] });
+  }
+  return groups;
 }
 
 export function spanKey(span: Pick<Span, 'ruleId' | 'start' | 'end'>): string {

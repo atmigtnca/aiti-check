@@ -11,6 +11,7 @@ export interface RuleSetRepository {
   create(uid: string, draft: RuleSetDraft): Promise<RuleSetRecord>;
   update(uid: string, id: string, edit: RuleSetEdit): Promise<RuleSetRecord>;
   remove(uid: string, id: string): Promise<void>;
+  removeOwned(uid: string): Promise<void>;
 }
 
 export function describeRuleSetError(error: unknown): string {

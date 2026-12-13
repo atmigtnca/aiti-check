@@ -1,3 +1,4 @@
+import { type MarkupRange, scanMarkup, visibleSlice } from './markdown';
 import type { Span } from './types';
 
 export interface AnalysisNode {
@@ -33,6 +34,7 @@ export class SentenceNode implements AnalysisNode {
     readonly start: number,
     readonly end: number,
     readonly text: string,
+    readonly visible: string,
   ) {}
   children(): AnalysisNode[] {
     return [];
@@ -66,9 +68,14 @@ export class ParagraphNode extends CompositeNode {
 
 export class DocumentNode extends CompositeNode {
   private ordered?: SentenceNode[];
+  private proseOrdered?: SentenceNode[];
+  private proseText?: string;
+  private proseChars?: number;
   constructor(
     readonly text: string,
     readonly paragraphs: ParagraphNode[],
+    readonly hidden: readonly MarkupRange[],
+    readonly hasMarkup: boolean,
   ) {
     super(0, text.length);
   }
@@ -78,6 +85,22 @@ export class DocumentNode extends CompositeNode {
   sentences(): SentenceNode[] {
     this.ordered ??= this.paragraphs.flatMap((p) => p.sentences);
     return this.ordered;
+  }
+  proseSentences(): SentenceNode[] {
+    this.proseOrdered ??= this.sentences().filter((sentence) => sentence.visible !== '');
+    return this.proseOrdered;
+  }
+  prose(): string {
+    this.proseText ??= this.proseSentences()
+      .map((sentence) => sentence.visible)
+      .join('\n');
+    return this.proseText;
+  }
+  bodyChars(): number {
+    if (this.proseChars === undefined) {
+      this.proseChars = this.proseSentences().reduce((total, sentence) => total + countTextChars(sentence.visible), 0);
+    }
+    return this.proseChars;
   }
   sentenceAt(offset: number): SentenceNode | undefined {
     const list = this.sentences();
@@ -94,8 +117,57 @@ export class DocumentNode extends CompositeNode {
   }
 }
 
+const WHITESPACE = new Set([0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x20, 0xa0, 0x1680, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff]);
+
+function countTextChars(text: string): number {
+  let count = 0;
+  for (let index = 0; index < text.length; index++) {
+    const code = text.charCodeAt(index);
+    if (!WHITESPACE.has(code) && !(code >= 0x2000 && code <= 0x200a)) count++;
+  }
+  return count;
+}
+
 const PARAGRAPH_BREAK = /\n[ ]*\n+/g;
-const SENTENCE_BREAK = /[.?!…]+["'”’)\]]*(?=\s|$)|\n/g;
+const CLOSING_MARKS = '"\'\u201d\u2019)\\]\u300d\u300f\u3009\u300b\u3015\u3011\u00bb\u203a\uff5d\uff02';
+const SENTENCE_BREAK = new RegExp(`[.?!\u2026]+[${CLOSING_MARKS}]*(?=\\s|$)|\\n|[\u3002\uff01\uff1f\uff61]+[${CLOSING_MARKS}]*`, 'g');
+const CJK_TERMINALS = /^[\u3002\uff01\uff1f\uff61]/;
+const INITIALISM_TAIL = /[A-Za-z](?:\.[A-Za-z])+\.$/;
+const LIST_MARKER_TAIL = /(?:^|\s)\d{1,3}\.$/;
+const BRACKET_CLOSERS: Record<string, string> = {
+  '(': ')',
+  '[': ']',
+  '\uff08': '\uff09',
+  '\uff3b': '\uff3d',
+  '\u300c': '\u300d',
+  '\u300e': '\u300f',
+  '\u3008': '\u3009',
+  '\u300a': '\u300b',
+  '\u3014': '\u3015',
+  '\u3010': '\u3011',
+};
+const CLOSER_SET = new Set(Object.values(BRACKET_CLOSERS));
+
+function lastClosers(body: string): Map<string, number> {
+  const found = new Map<string, number>();
+  for (let index = body.length - 1; index >= 0; index--) {
+    const ch = body[index];
+    if (CLOSER_SET.has(ch) && !found.has(ch)) found.set(ch, index);
+  }
+  return found;
+}
+
+function keepsSentenceGoing(body: string, matched: string, matchStart: number, matchEnd: number, open: readonly string[], last: Map<string, number>): boolean {
+  const head = matched[0];
+  if (head === '\n' || CJK_TERMINALS.test(matched)) return false;
+  if (head === '.') {
+    const tail = body.slice(Math.max(0, matchStart - 40), matchStart + 1);
+    if (INITIALISM_TAIL.test(tail) || LIST_MARKER_TAIL.test(tail)) return true;
+  }
+  const closer = open[open.length - 1];
+  const closingAt = closer === undefined ? undefined : last.get(closer);
+  return closingAt !== undefined && closingAt >= matchEnd;
+}
 
 function trimRange(text: string, start: number, end: number): [number, number] {
   while (start < end && /\s/.test(text[start])) start++;
@@ -104,6 +176,7 @@ function trimRange(text: string, start: number, end: number): [number, number] {
 }
 
 export function buildDocument(text: string): DocumentNode {
+  const { hidden, hasMarkup } = scanMarkup(text);
   const paragraphs: ParagraphNode[] = [];
   let index = 1;
   let cursor = 0;
@@ -118,17 +191,30 @@ export function buildDocument(text: string): DocumentNode {
     if (pStart >= pEnd) continue;
     const body = text.slice(pStart, pEnd);
     const sentences: SentenceNode[] = [];
+    const last = lastClosers(body);
+    const open: string[] = [];
     let s = 0;
+    let scanned = 0;
     const pushSentence = (from: number, to: number) => {
       const [a, b] = trimRange(text, pStart + from, pStart + to);
-      if (a < b) sentences.push(new SentenceNode(index++, a, b, text.slice(a, b)));
+      if (a < b) sentences.push(new SentenceNode(index++, a, b, text.slice(a, b), visibleSlice(text, a, b, hidden)));
     };
     for (const m of body.matchAll(SENTENCE_BREAK)) {
-      pushSentence(s, m.index + m[0].length);
-      s = m.index + m[0].length;
+      const end = m.index + m[0].length;
+      for (let at = scanned; at < end; at++) {
+        const ch = body[at];
+        const closer = BRACKET_CLOSERS[ch];
+        if (closer !== undefined) open.push(closer);
+        else if (open[open.length - 1] === ch) open.pop();
+      }
+      scanned = end;
+      if (m[0][0] === '\n') open.length = 0;
+      if (keepsSentenceGoing(body, m[0], m.index, end, open, last)) continue;
+      pushSentence(s, end);
+      s = end;
     }
     pushSentence(s, body.length);
     paragraphs.push(new ParagraphNode(pStart, pEnd, sentences));
   }
-  return new DocumentNode(text, paragraphs);
+  return new DocumentNode(text, paragraphs, hidden, hasMarkup);
 }

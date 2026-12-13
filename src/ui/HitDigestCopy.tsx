@@ -1,11 +1,9 @@
 import type { AnalysisResult } from '../engine/pipeline';
-import { hitDigest } from '../prompt/hitDigest';
-import { spanKey } from '../prompt/promptBuilder';
+import { hasDigestItems, hitDigest } from '../prompt/hitDigest';
 import { useClipboard } from './useClipboard';
 
 export function HitDigestCopy({ result, ignored }: { result: AnalysisResult; ignored: ReadonlySet<string> }) {
   const { status, copy } = useClipboard();
-  const visible = result.spans.some((span) => !ignored.has(spanKey(span)));
   return (
     <div className="row">
       <button
@@ -16,7 +14,7 @@ export function HitDigestCopy({ result, ignored }: { result: AnalysisResult; ign
             failed: '복사하지 못했습니다. 목록을 직접 선택해 복사해 주세요.',
           })
         }
-        disabled={!visible}
+        disabled={!hasDigestItems(result, ignored)}
       >
         걸린 항목 복사
       </button>

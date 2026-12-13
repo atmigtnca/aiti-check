@@ -14,6 +14,8 @@ export interface Thresholds {
   connectiveCommaRatio: number;
   sameEndingRun: number;
   lengthUniformityCv: number;
+  repeatedWordSentences: number;
+  openerSentenceRatio: number;
 }
 
 export interface GenreKit {
@@ -29,6 +31,8 @@ const BASE_THRESHOLDS: Thresholds = {
   connectiveCommaRatio: 0.2,
   sameEndingRun: 4,
   lengthUniformityCv: 0.2,
+  repeatedWordSentences: 3,
+  openerSentenceRatio: 0.5,
 };
 
 class KeyedSelector implements PrescriptionSelector {

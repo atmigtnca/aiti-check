@@ -1,16 +1,29 @@
+import type { ParagraphNode } from '../document';
 import type { DocumentWarning } from '../types';
 import type { DetectContext, Detector, DetectorOutput } from './detector';
 
 const CONNECTIVE_COMMA = /[가-힣](?:고|며|지만|면서|아서|어서|는데),/g;
 const CONNECTIVE = /[가-힣](?:고|며|지만|면서|아서|어서|는데)(?=[,\s])/g;
 const ENDING = /([가-힣]{1,2})[.?!…]*["'”’)]*$/;
+const DUTY_ENDING = /(?:야\s?(?:한다|합니다|해(?:요)?)|필요가\s?있(?:다|습니다)|요구된(?:다|습니다))\s*[.?!…]*["'”’)\]]*$/;
+const NOUN_PARTICLES = ['으로서', '으로써', '에서는', '에게서', '이라고', '에서', '에게', '에는', '으로', '라도', '부터', '까지', '보다', '처럼', '만큼', '조차', '마저', '이나', '라면', '라고', '은', '는', '이', '가', '을', '를', '의', '에', '도', '와', '과', '로', '만', '나', '든'];
+const NON_NOUN_WORD_LIST = [
+  '그러나', '그런데', '그러면', '그러므로', '그래서', '그리고', '하지만', '따라서', '또한', '다만', '비록', '만약', '아마', '이미', '아직', '매우', '무척', '특히',
+  '점점', '함께', '모두', '다시', '먼저', '오히려', '반드시', '결국', '결코', '훨씬', '거의', '전혀', '여전히', '이제', '지금', '바로', '서로', '아예', '물론',
+  '실제로', '사실', '대체로', '흔히', '가끔', '자주', '늘', '과연', '설마', '아무리', '혹시', '아울러', '나아가', '즉', '예컨대', '그저', '또는',
+];
+const NON_NOUN_WORDS: Record<string, true> = Object.fromEntries(NON_NOUN_WORD_LIST.map((word): [string, true] => [word, true]));
+const SENTENCE_OPENERS = ['또한', '따라서', '그러나', '하지만', '이를 통해', '결론적으로', '첫째', '둘째', '셋째', '넷째', '먼저', '이처럼', '아울러', '나아가', '그런데', '그래서', '다시 말해', '예를 들어'];
+const SHORT_PARAGRAPH_RATIO = 0.75;
+const SHORT_PARAGRAPH_MIN_PARAGRAPHS = 4;
 
 export class MetricDetector implements Detector {
   readonly name = 'metric';
 
   detect(ctx: DetectContext): DetectorOutput {
     const t = ctx.thresholds;
-    const sentences = ctx.doc.sentences().map((s) => s.text);
+    const prose = ctx.doc.proseSentences();
+    const sentences = prose.map((s) => s.visible);
     const warnings: DocumentWarning[] = [];
     if (sentences.length === 0) return { spans: [], warnings };
 
@@ -19,7 +32,7 @@ export class MetricDetector implements Detector {
       warnings.push({ id: 'M-COMMA', name: '쉼표 포함 문장 비율', value: round(commaRatio), message: `쉼표가 든 문장이 ${pct(commaRatio)}입니다.` });
     }
 
-    const text = ctx.doc.text;
+    const text = ctx.doc.prose();
     const connectives = text.match(CONNECTIVE)?.length ?? 0;
     const withComma = text.match(CONNECTIVE_COMMA)?.length ?? 0;
     const connRatio = connectives === 0 ? 0 : withComma / connectives;
@@ -31,7 +44,7 @@ export class MetricDetector implements Detector {
     let maxRun = 1;
     let prev = '';
     for (const s of sentences) {
-      const end = ENDING.exec(s)?.[1].slice(-1) ?? '';
+      const end = ENDING.exec(s)?.[1] ?? '';
       run = end && end === prev ? run + 1 : 1;
       maxRun = Math.max(maxRun, run);
       prev = end;
@@ -49,8 +62,91 @@ export class MetricDetector implements Detector {
         warnings.push({ id: 'M-UNIFORM', name: '문장 길이 균일성', value: round(cv), message: `문장 길이가 고릅니다(변동계수 ${round(cv)}).` });
       }
     }
+
+    const proseParagraphs = ctx.doc.paragraphs.filter((paragraph) => paragraph.sentences.some((sentence) => sentence.visible !== ''));
+    const oneSentence = proseParagraphs.filter((paragraph) => paragraph.sentences.filter((sentence) => sentence.visible !== '').length <= 1).length;
+    const shortRatio = proseParagraphs.length === 0 ? 0 : oneSentence / proseParagraphs.length;
+    if (proseParagraphs.length >= SHORT_PARAGRAPH_MIN_PARAGRAPHS && shortRatio >= SHORT_PARAGRAPH_RATIO) {
+      warnings.push({
+        id: 'M-SHORT-PARAGRAPHS',
+        name: '한 문장뿐인 문단',
+        value: oneSentence,
+        message: `문단 ${proseParagraphs.length}개 중 ${oneSentence}개가 한 문장입니다. 이어지는 문장을 묶어 두세 문장 문단으로 만듭니다.`,
+      });
+    }
+
+    const dutyParagraphs = ctx.doc.paragraphs.filter((paragraph) => {
+      const last = paragraph.sentences.filter((sentence) => sentence.visible !== '').pop();
+      return last !== undefined && DUTY_ENDING.test(last.visible);
+    }).length;
+    if (dutyParagraphs >= 2) {
+      warnings.push({
+        id: 'M-DUTY-ENDING',
+        name: '당위로 끝나는 문단',
+        value: dutyParagraphs,
+        message: `당위로 끝나는 문단이 ${dutyParagraphs}개입니다. 첫 문단만 남기고 나머지는 당위 문장을 문단 앞·중간으로 옮깁니다.`,
+      });
+    }
+
+    const openerCount = sentences.filter((sentence) =>
+      SENTENCE_OPENERS.some((opener) => sentence.trimStart().startsWith(opener)),
+    ).length;
+    const openerRatio = openerCount / sentences.length;
+    if (openerCount >= 2 && openerRatio > t.openerSentenceRatio) {
+      warnings.push({
+        id: 'M-OPENER',
+        name: '접속사로 시작하는 문장',
+        value: round(openerRatio),
+        message: `문장 ${sentences.length}개 중 ${openerCount}개가 "또한", "따라서" 같은 접속사로 시작합니다. 접속사를 지우고 앞 문장과 이어 붙이거나 순서를 바꿉니다.`,
+      });
+    }
+
+    const repeated = repeatedNoun(ctx.doc.paragraphs, t.repeatedWordSentences);
+    if (repeated) {
+      warnings.push({
+        id: 'M-REPEAT-WORD',
+        name: '같은 말 되풀이',
+        value: repeated.sentences,
+        message: `한 문단에서 "${repeated.stem}" 같은 말이 ${repeated.sentences}문장에 되풀이됩니다. 두 번째부터는 지시어나 구체적인 예로 바꿉니다.`,
+      });
+    }
     return { spans: [], warnings };
   }
+}
+
+interface RepeatedNoun {
+  stem: string;
+  sentences: number;
+}
+
+function nounStems(sentence: string): string[] {
+  const stems: string[] = [];
+  for (const match of sentence.matchAll(/[가-힣]{3,}/g)) {
+    const word = match[0];
+    if (NON_NOUN_WORDS[word]) continue;
+    const particle = NOUN_PARTICLES.find((candidate) => word.length > candidate.length + 1 && word.endsWith(candidate));
+    if (particle) stems.push(word.slice(0, -particle.length));
+  }
+  return stems;
+}
+
+function repeatedNoun(paragraphs: readonly ParagraphNode[], minSentences: number): RepeatedNoun | null {
+  let best: RepeatedNoun | null = null;
+  for (const paragraph of paragraphs) {
+    const hits = new Map<string, Set<number>>();
+    paragraph.sentences.forEach((sentence, index) => {
+      if (sentence.visible === '') return;
+      for (const stem of nounStems(sentence.visible)) {
+        const seen = hits.get(stem) ?? new Set<number>();
+        seen.add(index);
+        hits.set(stem, seen);
+      }
+    });
+    for (const [stem, seen] of hits) {
+      if (seen.size >= minSentences && (!best || seen.size > best.sentences)) best = { stem, sentences: seen.size };
+    }
+  }
+  return best;
 }
 
 const round = (n: number) => Math.round(n * 100) / 100;

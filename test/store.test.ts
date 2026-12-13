@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AnalysisStore } from '../src/state/analysisStore';
-import { ToggleIgnoreCommand } from '../src/state/commands';
+import { RestoreAllIgnoresCommand, ToggleIgnoreCommand } from '../src/state/commands';
 import { spanKey } from '../src/prompt/promptBuilder';
 
 describe('AnalysisStore', () => {
@@ -26,6 +26,80 @@ describe('AnalysisStore', () => {
     expect(store.getState().canUndo).toBe(true);
     store.history.undo();
     expect(store.getState().ignored.has(key)).toBe(false);
+  });
+
+  it('모두 되살리기도 되돌리기로 무시를 그대로 되돌린다', () => {
+    const store = new AnalysisStore({ text: '결론적으로 좋다. 설계에 있어서 핵심이다.' });
+    store.check();
+    const [first, second] = store.getState().result!.spans.map(spanKey);
+    store.history.run(new ToggleIgnoreCommand(store, first));
+    store.history.run(new ToggleIgnoreCommand(store, second));
+    store.history.run(new RestoreAllIgnoresCommand(store));
+    expect(store.getState().ignored.size).toBe(0);
+    store.history.undo();
+    expect([...store.getState().ignored]).toEqual([first, second]);
+  });
+
+  it('되살릴 무시가 없을 때 모두 되살리기는 되돌려도 빈 집합 그대로다', () => {
+    const store = new AnalysisStore({ text: '결론적으로 좋다.' });
+    store.check();
+    store.history.run(new RestoreAllIgnoresCommand(store));
+    store.history.undo();
+    expect(store.getState().ignored.size).toBe(0);
+  });
+
+  it('무시한 지적은 같은 글을 다시 검사해도 남는다', () => {
+    const store = new AnalysisStore({ text: '결론적으로 좋다.' });
+    store.check();
+    const key = spanKey(store.getState().result!.spans[0]);
+    store.setIgnored(new Set([key]));
+    store.check();
+    expect(store.getState().ignored.has(key)).toBe(true);
+    expect(store.getState().ignoredSourceText).toBe('결론적으로 좋다.');
+  });
+
+  it('무시한 문장을 그대로 두고 다른 문장을 고치면 무시는 남는다', () => {
+    const store = new AnalysisStore({ text: '결론적으로 좋다. 결과적으로 나쁘다.' });
+    store.check();
+    const keptKey = spanKey(store.getState().result!.spans[0]);
+    store.setIgnored(new Set([keptKey]));
+    store.setText('결론적으로 좋다. 결과적으로 아주 나쁘다.');
+    store.check();
+    expect([...store.getState().ignored]).toEqual([keptKey]);
+    expect(store.getState().ignoredSourceText).toBe('결론적으로 좋다. 결과적으로 아주 나쁘다.');
+  });
+
+  it('같은 표현이 다른 문장에 있어도 무시한 문장만 남는다', () => {
+    const store = new AnalysisStore({ text: '결론적으로 좋다. 결론적으로 나쁘다.' });
+    store.check();
+    const keptKey = spanKey(store.getState().result!.spans[0]);
+    store.setIgnored(new Set([keptKey]));
+    store.setText('결론적으로 좋다. 결론적으로 아주 나쁘다.');
+    store.check();
+    expect([...store.getState().ignored]).toEqual([keptKey]);
+  });
+
+  it('무시한 문장 자체를 고치면 무시는 사라진다', () => {
+    const store = new AnalysisStore({ text: '결론적으로 좋다. 결과적으로 나쁘다.' });
+    store.check();
+    store.setIgnored(new Set([spanKey(store.getState().result!.spans[0])]));
+    store.setText('결론적으로 좋은 글이다. 결과적으로 나쁘다.');
+    store.check();
+    expect(store.getState().ignored.size).toBe(0);
+    expect(store.getState().ignoredSourceText).toBeNull();
+  });
+
+  it('초안에서 복원한 무시는 첫 검사에도 남는다', () => {
+    const first = new AnalysisStore({ text: '결론적으로 좋다.' });
+    first.check();
+    const key = spanKey(first.getState().result!.spans[0]);
+    const restored = new AnalysisStore({
+      text: '결론적으로 좋다.',
+      ignored: new Set([key]),
+      ignoredSourceText: '결론적으로 좋다.',
+    });
+    restored.check();
+    expect(restored.getState().ignored.has(key)).toBe(true);
   });
 
   it('고친 글을 비교한다', () => {

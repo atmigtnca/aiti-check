@@ -1,4 +1,6 @@
 import type { AuthUser, FirebaseFacade } from '../firebase/facade';
+import { AuthError } from '../firebase/errors';
+import { normalizeEmail } from './emailAddress';
 
 export type AuthStatus = 'restoring' | 'signedOut' | 'signedIn';
 
@@ -42,6 +44,41 @@ export class AuthStore {
   async signOut(): Promise<void> {
     await this.facade.signOut();
     this.set({ status: 'signedOut', user: null });
+  }
+
+  async reauthenticate(password: string): Promise<void> {
+    const user = this.state.user;
+    if (!user?.email) throw new AuthError('auth/user-not-found');
+    await this.facade.reauthenticate(user.email, password);
+  }
+
+  async updatePassword(password: string): Promise<void> {
+    await this.facade.updatePassword(password);
+  }
+
+  async deleteAccount(): Promise<void> {
+    await this.facade.deleteCurrentUser();
+    this.set({ status: 'signedOut', user: null });
+  }
+
+  async sendVerificationEmail(): Promise<void> {
+    await this.facade.sendEmailVerification();
+  }
+
+  async refreshVerification(): Promise<AuthUser> {
+    const user = await this.facade.reloadCurrentUser();
+    this.set({ status: 'signedIn', user });
+    return user;
+  }
+
+  async sendPasswordReset(email: string): Promise<void> {
+    const address = normalizeEmail(email);
+    if (address === '') throw new AuthError('auth/missing-email');
+    try {
+      await this.facade.sendPasswordReset(address);
+    } catch (error) {
+      if (!(error instanceof AuthError) || error.code !== 'auth/user-not-found') throw error;
+    }
   }
 
   dispose(): void {

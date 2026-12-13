@@ -2,7 +2,13 @@ import { useMemo, useState } from 'react';
 import { useAuthState } from '../auth/useAuth';
 import { useSearchParams } from 'react-router-dom';
 import { GENRES, type Genre } from '../engine/types';
-import { type RuleKindFilter, ruleCatalog, searchRules } from '../engine/rules/catalog';
+import { RULE_WINDOW_SIZE, type RuleKindFilter, ruleCatalog, ruleWindow, searchRules } from '../engine/rules/catalog';
+import { describeCheckError } from '../history/checkRepository';
+import { useLoadable } from '../history/useLoadable';
+import { useCheckRepository } from '../history/useChecks';
+import { historyRuleTally } from '../rules/historyRules';
+import { NO_RULE_HITS, ruleHitCounts, rulesWithHits, totalHits } from '../rules/ruleHits';
+import { useAnalysisState } from '../state/useAnalysisStore';
 import { useDocumentTitle } from './documentTitle';
 import { UserRulesPanel } from './UserRulesPanel';
 import { useClipboard } from './useClipboard';
@@ -15,11 +21,26 @@ export function RulesPage() {
   const [query, setQuery] = useState(() => params.get('rule') ?? '');
   const [kind, setKind] = useState<RuleKindFilter>('전체');
   const [genre, setGenre] = useState<Genre>('일반');
+  const [limit, setLimit] = useState(() => (params.get('rule') ? Number.MAX_SAFE_INTEGER : RULE_WINDOW_SIZE));
+  const [onlyHits, setOnlyHits] = useState(false);
   const { status: copyStatus, copy } = useClipboard();
   const { user } = useAuthState();
+  const analysis = useAnalysisState();
+  const checks = useCheckRepository();
+  const records = useLoadable(user ? () => checks.list(user.uid) : null, [checks, user], describeCheckError);
+  const history = records.state.status === 'ready' ? historyRuleTally(records.state.value) : null;
+  const live = analysis.result && !analysis.stale ? analysis.result : null;
+  const counts = useMemo(() => (live ? ruleHitCounts(live.spans) : NO_RULE_HITS), [live]);
   const rules = useMemo(() => ruleCatalog(genre), [genre]);
   const shown = useMemo(() => searchRules(rules, query, kind), [rules, query, kind]);
+  const scoped = onlyHits ? rulesWithHits(shown, counts) : shown;
+  const { visible, remaining } = ruleWindow(scoped, limit);
   const patternCount = rules.filter((rule) => rule.kind === '패턴').length;
+
+  const narrow = (change: () => void): void => {
+    change();
+    setLimit(RULE_WINDOW_SIZE);
+  };
 
   return (
     <>
@@ -36,37 +57,62 @@ export function RulesPage() {
           type="search"
           value={query}
           placeholder="이름·번호·처방으로 찾기"
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={(event) => narrow(() => setQuery(event.target.value))}
         />
         <label htmlFor="rule-kind">종류</label>
-        <select id="rule-kind" value={kind} onChange={(event) => setKind(event.target.value as RuleKindFilter)}>
+        <select id="rule-kind" value={kind} onChange={(event) => narrow(() => setKind(event.target.value as RuleKindFilter))}>
           {KIND_FILTERS.map((option) => (
             <option key={option}>{option}</option>
           ))}
         </select>
         <label htmlFor="rule-genre">장르</label>
-        <select id="rule-genre" value={genre} onChange={(event) => setGenre(event.target.value as Genre)}>
+        <select id="rule-genre" value={genre} onChange={(event) => narrow(() => setGenre(event.target.value as Genre))}>
           {GENRES.map((option) => (
             <option key={option}>{option}</option>
           ))}
         </select>
       </div>
+      {live && counts.size > 0 && (
+        <div className="row">
+          <p className="muted" data-testid="live-rule-hits">
+            지금 검사한 글에서 규칙 {counts.size}개가 {totalHits(counts)}번 걸렸습니다.
+          </p>
+          <label>
+            <input type="checkbox" checked={onlyHits} onChange={() => narrow(() => setOnlyHits(!onlyHits))} />
+            걸린 규칙만 보기
+          </label>
+        </div>
+      )}
+      {history && history.rules.length > 0 && (
+        <div className="row" data-testid="history-rules">
+          <p className="muted">저장한 기록에서 자주 걸린 규칙:</p>
+          {history.rules.map((rule) => (
+            <button key={rule.ruleId} type="button" className="link" onClick={() => narrow(() => setQuery(rule.ruleId))}>
+              {rule.ruleId} {rule.name} · {rule.count}회
+            </button>
+          ))}
+        </div>
+      )}
       <p className="muted" aria-live="polite">
-        보이는 규칙 {shown.length}개
+        보이는 규칙 {scoped.length}개{remaining > 0 ? ` 중 ${visible.length}개 표시` : ''}
       </p>
       {copyStatus && (
         <p role={copyStatus.tone === 'warn' ? 'alert' : 'status'} className={copyStatus.tone}>
           {copyStatus.text}
         </p>
       )}
-      {shown.length === 0 ? (
-        <p className="muted">맞는 규칙이 없습니다. 다른 말로 찾아보세요.</p>
+      {scoped.length === 0 ? (
+        <p className="muted">
+          {shown.length === 0 ? '맞는 규칙이 없습니다. 다른 말로 찾아보세요.' : '지금 글에 걸린 규칙이 고른 조건에 없습니다. 종류나 장르를 바꿔 보세요.'}
+        </p>
       ) : (
         <ul className="rule-list">
-          {shown.map((rule) => (
+          {visible.map((rule) => (
             <li key={rule.id}>
               <p>
                 <strong>{rule.id}</strong> {rule.name} <span className="muted">{rule.kind} · {rule.level}</span>
+                {(counts.get(rule.id) ?? 0) > 0 && <span className="badge">내 글 {counts.get(rule.id)}회</span>}
+                {history && (history.counts.get(rule.id) ?? 0) > 0 && <span className="badge">기록 {history.counts.get(rule.id)}회</span>}
               </p>
                <p className="rule-prescription">{rule.prescription}</p>
                {rule.skipGenres.length > 0 && <p className="muted">건너뛰는 장르: {rule.skipGenres.join(', ')}</p>}
@@ -84,6 +130,11 @@ export function RulesPage() {
             </li>
           ))}
         </ul>
+      )}
+      {remaining > 0 && (
+        <button type="button" onClick={() => setLimit((current) => current + RULE_WINDOW_SIZE)}>
+          남은 규칙 {remaining}개 더 보기
+        </button>
       )}
       </section>
     </>

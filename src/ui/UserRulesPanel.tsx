@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useRef, useState } from 'react';
 import { useAuthState } from '../auth/useAuth';
 import { useLoadable } from '../history/useLoadable';
 import {
@@ -7,9 +7,17 @@ import {
   type RuleSetDraft,
   type RuleSetEdit,
   type RuleSetRecord,
+  draftFromRule,
+  editFromRule,
 } from '../rules/ruleSetModel';
+import { PATTERN_SNIPPETS, insertPatternSnippet } from '../rules/patternSnippets';
 import { describeRuleSetError } from '../rules/ruleSetRepository';
+import { filterRuleSets } from '../rules/ruleSetSearch';
+import { memberEmails, RuleShareError } from '../rules/ruleSharing';
 import { useRuleSetRepository } from '../rules/useRuleSets';
+import { LoadFailure } from './LoadFailure';
+import { RulePreview } from './RulePreview';
+import { SearchText } from './SearchText';
 
 const EMPTY_DRAFT: RuleSetDraft = {
   name: '',
@@ -21,6 +29,8 @@ const EMPTY_DRAFT: RuleSetDraft = {
 };
 
 const NO_RULES: RuleSetRecord[] = [];
+
+const RULE_FIND_THRESHOLD = 4;
 
 function editOf(rule: RuleSetRecord, shared: boolean, memberIds: string[]): RuleSetEdit {
   return {
@@ -44,13 +54,34 @@ export function UserRulesPanel() {
     describeRuleSetError,
   );
   const [draft, setDraft] = useState<RuleSetDraft>(EMPTY_DRAFT);
+  const [editing, setEditing] = useState<RuleSetRecord | null>(null);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<{ tone: 'good' | 'warn'; text: string } | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
+  const [savedId, setSavedId] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const patternInput = useRef<HTMLInputElement>(null);
   const saved = state.status === 'ready' ? state.value : NO_RULES;
+  const visible = filterRuleSets(saved, query);
+  const searching = query.trim() !== '';
 
   const update = (patch: Partial<RuleSetDraft>): void => setDraft({ ...draft, ...patch });
+
+  function revealSaved(id: string): void {
+    setQuery('');
+    setSavedId(id);
+  }
+
+  function insertSnippet(snippet: string): void {
+    const input = patternInput.current;
+    const next = insertPatternSnippet(draft.pattern, snippet, input?.selectionStart ?? draft.pattern.length, input?.selectionEnd ?? draft.pattern.length);
+    update({ pattern: next.pattern });
+    requestAnimationFrame(() => {
+      input?.focus();
+      input?.setSelectionRange(next.caret, next.caret);
+    });
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -58,10 +89,20 @@ export function UserRulesPanel() {
     setPending(true);
     setMessage(null);
     try {
-      const created = await repository.create(user.uid, draft);
-      change((list) => [created, ...list.filter((item) => item.id !== created.id)]);
-      setDraft(EMPTY_DRAFT);
-      setMessage({ tone: 'good', text: '규칙을 저장했습니다. 다음 검사부터 함께 적용됩니다.' });
+      if (editing) {
+        const updated = await repository.update(user.uid, editing.id, editFromRule(editing, draft));
+        change((list) => list.map((item) => (item.id === updated.id ? updated : item)));
+        revealSaved(updated.id);
+        setEditing(null);
+        setDraft(EMPTY_DRAFT);
+        setMessage({ tone: 'good', text: '규칙을 고쳤습니다. 다음 검사부터 바뀐 규칙이 적용됩니다.' });
+      } else {
+        const created = await repository.create(user.uid, draft);
+        change((list) => [created, ...list.filter((item) => item.id !== created.id)]);
+        revealSaved(created.id);
+        setDraft(EMPTY_DRAFT);
+        setMessage({ tone: 'good', text: '규칙을 저장했습니다. 다음 검사부터 함께 적용됩니다.' });
+      }
     } catch (caught) {
       setMessage({ tone: 'warn', text: describeRuleSetError(caught) });
     } finally {
@@ -76,12 +117,31 @@ export function UserRulesPanel() {
     try {
       await repository.remove(user.uid, rule.id);
       change((list) => list.filter((item) => item.id !== rule.id));
+      if (editing?.id === rule.id) {
+        setEditing(null);
+        setDraft(EMPTY_DRAFT);
+      }
+      if (savedId === rule.id) setSavedId(null);
       setConfirmId(null);
     } catch (caught) {
       setMessage({ tone: 'warn', text: describeRuleSetError(caught) });
     } finally {
       setRemoving(null);
     }
+  }
+
+  function startEdit(rule: RuleSetRecord): void {
+    setEditing(rule);
+    setSavedId(null);
+    setDraft(draftFromRule(rule));
+    setConfirmId(null);
+    setMessage(null);
+  }
+
+  function stopEdit(): void {
+    setEditing(null);
+    setDraft(EMPTY_DRAFT);
+    setMessage(null);
   }
 
   return (
@@ -91,27 +151,49 @@ export function UserRulesPanel() {
         정규식을 직접 만들어 검사에 더합니다. 정답 예문은 걸리고 오답 예문은 걸리지 않아야 저장됩니다. 저장한 규칙은 기본 규칙과 함께 형광펜과 걸린 항목에 표시됩니다.
       </p>
       {state.status === 'loading' && <p className="muted">규칙을 불러오는 중…</p>}
-      {state.status === 'error' && (
-        <>
-          <p role="alert" className="warn">
-            {state.message}
-          </p>
-          <button type="button" onClick={retry}>
-            다시 시도
-          </button>
-        </>
-      )}
+      {state.status === 'error' && <LoadFailure message={state.message} code={state.code} onRetry={retry} />}
       {state.status === 'ready' && saved.length === 0 && <p className="muted">아직 만든 규칙이 없습니다.</p>}
-      {saved.length > 0 && (
-        <ul className="rule-list">
-          {saved.map((rule) => (
+      {saved.length > RULE_FIND_THRESHOLD && (
+        <div className="row">
+          <label htmlFor="user-rule-search">내 규칙 찾기</label>
+          <input
+            id="user-rule-search"
+            type="search"
+            value={query}
+            placeholder="이름·정규식·처방에 있는 말"
+            onChange={(event) => setQuery(event.target.value)}
+          />
+          {searching && (
+            <button type="button" onClick={() => setQuery('')}>
+              찾기 지우기
+            </button>
+          )}
+        </div>
+      )}
+      {saved.length > 0 && visible.length < saved.length && (
+        <p className="muted" aria-live="polite">
+          규칙 {saved.length}개 중 {visible.length}개
+        </p>
+      )}
+      {saved.length > 0 && visible.length === 0 && (
+        <p className="muted">‘{query.trim()}’에 맞는 규칙이 없습니다. 이름·정규식·처방에 있는 말로 찾아보세요.</p>
+      )}
+      {visible.length > 0 && (
+        <ul className="rule-list" aria-label="내 규칙 목록">
+          {visible.map((rule) => (
             <li key={rule.id}>
               <p>
-                <strong>{rule.name}</strong> <span className="muted">{rule.genre}</span>
+                <strong>
+                  <SearchText text={rule.name} query={query} />
+                </strong>{' '}
+                <span className="muted">{rule.genre}</span>
                 {rule.ownerId !== user?.uid && <span className="badge"> 공유받음</span>}
+                {rule.id === savedId && <span className="badge"> 방금 저장</span>}
               </p>
               <p className="rx">
-                <code>{rule.pattern}</code>
+                <code>
+                  <SearchText text={rule.pattern} query={query} />
+                </code>
               </p>
               <p className="rule-prescription">{rule.prescription}</p>
               <p className="muted">
@@ -121,6 +203,7 @@ export function UserRulesPanel() {
                 <RuleSharing
                   rule={rule}
                   uid={user.uid}
+                  ownerEmail={user.email}
                   onSaved={(next) => change((list) => list.map((item) => (item.id === next.id ? next : item)))}
                   onError={(text) => setMessage({ tone: 'warn', text })}
                 />
@@ -137,26 +220,44 @@ export function UserRulesPanel() {
                     </button>
                   </div>
                 ) : (
-                  <button type="button" onClick={() => setConfirmId(rule.id)} aria-label={`${rule.name} 삭제`}>
-                    삭제
-                  </button>
+                  <div className="row">
+                    <button type="button" onClick={() => startEdit(rule)} aria-label={`${rule.name} 수정`}>
+                      수정
+                    </button>
+                    <button type="button" onClick={() => setConfirmId(rule.id)} aria-label={`${rule.name} 삭제`}>
+                      삭제
+                    </button>
+                  </div>
                 ))}
             </li>
           ))}
         </ul>
       )}
       <form onSubmit={(event) => void submit(event)}>
-        <h3>새 규칙</h3>
+        <h3>{editing ? '규칙 고치기' : '새 규칙'}</h3>
+        {editing && (
+          <p className="muted">
+            <strong>{editing.name}</strong> 규칙의 내용을 고칩니다. 저장하면 공유 설정은 그대로 두고 내용만 바뀝니다.
+          </p>
+        )}
         <label htmlFor="rule-name">규칙 이름</label>
         <input id="rule-name" value={draft.name} onChange={(event) => update({ name: event.target.value })} required />
         <label htmlFor="rule-pattern">정규식</label>
         <input
           id="rule-pattern"
+          ref={patternInput}
           value={draft.pattern}
           placeholder="예: 또한,"
           onChange={(event) => update({ pattern: event.target.value })}
           required
         />
+        <div className="row" role="group" aria-label="조각 넣기">
+          {PATTERN_SNIPPETS.map((snippet) => (
+            <button key={snippet.label} type="button" title={snippet.hint} onClick={() => insertSnippet(snippet.text)}>
+              {snippet.label}
+            </button>
+          ))}
+        </div>
         <label htmlFor="rule-prescription">처방</label>
         <input
           id="rule-prescription"
@@ -187,14 +288,22 @@ export function UserRulesPanel() {
           onChange={(event) => update({ badExample: event.target.value })}
           required
         />
+        <RulePreview pattern={draft.pattern} goodExample={draft.goodExample} badExample={draft.badExample} />
         {message && (
           <p role={message.tone === 'warn' ? 'alert' : 'status'} className={message.tone}>
             {message.text}
           </p>
         )}
-        <button type="submit" className="primary" disabled={pending}>
-          {pending ? '저장 중…' : '규칙 저장'}
-        </button>
+        <div className="row">
+          <button type="submit" className="primary" disabled={pending}>
+            {pending ? '저장 중…' : editing ? '수정 저장' : '규칙 저장'}
+          </button>
+          {editing && (
+            <button type="button" onClick={stopEdit} disabled={pending}>
+              고치기 취소
+            </button>
+          )}
+        </div>
       </form>
     </section>
   );
@@ -203,11 +312,13 @@ export function UserRulesPanel() {
 function RuleSharing({
   rule,
   uid,
+  ownerEmail,
   onSaved,
   onError,
 }: {
   rule: RuleSetRecord;
   uid: string;
+  ownerEmail: string | null;
   onSaved: (next: RuleSetRecord) => void;
   onError: (message: string) => void;
 }) {
@@ -222,15 +333,12 @@ function RuleSharing({
     setPending(true);
     setSaved(false);
     try {
-      const members = emails
-        .split(',')
-        .map((value) => value.trim())
-        .filter(Boolean);
+      const members = memberEmails(emails, ownerEmail);
       const next = await repository.update(uid, rule.id, editOf(rule, shared, members));
       onSaved(next);
       setSaved(true);
     } catch (caught) {
-      onError(describeRuleSetError(caught));
+      onError(caught instanceof RuleShareError ? caught.message : describeRuleSetError(caught));
     } finally {
       setPending(false);
     }

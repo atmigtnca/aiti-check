@@ -1,13 +1,15 @@
 import { DocumentNode, buildDocument } from './document';
 import type { Detector } from './detectors/detector';
 import { LexiconDetector } from './detectors/lexiconDetector';
+import { MetaDiscourseDetector } from './detectors/metaDetector';
 import { MetricDetector } from './detectors/metricDetector';
 import { PatternDetector } from './detectors/patternDetector';
 import { RuleDetector } from './detectors/ruleDetector';
 import { type GenreKit, genreKit } from './genre';
 import { sanitize } from './hygiene';
+import { intersectHidden } from './markdown';
+import { ALL_PATTERNS } from './rules/allPatterns';
 import { loadLexiconRules } from './rules/lexiconAdapter';
-import { TAXONOMY_PATTERNS } from './rules/taxonomy';
 import { type Score, computeScore } from './score';
 import type { DocumentWarning, Genre, Rule, Span } from './types';
 
@@ -66,6 +68,14 @@ export class DetectHandler extends CheckHandler {
   }
 }
 
+export class MarkupExclusionHandler extends CheckHandler {
+  protected process(ctx: CheckContext): CheckContext {
+    const hidden = ctx.doc?.hidden ?? [];
+    if (hidden.length === 0) return ctx;
+    return { ...ctx, spans: ctx.spans.filter((span) => !intersectHidden(hidden, span.start, span.end)) };
+  }
+}
+
 const QUOTE = /"[^"\n]{1,200}"|“[^”\n]{1,200}”|‘[^’\n]{1,200}’|「[^」\n]{1,200}」|『[^』\n]{1,200}』|(?<![A-Za-z0-9])'[^'\n]{1,200}'(?![A-Za-z0-9])/g;
 
 export class QuoteExclusionHandler extends CheckHandler {
@@ -111,6 +121,8 @@ export interface AnalysisResult {
   spans: Span[];
   warnings: DocumentWarning[];
   score: Score;
+  bodyChars: number;
+  hasMarkup: boolean;
 }
 
 const lexiconRules = loadLexiconRules();
@@ -120,6 +132,7 @@ export function buildChain(detectors: Detector[]): CheckHandler {
   head
     .setNext(new SplitHandler())
     .setNext(new DetectHandler(detectors))
+    .setNext(new MarkupExclusionHandler())
     .setNext(new QuoteExclusionHandler())
     .setNext(new GenreExclusionHandler())
     .setNext(new MergeHandler());
@@ -127,11 +140,11 @@ export function buildChain(detectors: Detector[]): CheckHandler {
 }
 
 export function defaultDetectors(): Detector[] {
-  return [new LexiconDetector(lexiconRules), new PatternDetector(TAXONOMY_PATTERNS), new MetricDetector()];
+  return [new LexiconDetector(lexiconRules), new PatternDetector(ALL_PATTERNS), new MetricDetector(), new MetaDiscourseDetector()];
 }
 
 const ruleIndex = new Map<string, Rule>(lexiconRules.map((r) => [r.id, r]));
-for (const p of TAXONOMY_PATTERNS) ruleIndex.set(p.id, { id: p.id, source: 'pattern', name: p.name, severity: p.severity, prescription: {}, skipGenres: [], restore: false, find: () => [] });
+for (const p of ALL_PATTERNS) ruleIndex.set(p.id, { id: p.id, source: 'pattern', name: p.name, severity: p.severity, prescription: {}, skipGenres: p.skipGenres ?? [], restore: false, find: () => [] });
 
 export function analyze(
   input: string,
@@ -143,5 +156,16 @@ export function analyze(
   const rules = custom.length > 0 ? new Map([...ruleIndex, ...custom.map((rule) => [rule.id, rule] as const)]) : ruleIndex;
   const ctx = buildChain(all).handle({ input, kit: genreKit(genre), rules, spans: [], warnings: [] });
   const doc = ctx.doc!;
-  return { genre, text: ctx.text ?? '', doc, spans: ctx.spans, warnings: ctx.warnings, score: computeScore(ctx.spans, ctx.text ?? '') };
+  const text = ctx.text ?? '';
+  const bodyChars = doc.bodyChars();
+  return {
+    genre,
+    text,
+    doc,
+    spans: ctx.spans,
+    warnings: ctx.warnings,
+    score: computeScore(ctx.spans, bodyChars),
+    bodyChars,
+    hasMarkup: doc.hasMarkup,
+  };
 }

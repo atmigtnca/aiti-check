@@ -90,7 +90,7 @@ describe('장르 키트', () => {
 
 describe('지표 탐지기', () => {
   it('문서 단위 경고만 내고 점수에는 넣지 않는다', () => {
-    const text = '그는 왔다. 그는 갔다. 그는 봤다. 그는 잤다. 그는 먹었다.';
+    const text = '그는 갑니다. 그는 봅니다. 그는 잡니다. 그는 먹습니다. 그는 웃습니다.';
     const r = analyze(text);
     expect(r.warnings.map((w) => w.id)).toEqual(expect.arrayContaining(['M-SAME-ENDING', 'M-UNIFORM']));
     expect(r.score.total).toBe(0);
@@ -99,5 +99,14 @@ describe('지표 탐지기', () => {
   it('쉼표 문장 비율과 연결어미 뒤 쉼표 비율을 경고한다', () => {
     const r = analyze('비가 오고, 바람이 분다. 해가 지며, 어둡다. 춥지만, 괜찮다. 그래, 좋다.');
     expect(r.warnings.map((w) => w.id)).toEqual(expect.arrayContaining(['M-COMMA', 'M-CONN-COMMA']));
+  });
+
+  it('당위로 끝나는 문단이 둘 이상이면 경고하고 하나면 넘긴다', () => {
+    const repeated = analyze('비용을 줄여야 한다.\n\n속도를 높여야 한다.\n\n품질을 지켜야 한다.');
+    expect(repeated.warnings.find((warning) => warning.id === 'M-DUTY-ENDING')?.value).toBe(3);
+    const single = analyze('비용을 줄여야 한다.\n\n품질은 그대로다.');
+    expect(single.warnings.map((warning) => warning.id)).not.toContain('M-DUTY-ENDING');
+    const hedged = analyze('비용은 줄일 필요가 있다.\n\n속도는 높일 필요가 있다.');
+    expect(hedged.warnings.find((warning) => warning.id === 'M-DUTY-ENDING')?.value).toBe(2);
   });
 });

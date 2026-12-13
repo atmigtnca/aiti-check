@@ -11,7 +11,21 @@ describe('전후 비교', () => {
 
   it('숫자가 바뀌면 의미 변경 의심이고 개선으로 치지 않는다', () => {
     const c = compare('결론적으로 매출이 30% 늘었다.', '매출이 40% 늘었다.');
-    expect(c.meaningChanges).toEqual([{ kind: '숫자', original: '30' }]);
+    expect(c.meaningChanges).toEqual([
+      { kind: '숫자', original: '30', sentence: { index: 1, before: '결론적으로 매출이 30% 늘었다.', after: '매출이 40% 늘었다.' } },
+    ]);
+    expect(c.scoreDelta).toBeLessThan(0);
+    expect(c.improved).toBe(false);
+  });
+
+  it('말투가 존댓말과 반말 사이에서 바뀌면 의미 변경 의심이다', () => {
+    expect(detectMeaningLoss('비용이 낮습니다. 속도도 빠릅니다.', '비용이 낮다. 속도도 빠르다.')).toContainEqual({
+      kind: '말투',
+      original: '존댓말 → 반말',
+    });
+    expect(detectMeaningLoss('비용이 낮습니다. 속도도 빠릅니다.', '비용이 낮습니다. 속도는 충분합니다.')).toEqual([]);
+    expect(detectMeaningLoss('비용은 낮다. 속도는 빠릅니다.', '비용은 낮습니다. 속도는 빠릅니다.')).toEqual([]);
+    const c = compare('결론적으로 비용이 낮습니다. 속도도 빠릅니다.', '비용이 낮다. 속도도 빠르다.');
     expect(c.scoreDelta).toBeLessThan(0);
     expect(c.improved).toBe(false);
   });
@@ -63,5 +77,42 @@ describe('전후 비교', () => {
     expect(newRestoreTells(before, after).map((t) => t.ruleId)).toContain('AST-01');
     expect(compare(before, after).newRestoreTells.length).toBeGreaterThan(0);
     expect(newRestoreTells(after, after)).toEqual([]);
+  });
+
+  it('전후의 문서 경고 변화만 값과 함께 모은다', () => {
+    const before = '그는 갑니다. 그는 봅니다. 그는 잡니다. 그는 먹습니다.';
+    const after = '그는 갔다. 그녀는 보았다. 아이는 잤다. 우리는 먹었다.';
+    const c = compare(before, after);
+    expect(c.warningDeltas).toContainEqual({ id: 'M-SAME-ENDING', name: '같은 종결어미 연속', before: 4, after: 0 });
+    expect(c.warningDeltas.every((delta) => delta.before !== delta.after)).toBe(true);
+    expect(compare(after, before).warningDeltas).toContainEqual({ id: 'M-SAME-ENDING', name: '같은 종결어미 연속', before: 0, after: 4 });
+  });
+
+  it('문서 경고가 그대로면 변화 목록에 넣지 않는다', () => {
+    const same = '그는 갑니다. 그는 봅니다. 그는 잡니다. 그는 먹습니다.';
+    expect(compare(same, same).warningDeltas).toEqual([]);
+  });
+
+  it('의미 변경이 난 문장을 원문과 고친 글에서 같은 자리로 짝짓는다', () => {
+    const c = compare('첫 문장이다. 매출이 30% 늘었다. 마지막 문장이다.', '첫 문장이다. 매출이 40% 늘었다. 마지막 문장이다.');
+    expect(c.meaningChanges).toEqual([
+      { kind: '숫자', original: '30', sentence: { index: 2, before: '매출이 30% 늘었다.', after: '매출이 40% 늘었다.' } },
+    ]);
+  });
+
+  it('고친 글에 같은 자리 문장이 없으면 짝을 비운다', () => {
+    const c = compare('첫 문장이다. 매출이 30% 늘었다.', '첫 문장이다.');
+    expect(c.meaningChanges[0].sentence).toEqual({ index: 2, before: '매출이 30% 늘었다.', after: null });
+  });
+
+  it('인용 변경은 그 문장을 찾고 말투 변경은 문장 짝이 없다', () => {
+    const quote = compare('그는 "내일 간다"고 했다. 끝이다.', '그는 "모레 간다"고 했다. 끝이다.');
+    expect(quote.meaningChanges[0]).toMatchObject({
+      kind: '인용',
+      original: '내일 간다',
+      sentence: { index: 1, before: '그는 "내일 간다"고 했다.', after: '그는 "모레 간다"고 했다.' },
+    });
+    const speech = compare('비용이 낮습니다. 속도도 빠릅니다.', '비용이 낮다. 속도도 빠르다.');
+    expect(speech.meaningChanges.find((change) => change.kind === '말투')?.sentence).toBeUndefined();
   });
 });

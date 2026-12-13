@@ -13,7 +13,7 @@ test.beforeAll(() => {
 });
 
 test('글 검사, 저장, 목록·새로고침 유지, 제목 수정, 삭제', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://127.0.0.1:4179' });
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/login');
   await page.getByRole('button', { name: '처음이신가요? 가입하기' }).click();
   await page.getByLabel('이메일').fill(EMAIL);
@@ -25,6 +25,14 @@ test('글 검사, 저장, 목록·새로고침 유지, 제목 수정, 삭제', a
   await page.getByRole('button', { name: '검사' }).click();
   await expect(page.getByTestId('score')).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/10-history-01-checked.png`, fullPage: true });
+
+  const offlineNote = page.getByText('연결이 끊겨 있습니다. 연결이 돌아오면 기록을 저장할 수 있습니다.');
+  await context.setOffline(true);
+  await expect(offlineNote).toBeVisible();
+  await expect(page.getByRole('button', { name: '기록 저장' })).toBeDisabled();
+  await context.setOffline(false);
+  await expect(offlineNote).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '기록 저장' })).toBeEnabled();
 
   await page.getByRole('button', { name: '기록 저장' }).click();
   await expect(page.getByText('저장됨')).toBeVisible();
@@ -44,6 +52,7 @@ test('글 검사, 저장, 목록·새로고침 유지, 제목 수정, 삭제', a
   await expect(page.locator('.record').first()).toContainText('걸린 곳 6개');
   await expect(page.getByText('기록 1개')).toBeVisible();
   await expect(page.getByTestId('record-stats')).toContainText('걸린 곳 합계 6개');
+  await expect(page.getByTestId('record-genres')).toContainText('일반 1개');
   const listDownload = page.waitForEvent('download');
   await page.getByRole('button', { name: '목록 내려받기' }).click();
   const listDownloaded = await listDownload;
@@ -64,7 +73,12 @@ test('글 검사, 저장, 목록·새로고침 유지, 제목 수정, 삭제', a
   await expect(page.locator('.record')).toHaveCount(0);
   await expect(page.getByText('찾은 기록 0개')).toBeVisible();
   await expect(page.getByRole('button', { name: '목록 내려받기' })).toBeDisabled();
+  await expect(page.getByTestId('record-empty')).toContainText('찾기 “없는말”');
   await page.screenshot({ path: `${SHOTS}/10-history-04b-search-empty.png`, fullPage: true });
+  await page.getByRole('button', { name: '조건 지우기' }).click();
+  await expect(page.getByLabel('기록 찾기')).toHaveValue('');
+  await expect(page.locator('.record')).toHaveCount(1);
+  await expect(page.getByText('찾은 기록 0개')).toHaveCount(0);
   await page.getByLabel('기록 찾기').fill(DEFAULT_TITLE.slice(0, 5));
   await expect(page.locator('.record')).toHaveCount(1);
   await expect(page.locator('.record-title')).toHaveText(DEFAULT_TITLE);
@@ -211,13 +225,23 @@ test('비교한 고친 글을 새 기록으로 저장한다', async ({ page }) =
   await page.getByRole('button', { name: '비교', exact: true }).click();
   await expect(page.getByTestId('compare-result')).toBeVisible();
 
+  await page.getByLabel('고친 글 제목').fill('가'.repeat(81));
+  await expect(page.getByText('제목은 80자까지 쓸 수 있습니다.')).toBeVisible();
+  await expect(page.getByRole('button', { name: '고친 글 저장' })).toBeDisabled();
+  await page.getByLabel('고친 글 제목').fill('  고친 글 제목 기록  ');
+  await page.getByLabel('고친 글 메모').fill('비교 저장 메모');
+
   await page.getByRole('button', { name: '고친 글 저장' }).click();
   await expect(page.getByRole('link', { name: '고친 글 기록에서 보기' })).toBeVisible();
   await expect(page.getByRole('button', { name: '고친 글 저장' })).toBeDisabled();
+  await expect(page.getByLabel('고친 글 제목')).toHaveValue('');
+  await expect(page.getByLabel('고친 글 메모')).toHaveValue('');
   await page.screenshot({ path: `${SHOTS}/10-history-13-compare-saved.png`, fullPage: true });
 
   await page.getByRole('link', { name: '고친 글 기록에서 보기' }).click();
   await expect(page).toHaveURL(/\/me\/[^/]+$/);
+  await expect(page.getByRole('heading', { name: '고친 글 제목 기록' })).toBeVisible();
+  await expect(page.getByLabel('메모')).toHaveValue('비교 저장 메모');
   await expect(page.locator('.original')).toHaveText(revised);
 });
 

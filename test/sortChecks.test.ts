@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { CheckSummary } from '../src/history/checkModel';
 import { sortChecks } from '../src/history/sortChecks';
 
-function summary(id: string, title: string, score: number, createdAt: number): CheckSummary {
-  return { id, title, memo: '', genre: '일반', score, grade: '보통', hitCount: 0, archived: false, createdAt };
+function summary(id: string, title: string, score: number, createdAt: number, hitCount = 0): CheckSummary {
+  return { id, title, memo: '', genre: '일반', score, grade: '보통', hitCount, topHits: [], archived: false, createdAt };
 }
 
 const records = [
@@ -19,6 +19,16 @@ describe('기록 정렬', () => {
 
   it('점수 높은 순은 점수가 같으면 최신 기록을 먼저 둔다', () => {
     expect(sortChecks(records, 'score').map((r) => r.id)).toEqual(['a', 'c', 'b']);
+  });
+
+  it('지적 많은 순은 걸린 곳이 많은 기록부터 두고, 같으면 최신 기록을 먼저 둔다', () => {
+    const hits = [
+      summary('a', '보고서 초안', 2.4, 300, 7),
+      summary('b', '논문 서론', 0.8, 200, 2),
+      summary('c', '메일 회신', 2.4, 100, 7),
+      summary('d', '짧은 메모', 3.6, 400, 0),
+    ];
+    expect(sortChecks(hits, 'hits').map((r) => r.id)).toEqual(['a', 'c', 'b', 'd']);
   });
 
   it('제목순은 한국어 제목을 비교하고, 같으면 최신 기록을 먼저 둔다', () => {

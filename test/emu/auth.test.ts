@@ -60,3 +60,13 @@ describe('에뮬레이터 인증', () => {
     expect(error instanceof AuthError ? error.message : '').toBe('이메일 형식이 올바르지 않습니다.');
   });
 });
+
+describe('에뮬레이터 비밀번호 재설정', () => {
+  it('가입한 이메일로 재설정 요청을 받는다', async () => {
+    await expect(facade.sendPasswordReset(existingEmail)).resolves.toBeUndefined();
+  });
+
+  it('없는 이메일은 계정 존재를 숨긴 오류로 거절한다', async () => {
+    await expect(facade.sendPasswordReset(freshEmail())).rejects.toThrow(SHARED_CREDENTIAL_MESSAGE);
+  });
+});

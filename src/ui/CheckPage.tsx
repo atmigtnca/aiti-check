@@ -1,22 +1,27 @@
 import { prioritySentences } from '../engine/priority';
 import { repeatedRules } from '../engine/ruleFrequency';
 import { GENRES, type Genre, type Span } from '../engine/types';
+import { hiddenSpans, ignoringRule, visibleResult } from '../engine/ignored';
 import { MAX_TEXT_LENGTH } from '../history/checkModel';
 import { clearDraft } from '../state/draftStorage';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useAnalysisState, useStore } from '../state/useAnalysisStore';
 import { ComparePanel } from './ComparePanel';
 import { Highlighter } from './Highlighter';
 import { HighlightLegend } from './HighlightLegend';
 import { HitDigestCopy } from './HitDigestCopy';
 import { HitList } from './HitList';
+import { IgnoredHits } from './IgnoredHits';
 import { PriorityList } from './PriorityList';
 import { PromptPanel } from './PromptPanel';
 import { ReportDownload } from './ReportDownload';
 import { SavePanel } from './SavePanel';
 import { ScoreExplainer } from './ScoreExplainer';
 import { useUserRules } from '../rules/useUserRules';
+import { FirstVisitIntro } from './FirstVisitIntro';
 import { useDocumentTitle } from './documentTitle';
+import './first-visit.css';
+import { useProfile } from '../profile/useProfile';
 
 const EXAMPLE_TEXT = '이 문제에 있어 가장 중요한 것은 효율성이다. 또한, 이를 통해 우리는 결론적으로 더 나은 결과를 얻을 수 있다.';
 
@@ -25,12 +30,22 @@ export function CheckPage() {
   const store = useStore();
   const state = useAnalysisState();
   const userRules = useUserRules();
+  const profile = useProfile();
+  const [appliedDefaults, setAppliedDefaults] = useState(false);
   useEffect(() => {
     store.setRules(userRules);
   }, [store, userRules]);
+  useEffect(() => {
+    if (appliedDefaults || profile.state.status !== 'ready' || state.text !== '') return;
+    setAppliedDefaults(true);
+    if (state.genre !== profile.state.value.defaultGenre) store.setGenre(profile.state.value.defaultGenre);
+    if (state.target !== profile.state.value.defaultTarget) store.setTarget(profile.state.value.defaultTarget);
+  }, [appliedDefaults, profile.state, state.text, state.genre, state.target, store]);
   const live = state.result && !state.stale ? state.result : null;
-  const repeated = live ? repeatedRules(live.spans) : [];
-  const priorities = live ? prioritySentences(live, state.ignored) : [];
+  const counted = useMemo(() => (live ? visibleResult(live, state.ignored) : null), [live, state.ignored]);
+  const ignoredCount = live && counted ? live.spans.length - counted.spans.length : 0;
+  const repeated = counted ? repeatedRules(counted.spans) : [];
+  const priorities = live ? prioritySentences(live, state.ignored, Number.POSITIVE_INFINITY) : [];
   const spansBySentence = new Map<number, Span[]>();
   if (live) {
     for (const sentence of live.doc.sentences()) spansBySentence.set(sentence.index, sentence.spans());
@@ -42,8 +57,10 @@ export function CheckPage() {
     setClearing(false);
   };
   const hasWork = state.text.trim() !== '' || state.result !== null || state.revised.trim() !== '';
+  const firstVisit = !hasWork && !state.restoredDraft;
   return (
     <>
+      {firstVisit && <FirstVisitIntro />}
       {state.restoredDraft && (
         <section className="card restored" role="status">
           <p>이전에 쓰던 글을 이어서 불러왔습니다. 이 브라우저에만 남아 있고 서버로 보내지 않습니다.</p>
@@ -53,8 +70,14 @@ export function CheckPage() {
         </section>
       )}
       <section className="card">
-        <p className="muted">한국어 글의 AI 티를 규칙으로 찾고, 고쳐 쓰기 프롬프트를 만듭니다. 검사는 브라우저 안에서만 돕니다.</p>
+        {!firstVisit && (
+          <p className="muted">한국어 글의 AI 티를 규칙으로 찾고, 고쳐 쓰기 프롬프트를 만듭니다. 검사는 브라우저 안에서만 돕니다.</p>
+        )}
+        <label className="field-label" htmlFor="check-text">
+          검사할 글
+        </label>
         <textarea
+          id="check-text"
           value={state.text}
           onChange={(e) => store.setText(e.target.value)}
           onKeyDown={(event) => {
@@ -65,7 +88,6 @@ export function CheckPage() {
           }}
           rows={10}
           placeholder="검사할 글을 붙여 넣으세요."
-          aria-label="검사할 글"
         />
         <p className={`muted char-count${state.text.length > MAX_TEXT_LENGTH ? ' warn' : ''}`} aria-live="polite">
           {state.text.length.toLocaleString('en-US')}자 · 저장 한도 {MAX_TEXT_LENGTH.toLocaleString('en-US')}자
@@ -118,19 +140,20 @@ export function CheckPage() {
       )}
       <section className="card">
         <h2>기록</h2>
-        <SavePanel result={live} />
+        <SavePanel result={counted} />
       </section>
-      {live && (
+      {live && counted && (
         <>
           <section className="card score" data-testid="score">
             <div className="row spread score-row">
               <p className="score-line" role="status">
-                점수 <strong>{live.score.per100}</strong> / 100자 · 등급 <strong className={`grade-${live.score.grade}`}>{live.score.grade}</strong> · 걸린 곳 {live.spans.length}개
+                점수 <strong>{counted.score.per100}</strong> / 100자 · 등급 <strong className={`grade-${counted.score.grade}`}>{counted.score.grade}</strong> · 걸린 곳{' '}
+                {counted.spans.length}개{ignoredCount > 0 ? ` · 무시 ${ignoredCount}곳 뺌` : ''}
               </p>
-              <ReportDownload result={live} />
+              <ReportDownload result={live} ignored={state.ignored} />
             </div>
-            <ScoreExplainer score={live.score} text={live.text} />
-            <PriorityList sentences={priorities} spansBySentence={spansBySentence} />
+            <ScoreExplainer result={counted} all={live} />
+            <PriorityList sentences={priorities} spansBySentence={spansBySentence} target={state.target} intensity={state.intensity} />
             {live.warnings.length > 0 && (
               <ul className="warnings">
                 {live.warnings.map((w) => (
@@ -154,10 +177,25 @@ export function CheckPage() {
               </div>
               {repeated.length > 0 && (
                 <p className="muted" data-testid="repeated-rules">
-                  반복된 규칙: {repeated.map((rule) => `${rule.ruleId} ${rule.name} ${rule.count}회`).join(' · ')}
+                  반복된 규칙:{' '}
+                  {repeated.map((rule, index) => (
+                    <span key={rule.ruleId}>
+                      {index > 0 ? ' · ' : ''}
+                      {rule.ruleId} {rule.name} {rule.count}회{' '}
+                      <button
+                        type="button"
+                        className="link"
+                        aria-label={`${rule.ruleId} ${rule.name} 모두 무시`}
+                        onClick={() => store.setIgnored(ignoringRule(state.ignored, live.spans, rule.ruleId))}
+                      >
+                        모두 무시
+                      </button>
+                    </span>
+                  ))}
                 </p>
               )}
               <HitList result={live} ignored={state.ignored} />
+              <IgnoredHits hidden={hiddenSpans(live, state.ignored)} />
             </section>
           </div>
           <PromptPanel state={state} />

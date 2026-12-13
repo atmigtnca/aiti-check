@@ -11,6 +11,7 @@ function summary(overrides: Partial<CheckSummary>): CheckSummary {
     score: 1.2,
     grade: '보통',
     hitCount: 0,
+    topHits: [],
     archived: false,
     createdAt: 1_700_000_000_000,
     ...overrides,

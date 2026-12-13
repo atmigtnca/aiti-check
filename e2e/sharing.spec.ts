@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 
 const OWNER_EMAIL = `share-owner-${Date.now()}@example.com`;
 const MEMBER_EMAIL = `share-member-${Date.now()}@example.com`;
@@ -12,18 +13,18 @@ test.beforeAll(() => {
   mkdirSync(SHOTS, { recursive: true });
 });
 
-async function signUp(page: import('@playwright/test').Page, email: string): Promise<void> {
+async function signUp(page: Page, email: string): Promise<void> {
   await page.goto('/login');
   await page.getByRole('button', { name: '처음이신가요? 가입하기' }).click();
-  await page.getByLabel('이메일').fill(email);
+  await page.getByRole('textbox', { name: '이메일' }).fill(email);
   await page.getByLabel('비밀번호').fill(PASSWORD);
   await page.getByRole('button', { name: '가입하기' }).click();
   await expect(page).toHaveURL(/\/$/);
 }
 
-async function signIn(page: import('@playwright/test').Page, email: string): Promise<void> {
+async function signIn(page: Page, email: string): Promise<void> {
   await page.goto('/login');
-  await page.getByLabel('이메일').fill(email);
+  await page.getByRole('textbox', { name: '이메일' }).fill(email);
   await page.getByLabel('비밀번호').fill(PASSWORD);
   await page.getByRole('button', { name: '로그인' }).click();
   await expect(page).toHaveURL(/\/$/);
@@ -52,6 +53,7 @@ test('공유한 사용자 규칙을 멤버가 읽고 검사에 쓴다', async ({
   await page.screenshot({ path: `${SHOTS}/14-sharing-01-owner.png`, fullPage: true });
 
   await page.getByRole('button', { name: '로그아웃' }).click();
+  await expect(page.getByRole('link', { name: '로그인' })).toBeVisible();
   await signIn(page, MEMBER_EMAIL);
   await page.getByRole('link', { name: '검사 규칙' }).click();
   await expect(page.getByText(RULE_NAME)).toBeVisible();

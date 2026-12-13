@@ -1,12 +1,17 @@
 import { GENRES, type Genre } from '../engine/types';
+import { INTENSITIES, type Intensity, TARGETS, type Target } from '../prompt/promptBuilder';
 
 export const DRAFT_STORAGE_KEY = 'aiti-check.draft';
 const MAX_DRAFT_TEXT = 200_000;
+const MAX_DRAFT_IGNORED = 500;
 
 export interface DraftSnapshot {
   text: string;
   genre: Genre;
   revised: string;
+  ignored?: readonly string[];
+  target?: Target;
+  intensity?: Intensity;
 }
 
 export interface DraftStorage {
@@ -21,6 +26,14 @@ function isGenre(value: unknown): value is Genre {
 
 function bounded(value: string): string {
   return value.slice(0, MAX_DRAFT_TEXT);
+}
+
+function isTarget(value: unknown): value is Target {
+  return typeof value === 'string' && (TARGETS as string[]).includes(value);
+}
+
+function isIntensity(value: unknown): value is Intensity {
+  return typeof value === 'string' && (INTENSITIES as string[]).includes(value);
 }
 
 function isBlank(snapshot: DraftSnapshot): boolean {
@@ -40,8 +53,18 @@ export function readDraft(storage: DraftStorage): DraftSnapshot | null {
     if (typeof parsed !== 'object' || parsed === null) return null;
     const record = parsed as Record<string, unknown>;
     if (typeof record.text !== 'string' || typeof record.revised !== 'string' || !isGenre(record.genre)) return null;
-    const snapshot = { text: bounded(record.text), genre: record.genre, revised: bounded(record.revised) };
-    return isBlank(snapshot) ? null : snapshot;
+    const snapshot = {
+      text: bounded(record.text),
+      genre: record.genre,
+      revised: bounded(record.revised),
+      ...(isTarget(record.target) ? { target: record.target } : {}),
+      ...(isIntensity(record.intensity) ? { intensity: record.intensity } : {}),
+    };
+    if (isBlank(snapshot)) return null;
+    const ignored = Array.isArray(record.ignored)
+      ? record.ignored.filter((key): key is string => typeof key === 'string' && key !== '').slice(0, MAX_DRAFT_IGNORED)
+      : [];
+    return ignored.length ? { ...snapshot, ignored } : snapshot;
   } catch {
     return null;
   }
@@ -53,9 +76,17 @@ export function writeDraft(storage: DraftStorage, snapshot: DraftSnapshot): void
       storage.removeItem(DRAFT_STORAGE_KEY);
       return;
     }
+    const ignored = [...(snapshot.ignored ?? [])].slice(0, MAX_DRAFT_IGNORED);
     storage.setItem(
       DRAFT_STORAGE_KEY,
-      JSON.stringify({ text: bounded(snapshot.text), genre: snapshot.genre, revised: bounded(snapshot.revised) }),
+      JSON.stringify({
+        text: bounded(snapshot.text),
+        genre: snapshot.genre,
+        revised: bounded(snapshot.revised),
+        ...(snapshot.target ? { target: snapshot.target } : {}),
+        ...(snapshot.intensity ? { intensity: snapshot.intensity } : {}),
+        ...(ignored.length ? { ignored } : {}),
+      }),
     );
   } catch {
     return;

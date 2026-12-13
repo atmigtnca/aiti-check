@@ -1,6 +1,6 @@
 import { type AnalysisResult, analyze } from '../engine/pipeline';
 import { lexiconEntries, LexiconRuleAdapter } from '../engine/rules/lexiconAdapter';
-import type { Genre, Rule, Span } from '../engine/types';
+import type { DocumentWarning, Genre, Rule, Span } from '../engine/types';
 
 export const CHANGE_WARN = 0.3;
 export const CHANGE_OVER = 0.5;
@@ -14,8 +14,16 @@ export interface RuleDelta {
 }
 
 export interface MeaningChange {
-  kind: '숫자' | '인용';
+  kind: '숫자' | '인용' | '말투' | '부정';
   original: string;
+  sentence?: { index: number; before: string; after: string | null };
+}
+
+export interface WarningDelta {
+  id: string;
+  name: string;
+  before: number;
+  after: number;
 }
 
 export interface Comparison {
@@ -28,6 +36,7 @@ export interface Comparison {
   changeRateEstimated: boolean;
   changeLevel: '정상' | '경고' | '과윤문';
   meaningChanges: MeaningChange[];
+  warningDeltas: WarningDelta[];
   newRestoreTells: { ruleId: string; name: string; text: string }[];
   improved: boolean;
 }
@@ -129,6 +138,72 @@ export function changeRate(a: string, b: string): number {
 
 const NUMBER = /\d+(?:[.,]\d+)*/g;
 const QUOTED = /"([^"\n]+)"|“([^”\n]+)”|‘([^’\n]+)’|「([^」\n]+)」|『([^』\n]+)』/g;
+const HONORIFIC_ENDING = /(?:습니다|입니다|합니다|됩니다|니다|세요|해요|예요|이에요|어요|아요|죠|네요|지요)$/;
+const PLAIN_ENDING = /[가-힣]다$/;
+
+function speechLevelOf(text: string): '존댓말' | '반말' | '섞임' {
+  let honorific = 0;
+  let plain = 0;
+  for (const raw of text.split(/[.?!\n]+/)) {
+    const body = raw.trim().replace(/["'”’)\]]+$/g, '').trim();
+    if (body === '') continue;
+    if (HONORIFIC_ENDING.test(body)) honorific++;
+    else if (PLAIN_ENDING.test(body)) plain++;
+  }
+  if (honorific >= 2 && plain === 0) return '존댓말';
+  if (plain >= 2 && honorific === 0) return '반말';
+  return '섞임';
+}
+
+const NEGATION_CUE = /않|못|아니|없/g;
+
+function negationCueCount(text: string): number {
+  return (text.replace(QUOTED, ' ').match(NEGATION_CUE) ?? []).length;
+}
+
+function bigrams(text: string): Set<string> {
+  const compact = text.replace(/[^\p{L}\p{N}]/gu, '');
+  const grams = new Set<string>();
+  for (let i = 0; i + 1 < compact.length; i += 1) grams.add(compact.slice(i, i + 2));
+  return grams;
+}
+
+function textSimilarity(a: string, b: string): number {
+  const left = bigrams(a);
+  const right = bigrams(b);
+  if (left.size === 0 || right.size === 0) return 0;
+  let shared = 0;
+  for (const gram of left) if (right.has(gram)) shared += 1;
+  return shared / Math.max(left.size, right.size);
+}
+
+const TRAILING_PARTICLES = /[지하가이를도은는들을에로]$/;
+
+function cueStems(text: string): string[] {
+  const plain = text.replace(QUOTED, ' ');
+  return [...plain.matchAll(NEGATION_CUE)].map((match) => {
+    let head = plain.slice(Math.max(0, match.index! - 8), match.index).replace(/\s/g, '');
+    head = head.replace(TRAILING_PARTICLES, '').replace(TRAILING_PARTICLES, '').replace(TRAILING_PARTICLES, '');
+    return head.slice(-2);
+  });
+}
+
+const INVERTED_PAIR_SIMILARITY = 0.6;
+
+function hasInvertedPair(before: string, after: string): boolean {
+  const left = before.split(/(?<=[.!?])\s+/);
+  const right = after.split(/(?<=[.!?])\s+/);
+  return left.some((sentence, index) => {
+    const other = right[index];
+    if (other === undefined) return false;
+    if (negationCueCount(sentence) === negationCueCount(other)) return false;
+    if (textSimilarity(sentence, other) >= INVERTED_PAIR_SIMILARITY) return true;
+    const leftStems = cueStems(sentence);
+    const rightStems = cueStems(other);
+    return leftStems.some((stem) => stem.length === 2 && other.includes(stem)) ||
+      rightStems.some((stem) => stem.length === 2 && sentence.includes(stem));
+  });
+}
 
 export function detectMeaningLoss(before: string, after: string): MeaningChange[] {
   const out: MeaningChange[] = [];
@@ -143,6 +218,16 @@ export function detectMeaningLoss(before: string, after: string): MeaningChange[
     const inner = m.slice(1).find((g) => g !== undefined)!;
     if (!after.includes(inner)) out.push({ kind: '인용', original: inner });
   }
+  const beforeLevel = speechLevelOf(before);
+  const afterLevel = speechLevelOf(after);
+  if (beforeLevel !== '섞임' && afterLevel !== '섞임' && beforeLevel !== afterLevel) {
+    out.push({ kind: '말투', original: `${beforeLevel} → ${afterLevel}` });
+  }
+  const beforeCues = negationCueCount(before);
+  const afterCues = negationCueCount(after);
+  if (beforeCues !== afterCues && hasInvertedPair(before, after)) {
+    out.push({ kind: '부정', original: `${beforeCues}곳 → ${afterCues}곳` });
+  }
   return out;
 }
 
@@ -153,6 +238,30 @@ export function newRestoreTells(before: string, after: string): Comparison['newR
     if (rule.find(before).length) return [];
     return rule.find(after).map((m) => ({ ruleId: rule.id, name: rule.name, text: after.slice(m.start, m.end) }));
   });
+}
+
+function locateSentence(before: AnalysisResult, after: AnalysisResult, change: MeaningChange): MeaningChange {
+  if (change.kind === '말투') return change;
+  const sentences = before.doc.sentences();
+  const afterSentences = after.doc.sentences();
+  const position =
+    change.kind === '부정'
+      ? sentences.findIndex((sentence, index) => negationCueCount(sentence.text) !== negationCueCount(afterSentences[index]?.text ?? ''))
+      : sentences.findIndex((sentence) => sentence.text.includes(change.original));
+  if (position < 0) return change;
+  const target = sentences[position];
+  return { ...change, sentence: { index: target.index, before: target.text, after: afterSentences[position]?.text ?? null } };
+}
+
+export function warningDeltas(before: DocumentWarning[], after: DocumentWarning[]): WarningDelta[] {
+  const deltas = new Map<string, WarningDelta>();
+  for (const warning of before) deltas.set(warning.id, { id: warning.id, name: warning.name, before: warning.value, after: 0 });
+  for (const warning of after) {
+    const previous = deltas.get(warning.id);
+    if (previous) previous.after = warning.value;
+    else deltas.set(warning.id, { id: warning.id, name: warning.name, before: 0, after: warning.value });
+  }
+  return [...deltas.values()].filter((delta) => delta.before !== delta.after).sort((a, b) => b.before - a.before || a.id.localeCompare(b.id));
 }
 
 function countByRule(spans: Span[]): Map<string, { name: string; n: number }> {
@@ -180,7 +289,7 @@ export function compare(
   }));
   const rateInfo = measureChangeRate(before.text, after.text);
   const rate = rateInfo.rate;
-  const changes = detectMeaningLoss(before.text, after.text);
+  const changes = detectMeaningLoss(before.text, after.text).map((change) => locateSentence(before, after, change));
   const tells = newRestoreTells(before.text, after.text);
   const scoreDelta = Math.round((after.score.per100 - before.score.per100) * 100) / 100;
   return {
@@ -193,6 +302,7 @@ export function compare(
     changeRateEstimated: rateInfo.estimated,
     changeLevel: rate > CHANGE_OVER ? '과윤문' : rate > CHANGE_WARN ? '경고' : '정상',
     meaningChanges: changes,
+    warningDeltas: warningDeltas(before.warnings, after.warnings),
     newRestoreTells: tells,
     improved: scoreDelta < 0 && changes.length === 0,
   };

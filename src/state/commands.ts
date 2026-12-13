@@ -24,6 +24,22 @@ export class ToggleIgnoreCommand implements Command {
   }
 }
 
+export class RestoreAllIgnoresCommand implements Command {
+  private readonly before: ReadonlySet<string>;
+
+  constructor(private readonly store: AnalysisStore) {
+    this.before = new Set(store.getState().ignored);
+  }
+
+  execute(): void {
+    this.store.setIgnored(new Set());
+  }
+
+  undo(): void {
+    this.store.setIgnored(this.before);
+  }
+}
+
 export class CommandHistory {
   private done: Command[] = [];
   run(command: Command): void {

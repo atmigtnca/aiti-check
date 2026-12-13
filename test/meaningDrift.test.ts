@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import { compare, detectMeaningLoss } from '../src/compare/compare';
+import { MEANING_KEPT, POLARITY_FLIPS } from './meaningCorpus';
+
+function polarityChanges(pair: { before: string; after: string }) {
+  return detectMeaningLoss(pair.before, pair.after).filter((change) => change.kind === '부정');
+}
+
+describe('의미 변경 의심: 부정 표현', () => {
+  it('부정 표현이 사라지면 의미가 뒤집힌 것으로 짚는다', () => {
+    expect(detectMeaningLoss('이 정책은 실효가 없다.', '이 정책은 실효가 있다.')).toEqual([
+      { kind: '부정', original: '1곳 → 0곳' },
+    ]);
+    expect(detectMeaningLoss('참석자들은 회의에 동의하지 않았다.', '참석자들은 회의에 동의했다.')).toEqual([
+      { kind: '부정', original: '1곳 → 0곳' },
+    ]);
+  });
+
+  it('부정 표현이 새로 생겨도 의미가 뒤집힌 것으로 짚는다', () => {
+    expect(detectMeaningLoss('이 결정은 공정하다.', '이 결정은 공정하지 않다.')).toEqual([
+      { kind: '부정', original: '0곳 → 1곳' },
+    ]);
+    expect(detectMeaningLoss('검사 결과에 오류가 있습니다.', '검사 결과에 오류가 없습니다.')).toEqual([
+      { kind: '부정', original: '0곳 → 1곳' },
+    ]);
+  });
+
+  it('부정이 바뀐 표본 12쌍을 모두 짚고, 뜻이 그대로인 표본 10쌍은 짚지 않는다', () => {
+    expect(POLARITY_FLIPS.filter((pair) => polarityChanges(pair).length > 0)).toHaveLength(12);
+    expect(MEANING_KEPT.filter((pair) => polarityChanges(pair).length > 0)).toHaveLength(0);
+  });
+
+  it('부정이 바뀌면 점수가 줄어도 개선으로 치지 않는다', () => {
+    const c = compare('결론적으로 이 정책은 실효가 없다.', '이 정책은 실효가 있다.');
+    expect(c.scoreDelta).toBeLessThan(0);
+    expect(c.meaningChanges.map((change) => change.kind)).toEqual(['부정']);
+    expect(c.meaningChanges[0].original).toBe('1곳 → 0곳');
+    expect(c.improved).toBe(false);
+  });
+
+  it('따옴표 안에서만 부정이 바뀌면 인용 변경 하나만 짚는다', () => {
+    expect(detectMeaningLoss('그는 "안 간다"고 했다.', '그는 "간다"고 했다.')).toEqual([
+      { kind: '인용', original: '안 간다' },
+    ]);
+  });
+
+  it('내용이 다른 문장에 부정이 새로 생긴 것은 의미 변경으로 짚지 않는다', () => {
+    expect(
+      detectMeaningLoss(
+        '기후 변화는 인류가 직면한 가장 중요한 과제 중 하나이다.',
+        '탄소 배출을 줄이는 일은 더 미룰 수 없다.',
+      ),
+    ).toEqual([]);
+    expect(detectMeaningLoss('생산성은 도구에서 나오지 않습니다.', '생산성은 도구보다 습관이 좌우합니다.')).toEqual([]);
+  });
+
+  it('안내·안전처럼 부정 표지가 아닌 낱말은 세지 않는다', () => {
+    expect(detectMeaningLoss('안내를 확인하고 안전을 점검한다.', '안내를 확인하고 안전을 점검했다.')).toEqual([]);
+  });
+});
+
+describe('의미 변경 문장 짝', () => {
+  it('부정이 바뀐 문장을 앞뒤 같은 자리로 짝짓는다', () => {
+    const c = compare('이 정책은 실효가 없다. 예산은 그대로다.', '이 정책은 실효가 있다. 예산은 그대로다.');
+    expect(c.meaningChanges.find((change) => change.kind === '부정')?.sentence).toEqual({
+      index: 1,
+      before: '이 정책은 실효가 없다.',
+      after: '이 정책은 실효가 있다.',
+    });
+  });
+});
