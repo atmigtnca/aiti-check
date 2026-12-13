@@ -14,6 +14,7 @@ export interface MarkupScan {
 const INLINE_CODE_RUN = '`';
 const HTML_COMMENT = /<!--[\s\S]*?-->/g;
 const HTML_TAG = /<\/?[A-Za-z][^<>\n]{0,200}>/g;
+const HTML_CODE_ELEMENT = /<(?:pre|code|script|style)\b[^<>]*>[\s\S]*?<\/(?:pre|code|script|style)\s*>/gi;
 const IMAGE = /!\[[^\]\n]*\]\([^)\n]*\)/g;
 const LINK_TARGET = /\]\([^)\n]*\)/g;
 const REFERENCE_TARGET = /\]\[[^\]\n]*\]/g;
@@ -221,6 +222,7 @@ export function scanMarkup(text: string): MarkupScan {
     ...indentedBlocks(text, lines),
     ...rangesOf(text, HTML_COMMENT, 'html'),
     ...rangesOf(text, HTML_TAG, 'html'),
+    ...rangesOf(text, HTML_CODE_ELEMENT, 'code'),
     ...rangesOf(text, IMAGE, 'link'),
     ...rangesOf(text, LINK_TARGET, 'link'),
     ...rangesOf(text, REFERENCE_TARGET, 'link'),

@@ -194,6 +194,24 @@ describe('마크다운 본문 경계', () => {
     expect(analyze(prose).warnings.map((warning) => warning.id)).not.toContain('M-SHORT-PARAGRAPHS');
   });
 
+  it('HTML 코드 요소 안 코드는 본문에서 빼고 지적으로도 세지 않는다', () => {
+    const html = '안내입니다.\n\n<pre>\n' + flagged + '\nconst b = 2;\n</pre>\n\n끝 문장입니다.';
+    const result = analyze(html);
+    expect(result.spans).toEqual([]);
+    expect(result.doc.proseSentences().map((sentence) => sentence.visible)).toEqual(['안내입니다.', '끝 문장입니다.']);
+  });
+
+  it('인라인 code 요소 안 코드는 본문 글자 수에서 뺀다', () => {
+    const result = analyze('앞 <code>const a = 1;</code> 뒤');
+    expect(result.doc.prose()).toBe('앞 뒤');
+    expect(result.bodyChars).toBe(2);
+  });
+
+  it('script·style 요소 내용은 문장 지표에서 뺀다', () => {
+    const html = '본문입니다.\n\n<script>\nconsole.log("x");\n</script>\n<style>\n.a { color: red; }\n</style>\n\n끝 문장입니다.';
+    expect(analyze(html).doc.proseSentences().map((sentence) => sentence.visible)).toEqual(['본문입니다.', '끝 문장입니다.']);
+  });
+
   it('화면에 보이는 문장 목록에는 코드 줄도 남는다', () => {
     const result = analyze(fenced);
     expect(result.doc.sentences().map((sentence) => sentence.text)).toContain('const note = "' + flagged + '";');
