@@ -134,11 +134,12 @@ export function fixItemsFrom(result: AnalysisResult, ignored: ReadonlySet<string
         if (!labels.includes(label)) labels.push(label);
         const prescription = span.prescription.trim();
         if (prescription !== '' && !prescriptions.includes(prescription)) prescriptions.push(prescription);
-        if (!expressions.includes(span.text)) expressions.push(span.text);
+        const expression = span.text.replaceAll('"', "'");
+        if (!expressions.includes(expression)) expressions.push(expression);
       }
       items.push({
         sentence: sentence.index,
-        sentenceText: sentence.text,
+        sentenceText: sentence.text.replaceAll('"', "'"),
         expression: expressions.join(' / '),
         ruleId: group.leader.ruleId,
         ruleName: labels.join(' · '),
