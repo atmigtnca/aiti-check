@@ -232,6 +232,7 @@ const ANTONYM_MIN_GRAMS = 4;
 const SHIFT_SIMILARITY = 0.7;
 const SHIFT_EVIDENCE_SIMILARITY = 0.4;
 const SHIFT_WINDOW = 16;
+const PAIR_SEARCH_BUDGET = 60000;
 
 function containmentOf(left: Set<string>, right: Set<string>): number {
   const shorter = Math.min(left.size, right.size);
@@ -265,17 +266,28 @@ function matchSentences(left: readonly string[], right: readonly string[]): Sent
   const matches: SentenceMatch[] = [];
   const settledLeft = new Uint8Array(left.length);
   const settledRight = new Uint8Array(right.length);
+  const rightByText = new Map<string, number[]>();
+  right.forEach((sentence, index) => {
+    const bucket = rightByText.get(sentence);
+    if (bucket) bucket.push(index);
+    else rightByText.set(sentence, [index]);
+  });
+  const rightHeads = new Map<string, number>();
   for (let i = 0; i < left.length; i++) {
-    const from = Math.max(0, i - SHIFT_WINDOW);
-    const to = Math.min(right.length - 1, i + SHIFT_WINDOW);
-    for (let j = from; j <= to; j++) {
-      if (settledRight[j] || left[i] !== right[j]) continue;
-      settledLeft[i] = 1;
-      settledRight[j] = 1;
-      matches.push({ beforeIndex: i, afterIndex: j, before: left[i], after: right[j], score: 1 });
-      break;
-    }
+    const bucket = rightByText.get(left[i]);
+    if (!bucket) continue;
+    const head = rightHeads.get(left[i]) ?? 0;
+    const j = bucket[head];
+    if (j === undefined) continue;
+    rightHeads.set(left[i], head + 1);
+    settledLeft[i] = 1;
+    settledRight[j] = 1;
+    matches.push({ beforeIndex: i, afterIndex: j, before: left[i], after: right[j], score: 1 });
   }
+  const searchWindow = Math.min(
+    Math.max(left.length, right.length),
+    Math.max(SHIFT_WINDOW, Math.floor(PAIR_SEARCH_BUDGET / (2 * Math.max(1, left.length)))),
+  );
   for (let i = 0; i < left.length && i < right.length; i++) {
     if (settledLeft[i]) continue;
     const score = containmentOf(leftGrams[i], rightGrams[i]);
@@ -288,8 +300,8 @@ function matchSentences(left: readonly string[], right: readonly string[]): Sent
   const candidates: { i: number; j: number; score: number; distance: number }[] = [];
   for (let i = 0; i < left.length; i++) {
     if (settledLeft[i]) continue;
-    const from = Math.max(0, i - SHIFT_WINDOW);
-    const to = Math.min(right.length - 1, i + SHIFT_WINDOW);
+    const from = Math.max(0, i - searchWindow);
+    const to = Math.min(right.length - 1, i + searchWindow);
     for (let j = from; j <= to; j++) {
       if (j === i || settledRight[j]) continue;
       const score = containmentOf(leftGrams[i], rightGrams[j]);
