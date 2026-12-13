@@ -7,7 +7,11 @@ export function hasDigestItems(result: AnalysisResult, ignored: ReadonlySet<stri
   return result.warnings.length > 0 || fixItemsFrom(result, ignored).length > 0;
 }
 
-export function hitDigest(result: AnalysisResult, ignored: ReadonlySet<string> = new Set()): string {
+export interface HitDigestOptions {
+  reanalyzed?: boolean;
+}
+
+export function hitDigest(result: AnalysisResult, ignored: ReadonlySet<string> = new Set(), options: HitDigestOptions = {}): string {
   const items = fixItemsFrom(result, ignored);
   const counted = visibleResult(result, ignored);
   const hidden = result.spans.filter((span) => ignored.has(spanKey(span))).length;
@@ -16,6 +20,7 @@ export function hitDigest(result: AnalysisResult, ignored: ReadonlySet<string> =
     `등급 ${counted.score.grade}`,
     `걸린 곳 ${counted.spans.length}개`,
     hidden > 0 ? `무시로 뺀 지적 ${hidden}개(전체 ${result.spans.length}개)` : '',
+    options.reanalyzed ? '지금 규칙으로 다시 검사함' : '',
   ]
     .filter((part) => part !== '')
     .join(' · ');
