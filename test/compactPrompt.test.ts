@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { analyze } from '../src/engine/pipeline';
-import { PROMPT_CHAR_MAX } from '../src/prompt/compactPrompt';
-import { fixItemsFrom, spanKey } from '../src/prompt/promptBuilder';
+import { fitPromptToLimit, PROMPT_CHAR_MAX } from '../src/prompt/compactPrompt';
+import { fixItemsFrom, spanKey, type RewritePrompt } from '../src/prompt/promptBuilder';
 import { rewritePrompt } from '../src/prompt/rewritePrompt';
 
 const PARAGRAPH =
@@ -47,6 +47,137 @@ describe('긴 글의 고쳐 쓰기 프롬프트 길이', () => {
     const compact = rewritePrompt(result, { ignored });
     expect(compact.length).toBeLessThanOrEqual(PROMPT_CHAR_MAX);
     expect(compact).toContain('무시로 뺀 지적 3개');
+  });
+
+  it('규칙이 아주 많으면 감점 높은 규칙부터 처방을 남기고 한도를 지킨다', () => {
+    const original = '원'.repeat(20_000);
+    const items = Array.from({ length: 150 }, (_, index) => ({
+      ruleId: `R-${index}`,
+      sentence: index + 1,
+      sentenceText: '',
+      expression: `표현${index}`,
+      ruleName: `R-${index} 규칙 이름 ${index}`,
+      prescriptions: [`처방 ${'가'.repeat(80)}`],
+      points: 1,
+    }));
+    const spec: RewritePrompt = {
+      target: 'ChatGPT',
+      intensity: '보통',
+      genre: '일반',
+      preserveRules: [],
+      warnings: [],
+      items,
+      ignoredCount: 0,
+      original,
+    };
+    const prompt = `머리말\n[고칠 곳] ${'x'.repeat(12_000)}\n\n[출력 전 확인]\n확인\n${original}`;
+    const fitted = fitPromptToLimit(prompt, spec);
+    expect(fitted.length).toBeLessThanOrEqual(PROMPT_CHAR_MAX);
+    expect(fitted).toContain('걸린 곳 150곳');
+    expect(fitted).toContain('R-0 규칙 이름 0');
+    expect(fitted).toMatch(/외 \d+가지 규칙도 원문에서 찾아 모두 고칩니다/);
+    expect(fitted.endsWith(original)).toBe(true);
+  });
+
+  it('규칙이 270가지여도 한도를 넘지 않고 높은 감점 처방부터 남긴다', () => {
+    const original = '원'.repeat(20_000);
+    const items = Array.from({ length: 270 }, (_, index) => ({
+      ruleId: `R-${index}`,
+      sentence: index + 1,
+      sentenceText: '',
+      expression: `표현${index}`,
+      ruleName: `R-${index} ${'아주 긴 규칙 이름 '.repeat(4)}${index}`,
+      prescriptions: [`처방${index} ${'가'.repeat(200)}`],
+      points: 270 - index,
+    }));
+    const spec: RewritePrompt = {
+      target: 'ChatGPT',
+      intensity: '보통',
+      genre: '일반',
+      preserveRules: [],
+      warnings: [],
+      items,
+      ignoredCount: 0,
+      original,
+    };
+    const prompt = `머리말\n[고칠 곳] ${'x'.repeat(12_000)}\n\n[출력 전 확인]\n확인\n${original}`;
+    const fitted = fitPromptToLimit(prompt, spec);
+    expect(fitted.length).toBeLessThanOrEqual(PROMPT_CHAR_MAX);
+    expect(fitted).toContain('걸린 곳 270곳');
+    expect(fitted).toContain('처방0');
+    expect(fitted).toMatch(/외 \d+가지 규칙도 원문에서 찾아 모두 고칩니다/);
+    expect(fitted.endsWith(original)).toBe(true);
+  });
+
+  it('맨 뒤에 있어도 감점이 가장 높은 규칙 처방을 먼저 남긴다', () => {
+    const original = '원'.repeat(20_000);
+    const lowItems = Array.from({ length: 80 }, (_, index) => ({
+      ruleId: `L-${index}`,
+      sentence: index + 1,
+      sentenceText: '',
+      expression: `표현${index}`,
+      ruleName: `L-${index} 낮은 규칙 ${index}`,
+      prescriptions: [`낮은 처방 ${'가'.repeat(300)}`],
+      points: 1,
+    }));
+    const items = [
+      ...lowItems,
+      {
+        ruleId: '핵심',
+        sentence: 81,
+        sentenceText: '',
+        expression: '핵심 표현',
+        ruleName: '핵심 높은 규칙',
+        prescriptions: ['핵심 처방'],
+        points: 500,
+      },
+    ];
+    const spec: RewritePrompt = {
+      target: 'ChatGPT',
+      intensity: '보통',
+      genre: '일반',
+      preserveRules: [],
+      warnings: [],
+      items,
+      ignoredCount: 0,
+      original,
+    };
+    const prompt = `머리말\n[고칠 곳] ${'x'.repeat(12_000)}\n\n[출력 전 확인]\n확인\n${original}`;
+    const fitted = fitPromptToLimit(prompt, spec);
+    expect(fitted.length).toBeLessThanOrEqual(PROMPT_CHAR_MAX);
+    expect(fitted).toContain('핵심 높은 규칙 — 핵심 처방');
+    const keptCount = fitted.split('\n').filter((line) => /^\d+\. /.test(line)).length;
+    expect(fitted).toContain(`외 ${items.length - keptCount}가지 규칙도 원문에서 찾아 모두 고칩니다`);
+  });
+
+  it('처방 한 줄이 한도를 넘으면 규칙 이름만 모아 남기고 처방은 넣지 않는다', () => {
+    const original = '원'.repeat(20_000);
+    const items = Array.from({ length: 10 }, (_, index) => ({
+      ruleId: `R-${index}`,
+      sentence: index + 1,
+      sentenceText: '',
+      expression: `표현${index}`,
+      ruleName: `R-${index} 규칙 ${index}`,
+      prescriptions: ['처'.repeat(12_000)],
+      points: 10 - index,
+    }));
+    const spec: RewritePrompt = {
+      target: 'ChatGPT',
+      intensity: '보통',
+      genre: '일반',
+      preserveRules: [],
+      warnings: [],
+      items,
+      ignoredCount: 0,
+      original,
+    };
+    const prompt = `머리말\n[고칠 곳] ${'x'.repeat(12_000)}\n\n[출력 전 확인]\n확인\n${original}`;
+    const fitted = fitPromptToLimit(prompt, spec);
+    expect(fitted.length).toBeLessThanOrEqual(PROMPT_CHAR_MAX);
+    expect(fitted).toContain('외 10가지 규칙도 원문에서 찾아 모두 고칩니다: R-0 규칙 0, R-1 규칙 1');
+    expect(fitted).toContain('R-9 규칙 9');
+    expect(fitted).not.toContain('처'.repeat(100));
+    expect(fitted.endsWith(original)).toBe(true);
   });
 
   it('묶어도 원문·보존 규칙·출력 전 확인은 그대로 남는다', () => {
