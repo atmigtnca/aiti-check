@@ -13,8 +13,9 @@ export interface MarkupScan {
 
 const INLINE_CODE_RUN = '`';
 const HTML_COMMENT = /<!--[\s\S]*?-->/g;
-const HTML_TAG = /<\/?[A-Za-z][^<>\n]{0,200}>/g;
-const HTML_CODE_ELEMENT = /<(?:pre|code|script|style)\b[^<>]*>[\s\S]*?<\/(?:pre|code|script|style)\s*>/gi;
+const HTML_TAG_NAME_START = /[A-Za-z]/;
+const HTML_TAG_LIMIT = 2000;
+const CODE_ELEMENT_OPEN = /<(pre|code|script|style)\b[^<>]*>/gi;
 const IMAGE = /!\[[^\]\n]*\]\([^)\n]*\)/g;
 const LINK_TARGET = /\]\([^)\n]*\)/g;
 const REFERENCE_TARGET = /\]\[[^\]\n]*\]/g;
@@ -115,6 +116,57 @@ function indentation(content: string): { columns: number; offset: number } {
     } else break;
   }
   return { columns, offset };
+}
+
+function htmlTagEnd(text: string, start: number): number {
+  let cursor = start + 1;
+  if (text[cursor] === '/') cursor++;
+  if (!HTML_TAG_NAME_START.test(text[cursor] ?? '')) return -1;
+  let quote = '';
+  while (cursor < text.length && cursor - start <= HTML_TAG_LIMIT) {
+    const char = text[cursor];
+    if (quote !== '') {
+      if (char === quote) quote = '';
+    } else if (char === '"' || char === "'") {
+      quote = char;
+    } else if (char === '>') {
+      return cursor + 1;
+    } else if (char === '<' || (char === '\n' && text[cursor + 1] === '\n')) {
+      return -1;
+    }
+    cursor++;
+  }
+  return -1;
+}
+
+function htmlTagRanges(text: string): MarkupRange[] {
+  const out: MarkupRange[] = [];
+  let index = text.indexOf('<');
+  while (index !== -1) {
+    const end = htmlTagEnd(text, index);
+    if (end === -1) {
+      index = text.indexOf('<', index + 1);
+      continue;
+    }
+    out.push({ start: index, end, kind: 'html' });
+    index = text.indexOf('<', end);
+  }
+  return out;
+}
+
+function codeElementRanges(text: string): MarkupRange[] {
+  const out: MarkupRange[] = [];
+  let cursor = 0;
+  for (const match of text.matchAll(CODE_ELEMENT_OPEN)) {
+    const start = match.index ?? 0;
+    if (start < cursor) continue;
+    const tagEnd = start + match[0].length;
+    const close = new RegExp(`</${match[1]}\\s*>`, 'i').exec(text.slice(tagEnd));
+    const end = close === null ? text.length : tagEnd + close.index + close[0].length;
+    out.push({ start, end, kind: 'code' });
+    cursor = end;
+  }
+  return out;
 }
 
 function rangesOf(text: string, pattern: RegExp, kind: MarkupKind): MarkupRange[] {
@@ -221,8 +273,8 @@ export function scanMarkup(text: string): MarkupScan {
     ...inlineCodeSpans(text),
     ...indentedBlocks(text, lines),
     ...rangesOf(text, HTML_COMMENT, 'html'),
-    ...rangesOf(text, HTML_TAG, 'html'),
-    ...rangesOf(text, HTML_CODE_ELEMENT, 'code'),
+    ...htmlTagRanges(text),
+    ...codeElementRanges(text),
     ...rangesOf(text, IMAGE, 'link'),
     ...rangesOf(text, LINK_TARGET, 'link'),
     ...rangesOf(text, REFERENCE_TARGET, 'link'),

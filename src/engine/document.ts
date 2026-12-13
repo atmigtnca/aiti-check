@@ -131,7 +131,7 @@ function countTextChars(text: string): number {
 const PARAGRAPH_BREAK = /\n[ ]*\n+/g;
 const CLOSING_MARKS = '"\'\u201d\u2019)\\]\u300d\u300f\u3009\u300b\u3015\u3011\u00bb\u203a\uff5d\uff02';
 const FOOTNOTE_REF = '\\[\\^[^\\]\\n]{1,60}\\]';
-const SENTENCE_BREAK = new RegExp(`[.?!\u2026]+(?:[${CLOSING_MARKS}]|${FOOTNOTE_REF})*(?=\\s|$)|\\n|[\u3002\uff01\uff1f\uff61]+(?:[${CLOSING_MARKS}]|${FOOTNOTE_REF})*`, 'g');
+const SENTENCE_BREAK = new RegExp(`[.?!\u2026]+(?:[${CLOSING_MARKS}]|${FOOTNOTE_REF})*(?=\\s|$|<)|\\n|[\u3002\uff01\uff1f\uff61]+(?:[${CLOSING_MARKS}]|${FOOTNOTE_REF})*`, 'g');
 const CJK_TERMINALS = /^[\u3002\uff01\uff1f\uff61]/;
 const INITIALISM_TAIL = /[A-Za-z](?:\.[A-Za-z])+\.$/;
 const HARD_LINE_BREAK = /(?: {2,}|\\)$/;
@@ -188,6 +188,19 @@ function keepsSentenceGoing(body: string, matched: string, matchStart: number, m
   return closingAt !== undefined && closingAt >= matchEnd;
 }
 
+function htmlTagStartsAt(hidden: readonly MarkupRange[], offset: number): boolean {
+  let low = 0;
+  let high = hidden.length - 1;
+  while (low <= high) {
+    const mid = (low + high) >> 1;
+    const range = hidden[mid];
+    if (range.start === offset) return range.kind === 'html';
+    if (range.start < offset) low = mid + 1;
+    else high = mid - 1;
+  }
+  return false;
+}
+
 function trimRange(text: string, start: number, end: number): [number, number] {
   while (start < end && /\s/.test(text[start])) start++;
   while (end > start && /\s/.test(text[end - 1])) end--;
@@ -232,6 +245,7 @@ export function buildDocument(text: string): DocumentNode {
       if (m[0][0] === '\n' && softWrapped(body, m.index)) continue;
       if (m[0][0] === '\n') open.length = 0;
       if (keepsSentenceGoing(body, m[0], m.index, end, open, last)) continue;
+      if (m[0][0] !== '\n' && body[end] === '<' && !htmlTagStartsAt(hidden, pStart + end)) continue;
       pushSentence(s, end);
       s = end;
     }
