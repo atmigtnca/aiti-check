@@ -49,6 +49,15 @@ export function normalizeRoundDraft(draft: RoundDraft): RoundDraft {
   return { ...draft, text };
 }
 
+export function roundImproved(comparison: Comparison): boolean {
+  const warningDelta = comparison.after.warnings.length - comparison.before.warnings.length;
+  const hitsDelta = comparison.after.spans.length - comparison.before.spans.length;
+  return (
+    comparison.meaningChanges.length === 0 &&
+    (comparison.scoreDelta < 0 || (comparison.scoreDelta === 0 && warningDelta < 0 && hitsDelta <= 0))
+  );
+}
+
 export function roundDraftOf(comparison: Comparison, text: string): RoundDraft {
   return normalizeRoundDraft({
     text,
@@ -58,7 +67,7 @@ export function roundDraftOf(comparison: Comparison, text: string): RoundDraft {
     changeRate: comparison.changeRate,
     changeRateEstimated: comparison.changeRateEstimated,
     changeLevel: comparison.changeLevel,
-    improved: comparison.improved,
+    improved: roundImproved(comparison),
   });
 }
 
