@@ -118,6 +118,43 @@ describe('회차 추세', () => {
     expect(describeRoundTrend(trend)).toBe('회차 2개 · 1회차와 마지막이 모두 60점입니다');
   });
 
+  it('중간에 올랐다가 돌아온 회차는 인접 변화를 함께 알린다', () => {
+    const trend = roundTrend([roundOf(40), roundOf(70), roundOf(40)])!;
+    expect(trend.direction).toBe('정체');
+    expect(trend.steps).toEqual([
+      { round: 2, delta: 30 },
+      { round: 3, delta: -30 },
+    ]);
+    expect(describeRoundTrend(trend)).toBe('회차 3개 · 1회차와 마지막이 모두 40점입니다 · 회차별 변화 2회차 +30점 · 3회차 -30점');
+  });
+
+  it('점수가 줄었는데 마지막 회차에 늘면 인접 변화를 함께 알린다', () => {
+    const trend = roundTrend([roundOf(60), roundOf(40), roundOf(50)])!;
+    expect(trend.direction).toBe('개선');
+    expect(trend.steps).toEqual([
+      { round: 2, delta: -20 },
+      { round: 3, delta: 10 },
+    ]);
+    expect(describeRoundTrend(trend)).toBe('회차 3개 · 1회차 60점에서 마지막 50점으로 10점 줄었습니다 · 회차별 변화 2회차 -20점 · 3회차 +10점');
+  });
+
+  it('점수가 늘었는데 마지막 회차에 줄면 인접 변화를 함께 알린다', () => {
+    const trend = roundTrend([roundOf(50), roundOf(70), roundOf(60)])!;
+    expect(trend.direction).toBe('악화');
+    expect(describeRoundTrend(trend)).toBe('회차 3개 · 1회차 50점에서 마지막 60점으로 10점 늘었습니다 · 회차별 변화 2회차 +20점 · 3회차 -10점');
+  });
+
+  it('한 방향으로만 움직인 회차는 인접 변화를 붙이지 않는다', () => {
+    const flat = roundTrend([roundOf(60), roundOf(60), roundOf(50)])!;
+    expect(flat.steps).toEqual([
+      { round: 2, delta: 0 },
+      { round: 3, delta: -10 },
+    ]);
+    expect(describeRoundTrend(flat)).toBe('회차 3개 · 1회차 60점에서 마지막 50점으로 10점 줄었습니다');
+    const single = roundTrend([roundOf(74.2)])!;
+    expect(single.steps).toEqual([]);
+  });
+
   it('마지막 회차에 지금 규칙으로 남은 곳을 센다', () => {
     const repeated = '이 문제에 있어 중요하다. 설계에 있어서 핵심이다. 운영에 있어 필요하다.';
     const remaining = roundRemaining(repeated, '일반');
