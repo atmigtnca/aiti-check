@@ -16,7 +16,7 @@ const HTML_TAG_NAME_START = /[A-Za-z]/;
 const HTML_TAG_LIMIT = 2000;
 const CODE_ELEMENT_OPEN = /<(pre|code|script|style)\b[^<>]*>/gi;
 const IMAGE = /!\[[^\]\n]*\]\([^)\n]*\)/g;
-const LINK_TARGET = /\]\([^)\n]*\)/g;
+const LINK_TARGET_FALLBACK = /\]\([^)\n]*\)/g;
 const REFERENCE_TARGET = /\]\[[^\]\n]*\]/g;
 const BARE_URL = /https?:\/\/[^\s<>()[\]\"'`]+/g;
 const FOOTNOTE_REF = /\[\^[^\]\n]{1,60}\]/g;
@@ -184,6 +184,72 @@ function codeElementRanges(text: string): MarkupRange[] {
     cursor = end;
   }
   return out;
+}
+
+function linkTargetRanges(text: string): MarkupRange[] {
+  const out: MarkupRange[] = [];
+  let cursor = 0;
+  for (;;) {
+    const start = text.indexOf('](', cursor);
+    if (start === -1) return out;
+    let pos = start + 2;
+    while (text[pos] === ' ' || text[pos] === '\t') pos++;
+    if (text[pos] === '<') {
+      const angleEnd = text.indexOf('>', pos + 1);
+      const newlineAt = text.indexOf('\n', pos + 1);
+      if (angleEnd === -1 || (newlineAt !== -1 && newlineAt < angleEnd)) {
+        cursor = start + 2;
+        continue;
+      }
+      pos = angleEnd + 1;
+    } else {
+      let depth = 0;
+      while (pos < text.length) {
+        const char = text[pos];
+        if (char === '\\' && pos + 1 < text.length) {
+          pos += 2;
+          continue;
+        }
+        if (char === '(') depth++;
+        else if (char === ')') {
+          if (depth === 0) break;
+          depth--;
+        } else if (/\s/.test(char)) break;
+        pos++;
+      }
+    }
+    let probe = pos;
+    while (text[probe] === ' ' || text[probe] === '\t') probe++;
+    const titleOpen = text[probe];
+    if (titleOpen === '"' || titleOpen === "'") {
+      const titleEnd = text.indexOf(titleOpen, probe + 1);
+      const newlineAt = text.indexOf('\n', probe + 1);
+      if (titleEnd !== -1 && (newlineAt === -1 || newlineAt > titleEnd)) {
+        pos = titleEnd + 1;
+        while (text[pos] === ' ' || text[pos] === '\t') pos++;
+      }
+    } else if (titleOpen === '(') {
+      const titleEnd = text.indexOf(')', probe + 1);
+      const newlineAt = text.indexOf('\n', probe + 1);
+      if (titleEnd !== -1 && (newlineAt === -1 || newlineAt > titleEnd)) {
+        pos = titleEnd + 1;
+        while (text[pos] === ' ' || text[pos] === '\t') pos++;
+      }
+    }
+    if (text[pos] === ')') {
+      out.push({ start, end: pos + 1, kind: 'link' });
+      cursor = pos + 1;
+    } else {
+      LINK_TARGET_FALLBACK.lastIndex = start;
+      const fallback = LINK_TARGET_FALLBACK.exec(text);
+      if (fallback !== null && fallback.index === start) {
+        out.push({ start, end: start + fallback[0].length, kind: 'link' });
+        cursor = start + fallback[0].length;
+      } else {
+        cursor = start + 2;
+      }
+    }
+  }
 }
 
 function rangesOf(text: string, pattern: RegExp, kind: MarkupKind): MarkupRange[] {
@@ -416,7 +482,7 @@ export function scanMarkup(text: string): MarkupScan {
     ...htmlTagRanges(text),
     ...codeElementRanges(text),
     ...rangesOf(text, IMAGE, 'link'),
-    ...rangesOf(text, LINK_TARGET, 'link'),
+    ...linkTargetRanges(text),
     ...rangesOf(text, REFERENCE_TARGET, 'link'),
     ...rangesOf(text, FOOTNOTE_REF, 'link'),
     ...rangesOf(text, BARE_URL, 'link'),
