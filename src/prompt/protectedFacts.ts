@@ -67,7 +67,54 @@ const NUMBER_UNITS = [
   '도',
 ].join('|');
 
-const NUMBER = new RegExp(`(?:±\\s?)?\\d+(?:[.,]\\d+)*(?:\\s?(?:${NUMBER_UNITS}))?`, 'g');
+const KOREAN_COUNTERS = [
+  '%포인트',
+  '%p',
+  '%',
+  '퍼센트',
+  '포인트',
+  '원',
+  '달러',
+  '명',
+  '사람',
+  '개',
+  '곳',
+  '년',
+  '개월',
+  '월',
+  '일',
+  '시',
+  '분',
+  '초',
+  '시간',
+  '주',
+  '회',
+  '번',
+  '배',
+  '위',
+  '점',
+  '가지',
+  '살',
+  '세',
+  '학년',
+  '킬로',
+  '미터',
+  '그램',
+].join('|');
+
+const FACT_TAIL =
+  '(?=$|[\\s,.)!?;:…]|(?:입니다|이다|이며|이고|이었다|이었고|였고|였다|었다|으로|에서|이상|이하|정도|만큼|가량|씩|밖에|로|이|가|은|는|을|를|만|에|의|와|과|도|다|요)(?![가-힣]))';
+
+const SINO_DIGIT = '[일이삼사오육칠팔구]';
+const SCALE_DIGIT = '[십백천만억조]';
+const SINO_NUMERAL = `${SINO_DIGIT}?\\s?(?:${SCALE_DIGIT}\\s?)+${SINO_DIGIT}?(?:\\s?[십백천])?`;
+const NATIVE_NUMERAL = '(?:한|두|세|네|다섯|여섯|일곱|여덟|아홉|열\\s?[한두세]?)';
+const KOREAN_RUN = `(?:${SINO_NUMERAL}|${NATIVE_NUMERAL}|${SINO_DIGIT})(?:\\s?(?:${SINO_DIGIT}|${SCALE_DIGIT}|[한두세네다섯여섯일곱여덟아홉열]))*`;
+const SPELLED_NUMBER = `(?<![가-힣])(?:${KOREAN_RUN}\\s?(?:${KOREAN_COUNTERS})${FACT_TAIL}|${SINO_NUMERAL}[만억조]?${FACT_TAIL}|절반${FACT_TAIL})`;
+const FRACTION_NUMBER = `(?:\\d+\\s*/\\s*\\d+|\\d+분의\\s?\\d+)(?:\\s?(?:${NUMBER_UNITS}))?`;
+const RANGED_NUMBER = `(?:±\\s?)?\\d+(?:[.,]\\d+)*(?:\\s*[~–]\\s*\\d+(?:[.,]\\d+)*)?(?:\\s?(?:${NUMBER_UNITS}))?`;
+
+const NUMBER = new RegExp(`${FRACTION_NUMBER}|${RANGED_NUMBER}|${SPELLED_NUMBER}`, 'g');
 
 const TERM = /[A-Za-z][A-Za-z0-9+#._-]*/g;
 
@@ -119,7 +166,7 @@ export function protectedFacts(text: string): ProtectedFacts {
   const numbers: string[] = [];
   for (const match of mask(afterQuotes, termRanges).matchAll(NUMBER)) {
     const value = match[0].trim();
-    if (/^\d$/.test(value)) continue;
+    if (/^\d$/.test(value) || value.startsWith('이번')) continue;
     pushUnique(numbers, value);
   }
   return { numbers, quotes: quoted.values, terms };
