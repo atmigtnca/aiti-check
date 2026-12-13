@@ -14,10 +14,33 @@ const POLITE_ENDINGS: readonly (readonly [string, string])[] = [
   ['겠어요', '다'],
   ['일 겁니다', '이다'],
   ['일겁니다', '이다'],
+  ['이겠네요', '이다'],
+  ['이겠죠', '이다'],
+  ['하네요', '하다'],
+  ['이네요', '이다'],
+  ['하죠', '하다'],
+  ['이죠', '이다'],
+  ['겠네요', '다'],
+  ['겠죠', '다'],
   ['습니다', '다'],
   ['어요', '다'],
   ['아요', '다'],
+  ['네요', '다'],
+  ['죠', '다'],
 ];
+
+const HANGUL_SYLLABLE_BASE = 0xac00;
+const HANGUL_SYLLABLE_LAST = 0xd7a3;
+const HANGUL_FINAL_COUNT = 28;
+const HANGUL_FINAL_BIEUP = 17;
+
+function contractedStem(text: string, index: number): string | undefined {
+  const code = text.charCodeAt(index);
+  if (code < HANGUL_SYLLABLE_BASE || code > HANGUL_SYLLABLE_LAST) return undefined;
+  if ((code - HANGUL_SYLLABLE_BASE) % HANGUL_FINAL_COUNT !== HANGUL_FINAL_BIEUP) return undefined;
+  if (!text.startsWith('니다', index + 1)) return undefined;
+  return String.fromCharCode(code - HANGUL_FINAL_BIEUP);
+}
 
 interface FoldedText {
   text: string;
@@ -51,15 +74,16 @@ function foldOnce(text: string): FoldedText {
   let index = 0;
   while (index < text.length) {
     const ending = endingAt(text, index);
-    if (ending === undefined) {
+    const stem = ending === undefined ? contractedStem(text, index) : undefined;
+    if (ending === undefined && stem === undefined) {
       chars.push(text[index]);
       starts.push(index);
       ends.push(index + 1);
       index += 1;
       continue;
     }
-    const [source, target] = ending;
-    const sourceEnd = index + source.length;
+    const target = ending === undefined ? stem + '다' : ending[1];
+    const sourceEnd = ending === undefined ? index + 1 + '니다'.length : index + ending[0].length;
     for (const char of target) {
       chars.push(char);
       starts.push(index);
