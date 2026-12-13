@@ -164,8 +164,36 @@ describe('마크다운 본문 경계', () => {
   });
 
   it('줄바꿈 태그는 지우지 않고 띄어 쓰기로 읽는다', () => {
-    expect(analyze('첫 문장입니다.<br>둘째 문장입니다.').doc.prose()).toBe('첫 문장입니다. 둘째 문장입니다.');
-    expect(analyze('첫 문장입니다.<br />둘째 문장입니다.').doc.prose()).toBe('첫 문장입니다. 둘째 문장입니다.');
+    expect(analyze('첫 문장입니다.<br>둘째 문장입니다.').doc.prose()).toBe('첫 문장입니다.\n둘째 문장입니다.');
+    expect(analyze('첫 문장입니다.<br />둘째 문장입니다.').doc.prose()).toBe('첫 문장입니다.\n둘째 문장입니다.');
+    expect(analyze('첫 줄입니다.<br>둘째 줄입니다').doc.proseSentences()[1].visible).toBe('둘째 줄입니다');
+  });
+
+  it('문장 끝에 붙은 HTML 태그도 문장 경계로 읽는다', () => {
+    const br = analyze('첫 문장입니다.<br>둘째 문장입니다.<br>셋째 문장입니다.');
+    expect(br.doc.proseSentences().map((sentence) => sentence.visible)).toEqual(['첫 문장입니다.', '둘째 문장입니다.', '셋째 문장입니다.']);
+    expect(br.bodyChars).toBe('첫문장입니다.둘째문장입니다.셋째문장입니다.'.length);
+    const blocks = analyze('첫 문장입니다.</p><p>둘째 문장입니다.');
+    expect(blocks.doc.proseSentences().map((sentence) => sentence.visible)).toEqual(['첫 문장입니다.', '둘째 문장입니다.']);
+    const comment = analyze('첫 문장입니다.<!-- 메모 -->둘째 문장입니다.');
+    expect(comment.doc.proseSentences().map((sentence) => sentence.visible)).toEqual(['첫 문장입니다.', '둘째 문장입니다.']);
+    expect(analyze('값은 3.<4보다 큽니다. 다음입니다.').doc.proseSentences().map((sentence) => sentence.visible)).toEqual([
+      '값은 3.<4보다 큽니다.',
+      '다음입니다.',
+    ]);
+  });
+
+  it('여러 줄에 걸친 HTML 태그와 속성 안 꺾쇠를 본문에서 뺀다', () => {
+    expect(analyze('<a\n href="x">링크</a>입니다.').doc.prose()).toBe('링크입니다.');
+    expect(analyze('<span title="a>b">본문</span>입니다.').doc.prose()).toBe('본문입니다.');
+  });
+
+  it('닫는 태그가 없는 코드 요소는 문서 끝까지 본문에서 뺀다', () => {
+    const unclosed = '<pre>\n' + flagged + '\n\n본문입니다.';
+    const result = analyze(unclosed);
+    expect(result.spans).toEqual([]);
+    expect(result.doc.prose()).toBe('');
+    expect(result.bodyChars).toBe(0);
   });
 
   it('각주 참조와 각주 정의는 본문 글자에 넣지 않는다', () => {
