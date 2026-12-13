@@ -17,6 +17,14 @@ const CLOSER_FORMULAS: readonly RegExp[] = [
   /(?:다음|내일)\s?(?:글|포스팅|시간|편)에서\s?(?:만나요|만나겠|뵙겠|뵐게|이어가겠|이어가요)/,
 ];
 
+const QUESTION_WORD = /(?:무엇|어떻게|어떤|어떨|왜|무슨)/;
+const QUESTION_TAIL = /(?:까요|가요|나요|일지\s?알아보)/;
+const STRATEGY_WORD = /(?:방법|기준|원칙|전략|습관|방식|차이|핵심|자세|점검|요소|역할|의미|실천|활용|접근|해법|비결|선택|중요|과제|문제|방향|목표|메시지)/;
+const DISCOURSE_LEAD = /^(?:그렇다면|그러면|그런데|그래서)/;
+
+const QUESTION_MIN_DOC_CHARS = 60;
+const QUESTION_MIN_SENTENCES = 4;
+
 export class MetaDiscourseDetector implements Detector {
   readonly name = 'meta-discourse';
 
@@ -45,6 +53,27 @@ export class MetaDiscourseDetector implements Detector {
         name: '글 마무리 인사·댓글 부탁',
         value: closers,
         message: `마무리 인사나 댓글 부탁이 ${closers}문장 있습니다. "지금까지 ~ 알아보았습니다" 같은 문장을 지우고 마지막 내용 문장으로 끝냅니다.`,
+      });
+    }
+
+    const prose = ctx.doc.proseSentences();
+    const questions =
+      ctx.genre === '일반'
+        ? prose.filter(
+            (sentence, index) =>
+              index > 0 &&
+              index < prose.length - 1 &&
+              QUESTION_WORD.test(sentence.visible) &&
+              QUESTION_TAIL.test(sentence.visible) &&
+              (STRATEGY_WORD.test(sentence.visible) || DISCOURSE_LEAD.test(sentence.visible)),
+          )
+        : [];
+    if (questions.length > 0 && prose.length >= QUESTION_MIN_SENTENCES && ctx.doc.bodyChars() >= QUESTION_MIN_DOC_CHARS) {
+      warnings.push({
+        id: 'M-META-QUESTION',
+        name: '답을 유도하는 수사 의문문',
+        value: questions.length,
+        message: `답을 유도하는 의문문이 ${questions.length}문장 있습니다. "~무엇일까요?" 같은 물음 대신 답을 바로 서술합니다.`,
       });
     }
 
