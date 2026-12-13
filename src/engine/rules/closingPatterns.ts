@@ -40,7 +40,7 @@ export const CLOSING_PATTERNS: PatternSpec[] = [
     severity: 'S2',
     prescription:
       '"관심이 필요한 시점입니다" 대신 누구에게 무엇을 요청하는지 적는다. 요청할 일이 없으면 시점 문장을 지운다.',
-    regex: '(?:관심|참여|노력|대응|준비|변화)(?:이|가|과|와)?\\s?(?:필요한|요구되는|절실한)\\s?시점',
+    regex: '(?:관심|참여|노력|대응|준비|변화|개선|지원|투자|조치|혁신)(?:이|가|과|와)?\\s?(?:필요한|요구되는|절실한)\\s?시점',
     scope: 'each',
     minCount: 1,
     skipGenres: [],
@@ -51,7 +51,7 @@ export const CLOSING_PATTERNS: PatternSpec[] = [
     severity: 'S2',
     prescription:
       '의미를 문장으로 되짚지 말고 그 의미가 드러난 장면을 하나 적는다. 장면이 없으면 마무리 문장을 지운다.',
-    regex: '(?:의미|가치)(?:는|가)\\s?바로\\s?여기에',
+    regex: '(?:의미|가치|의의)(?:는|가)\\s?바로\\s?(?:여기에|이곳에)',
     scope: 'each',
     minCount: 1,
     skipGenres: [],
