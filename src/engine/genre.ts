@@ -61,7 +61,7 @@ export class ReportKit implements GenreKit {
     return new SkipListPolicy('보고서', []);
   }
   createThresholds(): Thresholds {
-    return { ...BASE_THRESHOLDS, sameEndingRun: 7 };
+    return { ...BASE_THRESHOLDS, patternMinCount: { 'D-2': 2 }, sameEndingRun: 7 };
   }
 }
 
@@ -76,7 +76,7 @@ export class PaperKit implements GenreKit {
     return new SkipListPolicy('논문', PAPER_CONVENTIONAL_SKIPS);
   }
   createThresholds(): Thresholds {
-    return { ...BASE_THRESHOLDS, patternMinCount: { 'A-3': 4, 'I-3': 4 }, sameEndingRun: 8 };
+    return { ...BASE_THRESHOLDS, patternMinCount: { 'A-3': 4, 'I-3': 4, 'D-1': 2, 'E-4': 3 }, sameEndingRun: 8 };
   }
 }
 
@@ -89,7 +89,7 @@ export class GeneralKit implements GenreKit {
     return new SkipListPolicy('일반', []);
   }
   createThresholds(): Thresholds {
-    return { ...BASE_THRESHOLDS };
+    return { ...BASE_THRESHOLDS, patternMinCount: { 'E-4': 3 } };
   }
 }
 
