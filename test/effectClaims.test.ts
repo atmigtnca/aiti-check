@@ -71,9 +71,9 @@ describe('효능·정의 단정 패턴', () => {
     expect(found).toEqual([]);
   });
 
-  it('고정 AI 표본 열 편 가운데 아홉 편을 새 규칙으로 짚는다', () => {
+  it('고정 AI 표본 열 편을 모두 새 규칙으로 짚는다', () => {
     const hit = LATEST_AI_PROSE.filter((text) => effectClaims(text).length > 0);
-    expect(hit).toHaveLength(9);
+    expect(hit).toHaveLength(10);
   });
 
   it('고정 AI 표본 서른세 문장 가운데 지적이 없는 문장을 다섯 개 이하로 둔다', () => {
