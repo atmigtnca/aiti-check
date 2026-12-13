@@ -15,7 +15,7 @@ export interface RuleDelta {
 }
 
 export interface MeaningChange {
-  kind: '숫자' | '인용' | '말투' | '부정' | '시간';
+  kind: '숫자' | '인용' | '말투' | '부정' | '시간' | '방향' | '계절';
   original: string;
   sentence?: { index: number; before: string; after: string | null };
 }
@@ -669,11 +669,17 @@ function numbersInProse(text: string): string[] {
 const TIME_WORDS =
   /(?<![가-힣])(?:월요일|화요일|수요일|목요일|금요일|토요일|일요일|오전|오후|아침|저녁|밤|새벽|어제|그제|오늘|내일|모레|글피)/g;
 
-function timeWordsIn(text: string): string[] {
+const DIRECTION_WORDS =
+  /(?<![가-힣])(?:동북쪽|서북쪽|동남쪽|서남쪽|북동쪽|북서쪽|남동쪽|남서쪽|동쪽|서쪽|남쪽|북쪽|왼쪽|오른쪽|위쪽|아래쪽|앞쪽|뒤쪽|좌측|우측|상단|하단|(?:동|서|남|북)(?=으로|에))/g;
+
+const SEASON_WORDS =
+  /(?<![가-힣])(?:초봄|초여름|초가을|초겨울|늦봄|늦여름|늦가을|늦겨울|한여름|한겨울|봄철|여름철|가을철|겨울철|봄|여름|가을|겨울)/g;
+
+function maskedWords(text: string, pattern: RegExp): string[] {
   const masked = text.replace(QUOTED, (match) => ' '.repeat(match.length));
   const hidden = scanMarkup(masked).hidden;
   const found: string[] = [];
-  for (const match of masked.matchAll(TIME_WORDS)) {
+  for (const match of masked.matchAll(pattern)) {
     const start = match.index ?? 0;
     if (intersectHidden(hidden, start, start + match[0].length)) continue;
     found.push(match[0]);
@@ -825,54 +831,57 @@ function meaningFindings(
       });
     }
   }
-  const remainingTimes = right.map((sentence) => [...timeWordsIn(sentence)]);
-  const timePairOf = new Map<number, number>();
-  const pairedTimeAfter = new Set<number>();
-  const partnerOfTimeAfter = new Map<number, number>();
-  for (const pair of bestPair.values()) {
-    if (!partnerOfTimeAfter.has(pair.afterIndex)) partnerOfTimeAfter.set(pair.afterIndex, pair.beforeIndex);
-    if (pairSimilarity(pair.before, pair.after) < MEANING_PAIR_SIMILARITY) continue;
-    if (timePairOf.has(pair.beforeIndex)) continue;
-    timePairOf.set(pair.beforeIndex, pair.afterIndex);
-    pairedTimeAfter.add(pair.afterIndex);
-  }
-  const allTimeIndices = right.map((_, at) => at);
-  const looseTimeIndices = allTimeIndices.filter((at) => !pairedTimeAfter.has(at));
-  const takeTime = (word: string, targets: readonly number[]): boolean => {
-    for (const target of targets) {
-      const entries = remainingTimes[target];
-      const index = entries.indexOf(word);
-      if (index >= 0) {
-        entries.splice(index, 1);
-        return true;
+  const matchPairedWords = (pattern: RegExp, kind: MeaningChange['kind']): void => {
+    const remaining = right.map((sentence) => [...maskedWords(sentence, pattern)]);
+    const pairOf = new Map<number, number>();
+    const pairedAfter = new Set<number>();
+    const partnerOfAfter = new Map<number, number>();
+    for (const pair of bestPair.values()) {
+      if (!partnerOfAfter.has(pair.afterIndex)) partnerOfAfter.set(pair.afterIndex, pair.beforeIndex);
+      if (pairSimilarity(pair.before, pair.after) < MEANING_PAIR_SIMILARITY) continue;
+      if (pairOf.has(pair.beforeIndex)) continue;
+      pairOf.set(pair.beforeIndex, pair.afterIndex);
+      pairedAfter.add(pair.afterIndex);
+    }
+    const allIndices = right.map((_, at) => at);
+    const looseIndices = allIndices.filter((at) => !pairedAfter.has(at));
+    const take = (word: string, targets: readonly number[]): boolean => {
+      for (const target of targets) {
+        const entries = remaining[target];
+        const index = entries.indexOf(word);
+        if (index >= 0) {
+          entries.splice(index, 1);
+          return true;
+        }
+      }
+      return false;
+    };
+    const leftoverByAfter = new Map<number, number>();
+    for (let at = 0; at < left.length; at += 1) {
+      const words = maskedWords(left[at], pattern);
+      if (words.length === 0) continue;
+      const pairIndex = pairOf.get(at);
+      for (const word of words) {
+        const matched =
+          pairIndex === undefined ? take(word, allIndices) : take(word, [pairIndex]) || take(word, looseIndices);
+        if (matched) continue;
+        out.push({ kind, original: word, beforeIndex: at, afterIndex: pairIndex ?? null });
+        const partnerAfter = bestPair.get(at)?.afterIndex;
+        if (partnerAfter !== undefined) leftoverByAfter.set(partnerAfter, (leftoverByAfter.get(partnerAfter) ?? 0) + 1);
       }
     }
-    return false;
+    for (let at = 0; at < right.length; at += 1) {
+      if (!pairedAfter.has(at)) continue;
+      const entries = remaining[at].slice(leftoverByAfter.get(at) ?? 0);
+      const partner = partnerOfAfter.get(at);
+      for (const word of entries) {
+        out.push({ kind, original: word, beforeIndex: partner ?? null, afterIndex: at });
+      }
+    }
   };
-  const timeLeftoverByAfter = new Map<number, number>();
-  for (let at = 0; at < left.length; at += 1) {
-    const words = timeWordsIn(left[at]);
-    if (words.length === 0) continue;
-    const pairIndex = timePairOf.get(at);
-    for (const word of words) {
-      const matched =
-        pairIndex === undefined
-          ? takeTime(word, allTimeIndices)
-          : takeTime(word, [pairIndex]) || takeTime(word, looseTimeIndices);
-      if (matched) continue;
-      out.push({ kind: '시간', original: word, beforeIndex: at, afterIndex: pairIndex ?? null });
-      const partnerAfter = bestPair.get(at)?.afterIndex;
-      if (partnerAfter !== undefined) timeLeftoverByAfter.set(partnerAfter, (timeLeftoverByAfter.get(partnerAfter) ?? 0) + 1);
-    }
-  }
-  for (let at = 0; at < right.length; at += 1) {
-    if (!pairedTimeAfter.has(at)) continue;
-    const entries = remainingTimes[at].slice(timeLeftoverByAfter.get(at) ?? 0);
-    const partner = partnerOfTimeAfter.get(at);
-    for (const word of entries) {
-      out.push({ kind: '시간', original: word, beforeIndex: partner ?? null, afterIndex: at });
-    }
-  }
+  matchPairedWords(TIME_WORDS, '시간');
+  matchPairedWords(DIRECTION_WORDS, '방향');
+  matchPairedWords(SEASON_WORDS, '계절');
   const beforeLevel = speechLevelOf(beforeText);
   const afterLevel = speechLevelOf(afterText);
   if (beforeLevel !== '섞임' && afterLevel !== '섞임' && beforeLevel !== afterLevel) {
