@@ -118,6 +118,48 @@ describe('순서 표지 열거 문서 경고', () => {
     expect(people.flatMap((text) => sequenceWarningsOf(text))).toEqual([]);
   });
 
+  it('"첫 번째로·첫번째로"도 시작 표지로 세어 사슬을 잇는다', () => {
+    const spacedFirst =
+      '첫 번째로 속도를 높였습니다. 두 번째로 가격을 낮췄습니다. 마지막으로 디자인을 바꿨습니다. 결과가 좋았습니다.';
+    expect(sequenceWarningsOf(spacedFirst).map((warning) => warning.value)).toEqual([3]);
+    const tightFirst =
+      '첫번째로 속도를 높였습니다. 둘째로 가격을 낮췄습니다. 마지막으로 디자인을 바꿨습니다. 결과가 좋았습니다.';
+    expect(sequenceWarningsOf(tightFirst).map((warning) => warning.value)).toEqual([3]);
+  });
+
+  it('다섯째로·여섯째로 같은 다섯째 이후 번호도 중간 표지로 경고한다', () => {
+    const fifth =
+      '첫째로 속도를 높였습니다. 다섯째로 가격을 낮췄습니다. 마지막으로 디자인을 바꿨습니다. 결과가 좋았습니다.';
+    expect(sequenceWarningsOf(fifth).map((warning) => warning.value)).toEqual([3]);
+    const sixth =
+      '첫째로 속도를 높였습니다. 여섯째로 가격을 낮췄습니다. 마지막으로 디자인을 바꿨습니다. 결과가 좋았습니다.';
+    expect(sequenceWarningsOf(sixth).map((warning) => warning.value)).toEqual([3]);
+    const fifthOrdinal =
+      '첫째로 속도를 높였습니다. 다섯 번째로 가격을 낮췄습니다. 마지막으로 디자인을 바꿨습니다. 결과가 좋았습니다.';
+    expect(sequenceWarningsOf(fifthOrdinal).map((warning) => warning.value)).toEqual([3]);
+  });
+
+  it('숫자 번째 표지도 시작·중간 표지로 경고한다', () => {
+    const numbered =
+      '1번째로 속도를 높였습니다. 2번째로 가격을 낮췄습니다. 마지막으로 디자인을 바꿨습니다. 결과가 좋았습니다.';
+    expect(sequenceWarningsOf(numbered).map((warning) => warning.value)).toEqual([3]);
+    const fifthNumbered =
+      '첫째로 속도를 높였습니다. 5번째로 가격을 낮췄습니다. 마지막으로 디자인을 바꿨습니다. 결과가 좋았습니다.';
+    expect(sequenceWarningsOf(fifthNumbered).map((warning) => warning.value)).toEqual([3]);
+  });
+
+  it('번호 표지가 시작 없이 나오거나 한 문장 안에만 있으면 경고하지 않는다', () => {
+    const noFirst =
+      '다섯 번째로 가격을 낮췄습니다. 마지막으로 디자인을 바꿨습니다. 속도를 높였습니다.';
+    expect(sequenceWarningsOf(noFirst)).toEqual([]);
+    const oneSentence =
+      '첫 번째로 속도를 높였고 다섯째로 가격을 낮췄으며 마지막으로 디자인을 바꿨습니다. 결과가 좋았습니다.';
+    expect(sequenceWarningsOf(oneSentence)).toEqual([]);
+    const repeatedFirst =
+      '첫 번째로 속도를 높였습니다. 첫 번째로 가격을 낮췄습니다. 마지막으로 디자인을 바꿨습니다. 결과가 좋았습니다.';
+    expect(sequenceWarningsOf(repeatedFirst)).toEqual([]);
+  });
+
   it('복사문 경고 줄에 순서 표지를 지우라는 처방을 붙인다', () => {
     const result = analyze(ENUMERATION);
     expect(hitDigest(result)).toContain(`처방: ${WARNING_ACTIONS['M-SEQUENCE']}`);
