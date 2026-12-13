@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { analyze } from '../src/engine/pipeline';
 import { fitPromptToLimit, PROMPT_CHAR_MAX } from '../src/prompt/compactPrompt';
-import { fixItemsFrom, spanKey, type RewritePrompt } from '../src/prompt/promptBuilder';
+import { fixItemsFrom, spanKey, type FixItem, type RewritePrompt } from '../src/prompt/promptBuilder';
 import { rewritePrompt } from '../src/prompt/rewritePrompt';
 
 const PARAGRAPH =
@@ -222,5 +222,88 @@ describe('긴 글의 고쳐 쓰기 프롬프트 길이', () => {
     expect(prompt).toContain('[출력 전 확인]');
     expect(prompt).toContain(result.text);
     expect(prompt).toContain('고친 글만 출력하세요.');
+  });
+
+  it('고칠 곳 절이 없는 긴 프롬프트도 글자 수 상한을 글자 경계에서 지킨다', () => {
+    const spec: RewritePrompt = {
+      target: 'ChatGPT',
+      intensity: '보통',
+      genre: '일반',
+      preserveRules: [],
+      warnings: [],
+      items: [],
+      ignoredCount: 0,
+      original: '원문',
+    };
+    const fitted = fitPromptToLimit(`${'가'.repeat(29_999)}🚀${'나'.repeat(500)}`, spec);
+    expect([...fitted].length).toBe(PROMPT_CHAR_MAX);
+    expect(fitted.endsWith('🚀')).toBe(true);
+  });
+
+  it('머리말이나 원문이 상한을 넘게 길어도 끝내 글자 수 상한을 지킨다', () => {
+    const spec: RewritePrompt = {
+      target: 'ChatGPT',
+      intensity: '보통',
+      genre: '일반',
+      preserveRules: [],
+      warnings: [],
+      items: [
+        {
+          ruleId: 'R-0',
+          sentence: 1,
+          sentenceText: '',
+          expression: '표현',
+          ruleName: '규칙',
+          prescriptions: ['처방'],
+          points: 3,
+        },
+      ],
+      ignoredCount: 0,
+      original: '원문',
+    };
+    const headHuge = `${'가'.repeat(29_980)}\n[고칠 곳] ${'x'.repeat(500)}\n\n[출력 전 확인]\n확인`;
+    expect([...fitPromptToLimit(headHuge, spec)].length).toBeLessThanOrEqual(PROMPT_CHAR_MAX);
+    const footHuge = `머리말\n[고칠 곳] ${'x'.repeat(500)}\n\n[출력 전 확인]\n${'원'.repeat(31_000)}`;
+    expect([...fitPromptToLimit(footHuge, spec)].length).toBeLessThanOrEqual(PROMPT_CHAR_MAX);
+  });
+
+  it('깨진 지적 항목이 섞여도 예외 없이 묶고 나쁜 표기를 남기지 않는다', () => {
+    const broken: FixItem[] = [
+      {
+        ruleId: 'B-0',
+        sentence: Number.NaN,
+        sentenceText: '',
+        expression: 42 as unknown as string,
+        ruleName: '깨진 규칙',
+        prescriptions: '처방 셋' as unknown as string[],
+        points: Number.NaN,
+      },
+      null as unknown as FixItem,
+      {
+        ruleId: 'C-0',
+        sentence: 2,
+        sentenceText: '',
+        expression: '정상 표현',
+        ruleName: '정상 규칙',
+        prescriptions: ['정상 처방'],
+        points: 5,
+      },
+    ];
+    const spec: RewritePrompt = {
+      target: 'ChatGPT',
+      intensity: '보통',
+      genre: '일반',
+      preserveRules: [],
+      warnings: [],
+      items: broken,
+      ignoredCount: 0,
+      original: '원문',
+    };
+    const prompt = `머리말\n[고칠 곳] ${'x'.repeat(31_000)}\n\n[출력 전 확인]\n확인`;
+    const fitted = fitPromptToLimit(prompt, spec);
+    expect(fitted).not.toContain('NaN');
+    expect(fitted).toContain('깨진 규칙');
+    expect(fitted).toContain('문장 2');
+    expect([...fitted].length).toBeLessThanOrEqual(PROMPT_CHAR_MAX);
   });
 });
