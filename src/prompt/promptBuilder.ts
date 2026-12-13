@@ -128,16 +128,18 @@ export function fixItemsFrom(result: AnalysisResult, ignored: ReadonlySet<string
     for (const group of spanGroups(spans)) {
       const labels: string[] = [];
       const prescriptions: string[] = [];
+      const expressions: string[] = [];
       for (const span of group.members) {
         const label = `${span.ruleId} ${span.name}`;
         if (!labels.includes(label)) labels.push(label);
         const prescription = span.prescription.trim();
         if (prescription !== '' && !prescriptions.includes(prescription)) prescriptions.push(prescription);
+        if (!expressions.includes(span.text)) expressions.push(span.text);
       }
       items.push({
         sentence: sentence.index,
         sentenceText: sentence.text,
-        expression: group.leader.text,
+        expression: expressions.join(' / '),
         ruleId: group.leader.ruleId,
         ruleName: labels.join(' · '),
         prescriptions,
