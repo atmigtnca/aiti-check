@@ -10,6 +10,29 @@ const percent = (rate: number): string => `${Math.round(rate * 100)}%`;
 const DIGEST_NUMBER = /\d+(?:[.,]\d+)*/g;
 const DIGEST_QUOTE = /"([^"\n]+)"|“([^”\n]+)”|‘([^’\n]+)’|「([^」\n]+)」|『([^』\n]+)』/g;
 
+const PAIRED_KINDS: Record<string, true> = { '시간': true, '방향': true, '계절': true };
+const NUMBER_TOKEN = /[0-9일이삼사오육칠팔구십백천만억조]/;
+const TOKEN_EDGE = /^["“‘「『(]+|["”’」』).,!?]+$/gu;
+const SURPLUS_TOKEN_MAX = 3;
+
+function sentenceTokens(text: string): string[] {
+  return text
+    .split(/\s+/)
+    .filter((token) => token !== '')
+    .map((token) => token.replace(TOKEN_EDGE, ''))
+    .filter((token) => token !== '');
+}
+
+function surplusTokens(before: string, after: string): string[] {
+  const beforeTokens = sentenceTokens(before);
+  return sentenceTokens(after).filter((token) => {
+    const at = beforeTokens.indexOf(token);
+    if (at < 0) return true;
+    beforeTokens.splice(at, 1);
+    return false;
+  });
+}
+
 function surplusValues(kind: MeaningChange['kind'], before: string, after: string): string[] {
   const extract =
     kind === '숫자'
@@ -17,18 +40,24 @@ function surplusValues(kind: MeaningChange['kind'], before: string, after: strin
       : kind === '인용'
         ? (text: string) => [...text.matchAll(DIGEST_QUOTE)].map((match) => match.slice(1).find((group) => group !== undefined)!)
         : null;
-  if (extract === null) return [];
-  const beforeValues = extract(before);
-  return extract(after).filter((value) => {
-    const at = beforeValues.indexOf(value);
-    if (at < 0) return true;
-    beforeValues.splice(at, 1);
-    return false;
-  });
+  if (extract !== null) {
+    const beforeValues = extract(before);
+    const surplus = extract(after).filter((value) => {
+      const at = beforeValues.indexOf(value);
+      if (at < 0) return true;
+      beforeValues.splice(at, 1);
+      return false;
+    });
+    if (surplus.length > 0 || kind !== '숫자') return surplus;
+    return surplusTokens(before, after).filter((token) => NUMBER_TOKEN.test(token)).slice(0, SURPLUS_TOKEN_MAX);
+  }
+  if (PAIRED_KINDS[kind]) return surplusTokens(before, after).slice(0, SURPLUS_TOKEN_MAX);
+  return [];
 }
 
 function meaningChangeLabel(change: MeaningChange): string {
-  const base = `${change.kind} "${change.original}"`;
+  const original = change.kind === '숫자' ? change.original.replace(/,/g, '') : change.original;
+  const base = `${change.kind} "${original}"`;
   if (change.sentence === undefined) return base;
   const revised = surplusValues(change.kind, change.sentence.before, change.sentence.after ?? '');
   const head =

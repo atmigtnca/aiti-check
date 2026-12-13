@@ -252,6 +252,32 @@ describe('전후 비교 복사문', () => {
     expect(digest).toContain('인용 "성장했다" → "후퇴했다"');
   });
 
+  it('방향이 바뀌면 원래 방향과 바뀐 방향을 함께 적는다', () => {
+    const digest = compareDigest(compare('바람은 북쪽에서 분다. 하늘이 맑다.', '바람은 남쪽에서 분다. 하늘이 맑다.'));
+    expect(digest).toContain('방향 "북쪽" → "남쪽에서"');
+  });
+
+  it('계절과 시간이 바뀌면 바뀐 낱말을 함께 적는다', () => {
+    expect(compareDigest(compare('봄에 꽃이 핀다. 바람이 분다.', '가을에 꽃이 핀다. 바람이 분다.'))).toContain('계절 "봄" → "가을에"');
+    expect(compareDigest(compare('아침에 일어나 운동한다. 바람이 분다.', '저녁에 일어나 운동한다. 바람이 분다.'))).toContain('시간 "아침" → "저녁에"');
+  });
+
+  it('한글 숫자가 바뀌면 바뀐 한글 숫자를 함께 적는다', () => {
+    const digest = compareDigest(compare('예산은 삼백만 원이었다. 바람이 분다.', '예산은 사백만 원이었다. 바람이 분다.'));
+    expect(digest).toContain('숫자 "삼백만" → "사백만"');
+  });
+
+  it('숫자 표기가 바뀌고 값도 다르면 바뀐 값을 함께 적는다', () => {
+    expect(compareDigest(compare('모인 사람은 300명이었다. 바람이 분다.', '모인 사람은 사백 명이었다. 바람이 분다.'))).toContain('숫자 "300" → "사백"');
+    expect(compareDigest(compare('모인 사람은 삼백 명이었다. 바람이 분다.', '모인 사람은 400명이었다. 바람이 분다.'))).toContain('숫자 "삼백" → "400"');
+  });
+
+  it('천 단위 콤마는 원래 값과 바뀐 값을 모두 콤마 없이 적는다', () => {
+    const digest = compareDigest(compare('예산은 1,234원이었다. 바람이 분다.', '예산은 1,235원이었다. 바람이 분다.'));
+    expect(digest).toContain('숫자 "1234" → "1235"');
+    expect(digest).not.toContain('1,234');
+  });
+
   it('숫자가 있던 문장이 없어지면 문장 없어짐을 함께 적는다', () => {
     const digest = compareDigest(compare('예산은 2024년에 확정됐다. 바람이 분다. 하늘이 맑다.', '바람이 분다. 하늘이 맑다.'));
     expect(digest).toContain('숫자 "2024"');
