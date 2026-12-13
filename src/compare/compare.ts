@@ -185,6 +185,80 @@ function textSimilarity(a: string, b: string): number {
   return shared / Math.max(left.size, right.size);
 }
 
+const SENTENCE_SPLIT = /(?<=[.!?])\s+/;
+
+interface AntonymSet {
+  readonly up: RegExp;
+  readonly down: RegExp;
+  readonly upLabel: string;
+  readonly downLabel: string;
+}
+
+const ANTONYM_SETS: readonly AntonymSet[] = [
+  {
+    up: /늘었|늘어|늘리|늘고|늘어난|증가|확대|상승|올랐|올라|오르/,
+    down: /줄었|줄어|줄이|줄고|줄어든|감소|축소|하락|내렸|내려|내리/,
+    upLabel: '늘었다',
+    downLabel: '줄었다',
+  },
+  {
+    up: /높았|높아|높은|높다|높이|최대|최고/,
+    down: /낮았|낮아|낮은|낮다|낮추|최소|최저/,
+    upLabel: '높았다',
+    downLabel: '낮았다',
+  },
+  {
+    up: /빠르|빨랐|빨라|빠른/,
+    down: /느리|느렸|느려|느린/,
+    upLabel: '빠르다',
+    downLabel: '느리다',
+  },
+  {
+    up: /좋아졌|좋아지|개선|향상/,
+    down: /나빠졌|나빠지|악화|퇴보/,
+    upLabel: '좋아졌다',
+    downLabel: '나빠졌다',
+  },
+];
+
+const ANTONYM_SIMILARITY = 0.5;
+const ANTONYM_MIN_GRAMS = 4;
+
+function containmentSimilarity(a: string, b: string): number {
+  const left = bigrams(a);
+  const right = bigrams(b);
+  const shorter = Math.min(left.size, right.size);
+  if (shorter < ANTONYM_MIN_GRAMS) return 0;
+  let shared = 0;
+  for (const gram of left) if (right.has(gram)) shared += 1;
+  return shared / shorter;
+}
+
+function antonymDirection(before: string, after: string): string | null {
+  for (const set of ANTONYM_SETS) {
+    const beforeUp = set.up.test(before);
+    const beforeDown = set.down.test(before);
+    const afterUp = set.up.test(after);
+    const afterDown = set.down.test(after);
+    if (beforeUp && !beforeDown && afterDown && !afterUp) return `${set.upLabel} → ${set.downLabel}`;
+    if (beforeDown && !beforeUp && afterUp && !afterDown) return `${set.downLabel} → ${set.upLabel}`;
+  }
+  return null;
+}
+
+function antonymFlip(before: string, after: string): { label: string; index: number } | null {
+  const left = before.split(SENTENCE_SPLIT);
+  const right = after.split(SENTENCE_SPLIT);
+  for (let index = 0; index < left.length; index += 1) {
+    const other = right[index];
+    if (other === undefined) break;
+    if (containmentSimilarity(left[index], other) < ANTONYM_SIMILARITY) continue;
+    const label = antonymDirection(left[index], other);
+    if (label) return { label, index };
+  }
+  return null;
+}
+
 const TRAILING_PARTICLES = /[지하가이를도은는들을에로]$/;
 
 function cueStems(text: string): string[] {
@@ -199,8 +273,8 @@ function cueStems(text: string): string[] {
 const INVERTED_PAIR_SIMILARITY = 0.6;
 
 function hasInvertedPair(before: string, after: string): boolean {
-  const left = before.split(/(?<=[.!?])\s+/);
-  const right = after.split(/(?<=[.!?])\s+/);
+  const left = before.split(SENTENCE_SPLIT);
+  const right = after.split(SENTENCE_SPLIT);
   return left.some((sentence, index) => {
     const other = right[index];
     if (other === undefined) return false;
@@ -243,6 +317,8 @@ export function detectMeaningLoss(before: string, after: string): MeaningChange[
   if (beforeCues !== afterCues && hasInvertedPair(before, after)) {
     out.push({ kind: '부정', original: `${beforeCues}곳 → ${afterCues}곳` });
   }
+  const flip = antonymFlip(before, after);
+  if (flip) out.push({ kind: '부정', original: flip.label });
   return out;
 }
 
@@ -261,7 +337,10 @@ function locateSentence(before: AnalysisResult, after: AnalysisResult, change: M
   const afterSentences = after.doc.sentences();
   const position =
     change.kind === '부정'
-      ? sentences.findIndex((sentence, index) => negationCueCount(sentence.text) !== negationCueCount(afterSentences[index]?.text ?? ''))
+      ? sentences.findIndex((sentence, index) => {
+          const other = afterSentences[index]?.text ?? '';
+          return negationCueCount(sentence.text) !== negationCueCount(other) || antonymDirection(sentence.text, other) !== null;
+        })
       : sentences.findIndex((sentence) => sentence.text.includes(change.original));
   if (position < 0) return change;
   const target = sentences[position];
