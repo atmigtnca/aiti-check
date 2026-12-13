@@ -30,8 +30,8 @@ describe('논문 연결어미 쉼표 심각도 강등', () => {
     expect(hits.every((s) => s.weight === 1)).toBe(true);
   });
 
-  it('보고서에서는 세 번이면 S3으로 가볍게 세고 여섯 번이면 S1으로 센다', () => {
-    expect(c11('보고서', THREE).every((s) => s.severity === 'S3')).toBe(true);
+  it('보고서에서는 세 번이면 세지 않고 여섯 번이면 S1으로 센다', () => {
+    expect(c11('보고서', THREE)).toHaveLength(0);
     expect(c11('보고서', SIX).every((s) => s.severity === 'S1')).toBe(true);
   });
 

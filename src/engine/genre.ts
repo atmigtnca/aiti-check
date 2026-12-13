@@ -12,7 +12,6 @@ export interface Thresholds {
   patternMinCount: Record<string, number>;
   patternFirstHitSkip: Record<string, number>;
   patternSeverityStepDown: Record<string, number>;
-  patternSeverityStepDownWhenAtMost: Record<string, { atMost: number; steps: number }>;
   patternSeverityCap: Record<string, Severity>;
   commaSentenceRatio: number;
   connectiveCommaRatio: number;
@@ -33,7 +32,6 @@ const BASE_THRESHOLDS: Thresholds = {
   patternMinCount: {},
   patternFirstHitSkip: {},
   patternSeverityStepDown: {},
-  patternSeverityStepDownWhenAtMost: {},
   patternSeverityCap: {},
   commaSentenceRatio: 0.65,
   connectiveCommaRatio: 0.2,
@@ -69,7 +67,7 @@ export class ReportKit implements GenreKit {
     return new SkipListPolicy('보고서', []);
   }
   createThresholds(): Thresholds {
-    return { ...BASE_THRESHOLDS, patternMinCount: { 'D-2': 2, 'A-26': 2 }, patternSeverityStepDownWhenAtMost: { 'C-11': { atMost: 4, steps: 1 } }, sameEndingRun: 7 };
+    return { ...BASE_THRESHOLDS, patternMinCount: { 'D-2': 2, 'A-26': 2, 'C-11': 5 }, sameEndingRun: 7 };
   }
 }
 
