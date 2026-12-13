@@ -168,6 +168,18 @@ describe('마크다운 본문 경계', () => {
     expect(analyze('첫 문장입니다.<br />둘째 문장입니다.').doc.prose()).toBe('첫 문장입니다. 둘째 문장입니다.');
   });
 
+  it('각주 참조와 각주 정의는 본문 글자에 넣지 않는다', () => {
+    const text = '첫 문장입니다.[^1] 둘째 문장입니다.\n\n[^1]: 각주 설명입니다.';
+    const result = analyze(text);
+    expect(result.doc.proseSentences().map((sentence) => sentence.visible)).toEqual(['첫 문장입니다.', '둘째 문장입니다.']);
+    expect(result.bodyChars).toBe('첫문장입니다.둘째문장입니다.'.length);
+  });
+
+  it('각주 참조가 붙은 문장도 같은 종결어미 연속을 이어서 센다', () => {
+    const text = '첫 단계입니다.[^1] 둘째 단계입니다.[^2] 셋째 단계입니다.[^3] 넷째 단계입니다.[^4]';
+    expect(analyze(text).warnings.map((warning) => warning.id)).toContain('M-SAME-ENDING');
+  });
+
   it('표 행과 머리말은 본문에서 뺀다', () => {
     const table = '| 항목 | 값 |\n| --- | --- |\n| 코드 | 10 |';
     expect(analyze(table).doc.prose()).toBe('');

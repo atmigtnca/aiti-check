@@ -130,7 +130,8 @@ function countTextChars(text: string): number {
 
 const PARAGRAPH_BREAK = /\n[ ]*\n+/g;
 const CLOSING_MARKS = '"\'\u201d\u2019)\\]\u300d\u300f\u3009\u300b\u3015\u3011\u00bb\u203a\uff5d\uff02';
-const SENTENCE_BREAK = new RegExp(`[.?!\u2026]+[${CLOSING_MARKS}]*(?=\\s|$)|\\n|[\u3002\uff01\uff1f\uff61]+[${CLOSING_MARKS}]*`, 'g');
+const FOOTNOTE_REF = '\\[\\^[^\\]\\n]{1,60}\\]';
+const SENTENCE_BREAK = new RegExp(`[.?!\u2026]+(?:[${CLOSING_MARKS}]|${FOOTNOTE_REF})*(?=\\s|$)|\\n|[\u3002\uff01\uff1f\uff61]+(?:[${CLOSING_MARKS}]|${FOOTNOTE_REF})*`, 'g');
 const CJK_TERMINALS = /^[\u3002\uff01\uff1f\uff61]/;
 const INITIALISM_TAIL = /[A-Za-z](?:\.[A-Za-z])+\.$/;
 const LIST_MARKER_TAIL = /(?:^|\s)\d{1,3}\.$/;
