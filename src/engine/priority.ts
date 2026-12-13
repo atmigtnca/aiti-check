@@ -17,6 +17,7 @@ export interface PrioritySentence {
   hits: number;
   text: string;
   items: PriorityItem[];
+  ignoredCount: number;
 }
 
 export const PRIORITY_LIMIT = 3;
@@ -29,7 +30,8 @@ export function prioritySentences(
   const bySentence = new Map<number, PrioritySentence>();
   const seenItems = new Set<string>();
   for (const sentence of result.doc.sentences()) {
-    const live = sentence.spans().filter((span) => !ignored.has(spanKey(span)));
+    const all = sentence.spans();
+    const live = all.filter((span) => !ignored.has(spanKey(span)));
     const places = distinctSpans(live);
     if (places.length === 0) continue;
     const rules: string[] = [];
@@ -48,6 +50,7 @@ export function prioritySentences(
       hits: places.length,
       text: sentence.text,
       items,
+      ignoredCount: all.length - live.length,
     });
   }
   return [...bySentence.values()]

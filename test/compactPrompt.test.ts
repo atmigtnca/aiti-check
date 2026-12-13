@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { analyze } from '../src/engine/pipeline';
 import { PROMPT_CHAR_MAX } from '../src/prompt/compactPrompt';
-import { fixItemsFrom } from '../src/prompt/promptBuilder';
+import { fixItemsFrom, spanKey } from '../src/prompt/promptBuilder';
 import { rewritePrompt } from '../src/prompt/rewritePrompt';
 
 const PARAGRAPH =
@@ -40,6 +40,13 @@ describe('긴 글의 고쳐 쓰기 프롬프트 길이', () => {
     const prompt = rewritePrompt(analyze(text, '일반'));
     expect(prompt.length).toBeLessThanOrEqual(PROMPT_CHAR_MAX);
     expect(prompt.endsWith(analyze(text, '일반').text)).toBe(true);
+  });
+
+  it('길이 제한으로 묶어도 무시한 지적 수가 머리말에 남는다', () => {
+    const ignored = new Set(result.spans.slice(0, 3).map(spanKey));
+    const compact = rewritePrompt(result, { ignored });
+    expect(compact.length).toBeLessThanOrEqual(PROMPT_CHAR_MAX);
+    expect(compact).toContain('무시로 뺀 지적 3개');
   });
 
   it('묶어도 원문·보존 규칙·출력 전 확인은 그대로 남는다', () => {

@@ -104,6 +104,7 @@ export class PromptExport extends ExportTemplate<RewritePrompt, FixGroup> {
       ...p.preserveRules.map((r) => `- ${r}`),
       ...protectedFactLines(p.original),
       ...warnings,
+      ...(p.ignoredCount > 0 ? [`무시로 뺀 지적 ${p.ignoredCount}개는 이 프롬프트에서 빠졌습니다. 고치지 않습니다.`] : []),
       p.items.length
         ? [
             `[고칠 곳] 문장 ${groups.length}곳 · 표현 ${p.items.length}개 · 감점 ${points}점. 번호 순서대로 작업합니다.`,

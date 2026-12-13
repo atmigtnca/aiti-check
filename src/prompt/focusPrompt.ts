@@ -6,6 +6,7 @@ import { protectedFactLines } from './protectedFacts';
 export interface FocusPromptInput {
   sentence: string;
   items: readonly PriorityItem[];
+  ignoredCount?: number;
   target?: Target;
   intensity?: Intensity;
 }
@@ -17,7 +18,7 @@ const KEEP_RULES = [
   '고친 문장에 다른 AI 티 표현을 새로 넣지 않습니다.',
 ];
 
-export function focusPrompt({ sentence, items, target = 'ChatGPT', intensity = '보통' }: FocusPromptInput): string {
+export function focusPrompt({ sentence, items, ignoredCount = 0, target = 'ChatGPT', intensity = '보통' }: FocusPromptInput): string {
   return [
     TARGET_FRAMES[target].head,
     `강도: ${intensity}. ${INTENSITY_LINE[intensity]}`,
@@ -27,6 +28,7 @@ export function focusPrompt({ sentence, items, target = 'ChatGPT', intensity = '
     ...protectedFactLines(sentence, '이 문장의'),
     '[고칠 곳]',
     ...items.map((item) => `- "${item.expression}" (${item.ruleId} ${item.ruleName}): ${item.prescription}`),
+    ...(ignoredCount > 0 ? [`무시로 뺀 지적 ${ignoredCount}개는 이 문장에서 다루지 않습니다.`] : []),
     '[문장]',
     sentence.trim(),
     '[출력]',
@@ -36,14 +38,14 @@ export function focusPrompt({ sentence, items, target = 'ChatGPT', intensity = '
 }
 
 export function focusPrompts(
-  sentences: readonly Pick<PrioritySentence, 'number' | 'text' | 'items'>[],
+  sentences: readonly (Pick<PrioritySentence, 'number' | 'text' | 'items'> & { ignoredCount?: number })[],
   target: Target,
   intensity: Intensity,
 ): Map<number, string> {
   return new Map(
     sentences.map((sentence) => [
       sentence.number,
-      focusPrompt({ sentence: sentence.text, items: sentence.items, target, intensity }),
+      focusPrompt({ sentence: sentence.text, items: sentence.items, ignoredCount: sentence.ignoredCount, target, intensity }),
     ]),
   );
 }
