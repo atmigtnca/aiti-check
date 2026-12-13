@@ -360,3 +360,53 @@ describe('새로 생긴 숫자와 인용도 의미 변경으로 짚는다', () =
     ]);
   });
 });
+
+describe('시간 단어는 짝 문장에서 맞댄다', () => {
+  it('요일이 바뀌면 원래 요일을 짚는다', () => {
+    const c = compare('회의는 월요일에 열린다. 자료는 준비됐다.', '회의는 화요일에 열린다. 자료는 준비됐다.');
+    expect(c.meaningChanges).toEqual([
+      {
+        kind: '시간',
+        original: '월요일',
+        sentence: { index: 1, before: '회의는 월요일에 열린다.', after: '회의는 화요일에 열린다.' },
+      },
+    ]);
+    expect(c.improved).toBe(false);
+  });
+
+  it('오전과 오후가 바뀌면 같은 숫자여도 짚는다', () => {
+    expect(detectMeaningLoss('회의는 오전 9시에 시작한다. 자료는 준비됐다.', '회의는 오후 9시에 시작한다. 자료는 준비됐다.')).toEqual([
+      { kind: '시간', original: '오전' },
+    ]);
+  });
+
+  it('어제가 내일로 바뀌면 짚는다', () => {
+    expect(detectMeaningLoss('보고서는 어제 냈다. 오늘도 바쁘다.', '보고서는 내일 낼 예정이다. 오늘도 바쁘다.')).toContainEqual({
+      kind: '시간',
+      original: '어제',
+    });
+  });
+
+  it('같은 요일이 다른 문장으로 옮겨 가기만 하면 짚지 않는다', () => {
+    expect(detectMeaningLoss('회의는 월요일에 열린다. 자료는 준비됐다.', '자료는 준비됐다. 회의는 월요일에 열린다.')).toEqual([]);
+  });
+
+  it('인용 안 요일이 바뀌면 시간으로 두 번 짚지 않고 인용으로만 짚는다', () => {
+    expect(detectMeaningLoss('그는 "월요일에 온다"고 했다.', '그는 "화요일에 온다"고 했다.')).toEqual([
+      { kind: '인용', original: '월요일에 온다' },
+    ]);
+  });
+
+  it('짝 문장에 요일이 새로 생기면 그 요일을 짚는다', () => {
+    const changes = detectMeaningLoss('회의는 다음 주에 열린다. 자료는 준비됐다.', '회의는 다음 주 월요일에 열린다. 자료는 준비됐다.');
+    expect(changes).toEqual([{ kind: '시간', original: '월요일' }]);
+  });
+
+  it('한 문장에 요일이 둘 있는데 하나만 바뀌면 그 요일만 짚는다', () => {
+    const changes = detectMeaningLoss(
+      '그는 월요일에 보고하고 금요일에 마감했다.',
+      '그는 화요일에 보고하고 금요일에 마감했다.',
+    );
+    expect(changes).toEqual([{ kind: '시간', original: '월요일' }]);
+  });
+});
