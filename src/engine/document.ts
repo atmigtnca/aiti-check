@@ -198,6 +198,21 @@ function keepsSentenceGoing(body: string, matched: string, matchStart: number, m
   return closingAt !== undefined && closingAt >= matchEnd;
 }
 
+function startsInsideHidden(hidden: readonly MarkupRange[], offset: number): boolean {
+  let low = 0;
+  let high = hidden.length - 1;
+  let candidate: MarkupRange | undefined;
+  while (low <= high) {
+    const mid = (low + high) >> 1;
+    const range = hidden[mid];
+    if (range.start <= offset) {
+      candidate = range;
+      low = mid + 1;
+    } else high = mid - 1;
+  }
+  return candidate !== undefined && offset < candidate.end;
+}
+
 function htmlTagStartsAt(hidden: readonly MarkupRange[], offset: number): boolean {
   let low = 0;
   let high = hidden.length - 1;
@@ -254,6 +269,7 @@ export function buildDocument(text: string): DocumentNode {
       scanned = end;
       if (m[0][0] === '\n' && softWrapped(body, m.index)) continue;
       if (m[0][0] === '\n') open.length = 0;
+      if (m[0][0] !== '\n' && startsInsideHidden(hidden, pStart + m.index)) continue;
       if (keepsSentenceGoing(body, m[0], m.index, end, open, last)) continue;
       if (m[0][0] !== '\n' && body[end] === '<' && !htmlTagStartsAt(hidden, pStart + end)) continue;
       pushSentence(s, end);
