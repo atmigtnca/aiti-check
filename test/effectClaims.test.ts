@@ -43,6 +43,16 @@ describe('효능·정의 단정 패턴', () => {
     ]);
   });
 
+  it('할 수 있다로 쓴 절차 안내는 가능형으로 짚지 않는다', () => {
+    expect(effectClaims('온라인을 통해 무료로 참석할 수 있다')).toEqual([]);
+    expect(effectClaims('채널을 통해서 영상으로 직접 확인 할 수 있다')).toEqual([]);
+  });
+
+  it('이끌다로 쓴 사실 보고와 요구는 효능 단정으로 짚지 않는다', () => {
+    expect(effectClaims('농축수산물 가격이 전체적인 물가 상승을 이끌었다')).toEqual([]);
+    expect(effectClaims('국회가 소통을 통해서 합의를 이끌어 내야합니다')).toEqual([]);
+  });
+
   it('중요성이 더 커진다고만 말하는 문장을 짚는다', () => {
     expect(effectClaims('교사의 역할은 더욱 중요해질 것입니다')).toEqual(['E-17:역할은 더욱 중요해질']);
     expect(effectClaims('회의에서 중요한 결정을 미뤘다')).toEqual([]);
