@@ -9,7 +9,7 @@ describe('전후 비교 요약 표', () => {
   it('점수·등급·걸린 곳·문서 경고를 원문·고친 글·변화로 적는다', () => {
     const comparison = compare(BEFORE, CLEAN, '일반');
     const rows = comparisonSummary(comparison);
-    expect(rows.map((row) => row.label)).toEqual(['점수(100자당)', '등급', '걸린 곳', '문서 경고']);
+    expect(rows.map((row) => row.label)).toEqual(['점수(100자당)', '등급', '걸린 곳', '문서 경고', '본문 글자 수', '문장 수']);
     expect(rows[0]).toMatchObject({
       before: `${comparison.before.score.per100}`,
       after: `${comparison.after.score.per100}`,
@@ -20,6 +20,31 @@ describe('전후 비교 요약 표', () => {
       after: `${comparison.after.spans.length}개`,
       change: `${comparison.after.spans.length - comparison.before.spans.length}개`,
     });
+  });
+
+  it('본문 글자 수와 문장 수를 원문·고친 글 값과 변화로 함께 적는다', () => {
+    const comparison = compare(BEFORE, CLEAN, '일반');
+    const rows = comparisonSummary(comparison);
+    expect(rows[4]).toMatchObject({
+      label: '본문 글자 수',
+      before: `${comparison.before.doc.bodyChars()}자`,
+      after: `${comparison.after.doc.bodyChars()}자`,
+      change: `${comparison.after.doc.bodyChars() - comparison.before.doc.bodyChars()}자`,
+      tone: 'same',
+    });
+    expect(rows[5]).toMatchObject({
+      label: '문장 수',
+      before: '3개',
+      after: '3개',
+      change: '0개',
+      tone: 'same',
+    });
+  });
+
+  it('AI가 글을 크게 줄이면 줄어든 글자 수를 음수로 적는다', () => {
+    const rows = comparisonSummary(compare('첫 문장입니다. 둘째 문장입니다. 셋째 문장입니다.', '첫 문장입니다.', '일반'));
+    expect(rows[4].change.startsWith('-')).toBe(true);
+    expect(rows[5]).toMatchObject({ before: '3개', after: '1개', change: '-2개' });
   });
 
   it('등급이 바뀌면 바뀜, 점수가 줄면 좋아진 쪽으로 적는다', () => {
