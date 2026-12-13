@@ -10,6 +10,7 @@ export interface ExclusionPolicy {
 
 export interface Thresholds {
   patternMinCount: Record<string, number>;
+  patternFirstHitSkip: Record<string, number>;
   patternSeverityStepDown: Record<string, number>;
   patternSeverityStepDownWhenAtMost: Record<string, { atMost: number; steps: number }>;
   patternSeverityCap: Record<string, Severity>;
@@ -30,6 +31,7 @@ export interface GenreKit {
 
 const BASE_THRESHOLDS: Thresholds = {
   patternMinCount: {},
+  patternFirstHitSkip: {},
   patternSeverityStepDown: {},
   patternSeverityStepDownWhenAtMost: {},
   patternSeverityCap: {},
@@ -117,7 +119,7 @@ export class MailKit implements GenreKit {
     return new SkipListPolicy('메일', MAIL_CONVENTIONAL_SKIPS);
   }
   createThresholds(): Thresholds {
-    return { ...BASE_THRESHOLDS, patternMinCount: { 'A-26': 2, 'F-5': 5 }, patternSeverityCap: { 'C-11': 'S2' }, commaSentenceRatio: 0.7, sameEndingRun: 6 };
+    return { ...BASE_THRESHOLDS, patternMinCount: { 'A-26': 2, 'F-5': 5 }, patternFirstHitSkip: { 'C-11': 1 }, patternSeverityCap: { 'C-11': 'S2' }, commaSentenceRatio: 0.7, sameEndingRun: 6 };
   }
 }
 

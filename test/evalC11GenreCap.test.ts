@@ -17,9 +17,9 @@ describe('일반·메일 연결어미 쉼표 심각도 상한', () => {
     expect(hits.every((s) => s.weight === 2)).toBe(true);
   });
 
-  it('메일에서는 여덟 번이어도 S2로 센다', () => {
+  it('메일에서는 여덟 번이어도 첫 적중을 빼고 일곱 번을 S2로 센다', () => {
     const hits = c11('메일', EIGHT);
-    expect(hits).toHaveLength(8);
+    expect(hits).toHaveLength(7);
     expect(hits.every((s) => s.severity === 'S2')).toBe(true);
     expect(hits.every((s) => s.weight === 2)).toBe(true);
   });
