@@ -148,7 +148,7 @@ test('검사 규칙을 종류와 장르로 찾아본다', async ({ page, context
   await expect(page.getByRole('button', { name: '남은 규칙 235개 더 보기' })).toBeVisible();
   await page.getByRole('button', { name: '처방 복사' }).first().click();
   await expect(page.getByText('규칙 처방을 복사했습니다.')).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('한 문단에 3회 이상');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('한 문단에 5회 이상');
 
   await page.getByLabel('규칙 찾기').fill('잠재력');
   await expect(page.locator('.rule-list li')).toHaveCount(1);
