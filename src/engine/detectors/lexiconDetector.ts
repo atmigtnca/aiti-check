@@ -1,17 +1,29 @@
 import { occurrencesEnough } from '../rules/occurrenceScope';
 import { spanWeight } from '../score';
-import type { Rule } from '../types';
-import { type DetectContext, type Detector, type DetectorOutput, matchSpan } from './detector';
+import type { Rule, Span } from '../types';
+import { type DetectContext, type Detector, type DetectorOutput, matchSpan, usableMatches } from './detector';
 
 export class LexiconDetector implements Detector {
   readonly name = 'lexicon';
   constructor(private readonly rules: Rule[]) {}
 
   detect(ctx: DetectContext): DetectorOutput {
-    const spans = this.rules.flatMap((rule) => {
-      const matches = occurrencesEnough(rule.id, rule.find(ctx.doc.matchText), ctx.doc.matchText, ctx.genre);
-      return matches.map((m) => matchSpan(rule, m.start, m.end, ctx, spanWeight({ source: 'lexicon', tier: rule.tier })));
-    });
+    const spans: Span[] = [];
+    for (const rule of Array.isArray(this.rules) ? this.rules : []) {
+      try {
+        const found = usableMatches(rule, ctx.doc.matchText);
+        if (found.length === 0) continue;
+        const matches = occurrencesEnough(rule.id, found, ctx.doc.matchText, ctx.genre);
+        for (const match of matches) {
+          try {
+            spans.push(matchSpan(rule, match.start, match.end, ctx, spanWeight({ source: 'lexicon', tier: rule.tier })));
+          } catch {
+          }
+        }
+      } catch {
+        continue;
+      }
+    }
     return { spans, warnings: [] };
   }
 }
