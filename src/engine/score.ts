@@ -8,6 +8,7 @@ export const WEIGHTS = {
   S3: 1,
   change: 2,
   conditional: 1,
+  strong: 3,
 } as const;
 
 export const GRADE_LIMITS = { low: 1, mid: 3 } as const;

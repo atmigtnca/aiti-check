@@ -33,8 +33,8 @@ const MIN_OCCURRENCES: Readonly<Record<string, number>> = {
 };
 
 const TIER_OVERRIDES: Readonly<Record<string, LexiconTier>> = {
-  'INJ-09': 'change',
-  'X-15': 'change',
+  'INJ-09': 'strong',
+  'X-15': 'strong',
 };
 
 export class LexiconRuleAdapter {
