@@ -17,16 +17,20 @@ export function allowDraftExitSave(): void {
 }
 
 export function saveDraftNow(store: Pick<AnalysisStore, 'getState'>, storage: DraftStorage): boolean {
-  const state = store.getState();
-  const ignored = state.ignoredSourceText === state.text ? [...state.ignored] : [];
-  return writeDraft(storage, {
-    text: state.text,
-    genre: state.genre,
-    revised: state.revised,
-    ignored,
-    target: state.target,
-    intensity: state.intensity,
-  });
+  try {
+    const state = store.getState();
+    const ignored = state.ignoredSourceText === state.text ? [...state.ignored] : [];
+    return writeDraft(storage, {
+      text: state.text,
+      genre: state.genre,
+      revised: state.revised,
+      ignored,
+      target: state.target,
+      intensity: state.intensity,
+    });
+  } catch {
+    return false;
+  }
 }
 
 export function saveDraftOnExit(
@@ -40,12 +44,32 @@ export function saveDraftOnExit(
     if (!exitSaveSuppressed) saveDraftNow(store, storage);
   };
   const persistWhenHidden = () => {
-    if (isHidden()) persist();
+    let hidden = false;
+    try {
+      hidden = typeof isHidden === 'function' && isHidden();
+    } catch {
+      hidden = false;
+    }
+    if (hidden) persist();
   };
-  windowTarget.addEventListener('pagehide', persist);
-  documentTarget.addEventListener('visibilitychange', persistWhenHidden);
+  listen(windowTarget, 'pagehide', persist);
+  listen(documentTarget, 'visibilitychange', persistWhenHidden);
   return () => {
-    windowTarget.removeEventListener('pagehide', persist);
-    documentTarget.removeEventListener('visibilitychange', persistWhenHidden);
+    unlisten(windowTarget, 'pagehide', persist);
+    unlisten(documentTarget, 'visibilitychange', persistWhenHidden);
   };
+}
+
+function listen(target: LifecycleTarget, type: string, listener: () => void): void {
+  try {
+    target.addEventListener(type, listener);
+  } catch {
+  }
+}
+
+function unlisten(target: LifecycleTarget, type: string, listener: () => void): void {
+  try {
+    target.removeEventListener(type, listener);
+  } catch {
+  }
 }
