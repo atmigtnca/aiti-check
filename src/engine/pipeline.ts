@@ -2,6 +2,7 @@ import { DocumentNode, buildDocument } from './document';
 import { AbstractAssertionDetector } from './detectors/abstractionDetector';
 import type { Detector } from './detectors/detector';
 import { LexiconDetector } from './detectors/lexiconDetector';
+import { MailFormulaDetector } from './detectors/mailFormulaDetector';
 import { MetaDiscourseDetector } from './detectors/metaDetector';
 import { MetricDetector } from './detectors/metricDetector';
 import { PatternDetector } from './detectors/patternDetector';
@@ -167,6 +168,7 @@ export function defaultDetectors(): Detector[] {
     new MetricDetector(),
     new MetaDiscourseDetector(),
     new AbstractAssertionDetector(),
+    new MailFormulaDetector(),
   ];
 }
 

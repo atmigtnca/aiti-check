@@ -70,6 +70,8 @@ export const WARNING_ACTIONS: Record<string, string> = {
   'M-META-CLOSE': '마무리 인사나 댓글 부탁 문장을 지우고 마지막 내용 문장으로 끝냅니다. 원문에 없는 사실은 더하지 않습니다.',
   'M-ABSTRACT-ASSERTION':
     '평가로만 끝나는 문장은 주장 하나로 줄이고, 남은 주장에는 원문에 있는 구체적인 사실을 붙입니다. 원문에 없는 숫자·사례는 더하지 않습니다.',
+  'M-MAIL-FORMULA':
+    '인사·감사·요청 문장은 한 번만 남기고, 안내하는 문장에는 일정·수치·담당자 같은 구체적인 정보를 붙입니다. 원문에 없는 사실은 더하지 않습니다.',
 };
 
 const withAction = (warning: DocumentWarning): string => [warning.message, WARNING_ACTIONS[warning.id]].filter(Boolean).join(' ');
