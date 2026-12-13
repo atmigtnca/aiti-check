@@ -59,6 +59,15 @@ describe('문장 하나 고치기 프롬프트', () => {
     const prompt = focusPrompt({ sentence: '오늘은 비가 온다.', items: [] });
     expect(prompt).toContain('[고칠 곳]\n[문장]\n오늘은 비가 온다.');
   });
+
+  it('무시한 지적이 있으면 그 수를 문장 프롬프트에 밝힌다', () => {
+    const prompt = focusPrompt({ sentence: '이 문제에 있어 중요하다.', items: ITEMS.slice(0, 1), ignoredCount: 2 });
+    expect(prompt).toContain('무시로 뺀 지적 2개');
+  });
+
+  it('무시한 지적이 없으면 무시 수를 밝히지 않는다', () => {
+    expect(focusPrompt({ sentence: '이 문제에 있어 중요하다.', items: ITEMS })).not.toContain('무시로 뺀 지적');
+  });
 });
 
 describe('여러 문장의 프롬프트', () => {
@@ -78,6 +87,15 @@ describe('여러 문장의 프롬프트', () => {
     expect(prompts.get(1)).toContain('강도: 가볍게.');
     expect(prompts.get(4)).toContain('"결론적으로" (A-3');
     expect(prompts.get(4)).not.toContain('이 문제에 있어');
+  });
+
+  it('문장별 무시 수를 프롬프트로 넘긴다', () => {
+    const prompts = focusPrompts(
+      [{ number: 1, text: '이 문제에 있어 중요하다.', items: ITEMS.slice(0, 1), ignoredCount: 1 }],
+      'ChatGPT',
+      '보통',
+    );
+    expect(prompts.get(1)).toContain('무시로 뺀 지적 1개');
   });
 
   it('문장이 없으면 빈 목록을 돌려준다', () => {

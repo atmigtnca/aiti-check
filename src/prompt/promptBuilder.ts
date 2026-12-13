@@ -43,6 +43,7 @@ export interface RewritePrompt {
   preserveRules: string[];
   warnings: DocumentWarning[];
   items: FixItem[];
+  ignoredCount: number;
   original: string;
 }
 
@@ -59,6 +60,7 @@ export class PromptBuilder {
   private preserveRules?: string[];
   private warnings?: DocumentWarning[];
   private items?: FixItem[];
+  private ignoredCount?: number;
   private original?: string;
 
   forTarget(target: Target): this {
@@ -85,6 +87,10 @@ export class PromptBuilder {
     this.items = items;
     return this;
   }
+  withIgnoredCount(count: number): this {
+    this.ignoredCount = count;
+    return this;
+  }
   withOriginal(text: string): this {
     this.original = text;
     return this;
@@ -109,6 +115,7 @@ export class PromptBuilder {
       preserveRules: this.preserveRules!,
       warnings: this.warnings ?? [],
       items: this.items!,
+      ignoredCount: this.ignoredCount ?? 0,
       original: this.original!,
     };
   }

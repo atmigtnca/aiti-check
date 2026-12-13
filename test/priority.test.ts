@@ -71,6 +71,17 @@ describe('먼저 고칠 문장', () => {
     expect(prioritySentences(result)).toHaveLength(1);
   });
 
+  it('문장마다 무시한 지적 수를 들고 있다', () => {
+    const result = analyze(TEXT, '일반');
+    const target = result.spans.find((span) => span.text === '설계에 있어서');
+    if (!target) throw new Error('표본에 "설계에 있어서" 지적이 없다');
+    const priorities = prioritySentences(result, new Set([spanKey(target)]), Number.POSITIVE_INFINITY);
+    expect(priorities.length).toBeGreaterThan(0);
+    for (const item of priorities) {
+      expect(item.ignoredCount).toBe(item.text.includes('설계에 있어서') ? 1 : 0);
+    }
+  });
+
   it('걸린 곳이 없으면 빈 목록이고 개수 제한을 지킨다', () => {
     expect(prioritySentences(analyze('오늘은 비가 온다.', '일반'))).toEqual([]);
     const result = analyze(TEXT, '일반');

@@ -28,4 +28,30 @@ describe('분석 결과에서 바로 만드는 프롬프트', () => {
     expect(prompt).toContain('강도: 가볍게');
     expect(prompt).not.toContain(`${span.ruleId} ${span.name}`);
   });
+
+  it('무시한 지적이 있으면 프롬프트에 그 수를 밝힌다', () => {
+    const result = analyze(TEXT, '일반');
+    const ignored = new Set(result.spans.slice(0, 2).map(spanKey));
+    const prompt = rewritePrompt(result, { ignored });
+    expect(prompt).toContain('무시로 뺀 지적 2개');
+    expect(prompt.indexOf('무시로 뺀 지적')).toBeLessThan(prompt.indexOf('[고칠 곳]'));
+  });
+
+  it('무시한 지적이 없으면 무시 수를 밝히지 않는다', () => {
+    const prompt = rewritePrompt(analyze(TEXT, '일반'));
+    expect(prompt).not.toContain('무시로 뺀 지적');
+  });
+
+  it('모두 무시하면 빈 목록 안내와 함께 무시 수를 밝힌다', () => {
+    const result = analyze(TEXT, '일반');
+    const prompt = rewritePrompt(result, { ignored: new Set(result.spans.map(spanKey)) });
+    expect(prompt).toContain('[고칠 곳] 문장별로 표시된 곳이 없습니다.');
+    expect(prompt).toContain(`무시로 뺀 지적 ${result.spans.length}개`);
+  });
+
+  it('분석에 없는 무시 키는 세지 않는다', () => {
+    const result = analyze(TEXT, '일반');
+    const ignored = new Set([spanKey(result.spans[0]), 'X-99:0:1']);
+    expect(rewritePrompt(result, { ignored })).toContain('무시로 뺀 지적 1개');
+  });
 });
