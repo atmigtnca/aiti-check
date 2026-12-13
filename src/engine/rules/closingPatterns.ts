@@ -82,7 +82,7 @@ export const CLOSING_PATTERNS: PatternSpec[] = [
   {
     id: 'A-41',
     name: '"관계자 여러분께" 호명 나열 예식',
-    severity: 'S2',
+    severity: 'S1',
     prescription:
       '"존경하는 국민 여러분, 그리고 관계자 여러분께"처럼 호명만 나열하는 예식으로 시작하지 말고, 누구에게 하는 말인지 밝힌 뒤 바로 할 일을 적는다.',
     regex: '(?:존경하는\\s?국민\\s?여러분,\\s?그리고|관계자\\s?여러분께)',

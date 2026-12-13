@@ -40,8 +40,8 @@ describe('메일 인사말 마무리(A-37)의 예식 갈래', () => {
     expect(spansOf('여러분의 노고에 진심으로 감사드립니다.', '메일', 'A-37')).toHaveLength(0);
   });
 
-  it('옆자리 막연한 예고(A-42)는 종전 무게를 유지함', () => {
+  it('옆자리 막연한 예고(A-42)는 S1으로 셈', () => {
     const hedge = spansOf('이번 개정으로 지원 조건이 달라질 수 있습니다.', '일반', 'A-42');
-    expect(hedge.map((span) => span.severity)).toEqual(['S2']);
+    expect(hedge.map((span) => span.severity)).toEqual(['S1']);
   });
 });
