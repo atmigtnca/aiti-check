@@ -250,7 +250,7 @@ function speechLevelOf(text: string): '존댓말' | '반말' | '섞임' {
   return '섞임';
 }
 
-const NEGATION_CUE = /않|못(?!\s*지\s*않|생|\s*(?:하게|되게)\s*(?:굴|대하|대했|말하|말했|응대|행동하|행동했|대접하|대접했))|아니|없(?!애|앴|앤)/g;
+const NEGATION_CUE = /(?<!못지)않|못(?!\s*지\s*않|생|\s*된\s+(?:말|짓|사람|행동)|\s*할\s+짓|\s*(?:하게|되게)\s*(?:굴|대하|대했|말하|말했|응대|행동하|행동했|대접하|대접했))|아니|없(?!애|앴|앤|어졌|어지|어진|어져)/g;
 
 function negationCueCount(text: string): number {
   return (text.replace(QUOTED, ' ').match(NEGATION_CUE) ?? []).length;
@@ -396,6 +396,18 @@ const ANTONYM_SETS: readonly AntonymSet[] = [
     upLabel: '가까워졌다',
     downLabel: '멀어졌다',
   },
+  {
+    up: /남았|남아|남은|생겼|생겨|있었/,
+    down: /없어졌|없어지|없어진|사라졌|사라지|사라진|잃었|잃어/,
+    upLabel: '남았다',
+    downLabel: '사라졌다',
+  },
+  {
+    up: /얻었|얻어|얻은|얻고|얻다|얻을|얻는|얻게/,
+    down: /잃었|잃어|잃은|잃고|잃다|잃을|잃는|잃게/,
+    upLabel: '얻었다',
+    downLabel: '잃었다',
+  },
 ];
 
 const ANTONYM_SIMILARITY = 0.5;
@@ -456,21 +468,21 @@ function skeletonContainment(before: string, after: string, set: AntonymSet): nu
   return shared / shorter;
 }
 
-function antonymCueMask(text: string): number {
-  let mask = 0;
+function antonymCueMask(text: string): bigint {
+  let mask = 0n;
   ANTONYM_SETS.forEach((set, index) => {
-    if (set.up.test(text)) mask |= 1 << index;
-    if (set.down.test(text)) mask |= 1 << (index + ANTONYM_SETS.length);
+    if (set.up.test(text)) mask |= 1n << BigInt(index);
+    if (set.down.test(text)) mask |= 1n << BigInt(index + ANTONYM_SETS.length);
   });
   return mask;
 }
 
-function antonymCueFlipSet(leftMask: number, rightMask: number): AntonymSet | null {
+function antonymCueFlipSet(leftMask: bigint, rightMask: bigint): AntonymSet | null {
   for (let index = 0; index < ANTONYM_SETS.length; index++) {
-    const leftUp = (leftMask & (1 << index)) !== 0;
-    const leftDown = (leftMask & (1 << (index + ANTONYM_SETS.length))) !== 0;
-    const rightUp = (rightMask & (1 << index)) !== 0;
-    const rightDown = (rightMask & (1 << (index + ANTONYM_SETS.length))) !== 0;
+    const leftUp = (leftMask & (1n << BigInt(index))) !== 0n;
+    const leftDown = (leftMask & (1n << BigInt(index + ANTONYM_SETS.length))) !== 0n;
+    const rightUp = (rightMask & (1n << BigInt(index))) !== 0n;
+    const rightDown = (rightMask & (1n << BigInt(index + ANTONYM_SETS.length))) !== 0n;
     if ((leftUp && !leftDown && rightDown && !rightUp) || (leftDown && !leftUp && rightUp && !rightDown)) {
       return ANTONYM_SETS[index];
     }
@@ -582,7 +594,7 @@ const TRAILING_PARTICLES = /[지하가이를도은는들을에로]$/;
 
 function cueStems(text: string): string[] {
   const plain = text.replace(QUOTED, ' ');
-  return [...plain.matchAll(NEGATION_CUE)].map((match) => {
+  return [...plain.matchAll(new RegExp(NEGATION_CUE.source, 'g'))].map((match) => {
     let head = plain.slice(Math.max(0, match.index! - 8), match.index).replace(/\s/g, '');
     head = head.replace(TRAILING_PARTICLES, '').replace(TRAILING_PARTICLES, '').replace(TRAILING_PARTICLES, '');
     return head.slice(-2);
@@ -590,6 +602,19 @@ function cueStems(text: string): string[] {
 }
 
 const INVERTED_PAIR_SIMILARITY = 0.6;
+const INVERTED_SKELETON_SIMILARITY = 0.5;
+
+function cueSkeletonContainment(before: string, after: string): number {
+  const blank = (text: string): Set<string> =>
+    bigrams(text.replace(QUOTED, ' ').replace(new RegExp(NEGATION_CUE.source, 'g'), ' '));
+  const left = blank(before);
+  const right = blank(after);
+  const shorter = Math.min(left.size, right.size);
+  if (shorter === 0) return 0;
+  let shared = 0;
+  for (const gram of left) if (right.has(gram)) shared += 1;
+  return shared / shorter;
+}
 
 function invertedPairs(matches: readonly SentenceMatch[]): SentenceMatch[] {
   const found: SentenceMatch[] = [];
@@ -600,12 +625,13 @@ function invertedPairs(matches: readonly SentenceMatch[]): SentenceMatch[] {
     if (before === after) continue;
     const key = `${match.beforeIndex}:${match.afterIndex}`;
     if (seen.has(key)) continue;
-    const similar = textSimilarity(match.before, match.after) >= INVERTED_PAIR_SIMILARITY;
     const leftStems = cueStems(match.before);
     const rightStems = cueStems(match.after);
-    const sharesCue = similar || leftStems.some((stem) => stem.length === 2 && match.after.includes(stem)) ||
+    const similar = textSimilarity(match.before, match.after) >= INVERTED_PAIR_SIMILARITY ||
+      cueSkeletonContainment(match.before, match.after) >= INVERTED_SKELETON_SIMILARITY ||
+      leftStems.some((stem) => stem.length === 2 && match.after.includes(stem)) ||
       rightStems.some((stem) => stem.length === 2 && match.before.includes(stem));
-    if (!sharesCue) continue;
+    if (!similar) continue;
     seen.add(key);
     found.push(match);
   }
