@@ -29,16 +29,19 @@ export class PatternDetector implements Detector {
       } else {
         hits = all.length >= min ? all : [];
       }
-      const escalated: Severity = p.escalatingSeverity?.find((s) => hits.length >= s.atLeast)?.severity ?? p.severity;
+      const firstHitSkipRaw = ctx.thresholds.patternFirstHitSkip?.[p.id] ?? 0;
+      const firstHitSkip = Number.isFinite(firstHitSkipRaw) ? Math.min(hits.length, Math.max(0, Math.trunc(firstHitSkipRaw))) : 0;
+      const countedHits = hits.slice(firstHitSkip);
+      const escalated: Severity = p.escalatingSeverity?.find((s) => countedHits.length >= s.atLeast)?.severity ?? p.severity;
       const stepDown = ctx.thresholds.patternSeverityStepDown?.[p.id] ?? 0;
       const fewStepDown = ctx.thresholds.patternSeverityStepDownWhenAtMost?.[p.id];
-      const fewSteps = fewStepDown && hits.length <= fewStepDown.atMost && Number.isFinite(fewStepDown.steps) ? Math.max(0, Math.trunc(fewStepDown.steps)) : 0;
+      const fewSteps = fewStepDown && countedHits.length <= fewStepDown.atMost && Number.isFinite(fewStepDown.steps) ? Math.max(0, Math.trunc(fewStepDown.steps)) : 0;
       const steps = (Number.isFinite(stepDown) ? Math.max(0, Math.trunc(stepDown)) : 0) + fewSteps;
       const steppedIndex = Math.min(SEVERITY_ORDER.length - 1, SEVERITY_ORDER.indexOf(escalated) + steps);
       const cap = ctx.thresholds.patternSeverityCap?.[p.id];
       const capIndex = cap ? SEVERITY_ORDER.indexOf(cap) : -1;
       const severity: Severity = SEVERITY_ORDER[capIndex >= 0 ? Math.max(steppedIndex, capIndex) : steppedIndex] ?? escalated;
-      return hits.map((m) => toSpan(rule, m.start, m.end, ctx, spanWeight({ source: 'pattern', severity }), severity, m.display));
+      return countedHits.map((m) => toSpan(rule, m.start, m.end, ctx, spanWeight({ source: 'pattern', severity }), severity, m.display));
     });
     return { spans, warnings: [] };
   }
