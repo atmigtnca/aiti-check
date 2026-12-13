@@ -96,6 +96,27 @@ export const ANTONYM_SIZE_KEPT: MeaningPair[] = [
   { before: '격차가 벌어지는 대신 비용은 줄었다.', after: '격차가 커지는 대신 비용은 줄었다.' },
 ];
 
+const FAR_FILLERS =
+  '회의가 시작됐다. 안건이 정리됐다. 의견이 오갔다. 일정이 조정됐다. 자료가 배포됐다. 질문이 나왔다. 답변이 이어졌다. 잠깐 쉬었다. 논의가 깊어졌다. 결론이 모아졌다.';
+
+export const ANTONYM_FAR_SHIFTED: MeaningPair[] = [
+  { before: '판매량은 크게 늘었다.', after: `${FAR_FILLERS} 판매량은 크게 줄었다.` },
+  { before: '이 시스템의 처리 속도는 빠르다.', after: `${FAR_FILLERS} 이 시스템의 처리 속도는 느리다.` },
+  { before: '신제품의 가격은 예상보다 높았다.', after: `${FAR_FILLERS} 신제품의 가격은 예상보다 낮았다.` },
+  { before: '시간이 지나면서 상황은 좋아졌다.', after: `${FAR_FILLERS} 시간이 지나면서 상황은 나빠졌다.` },
+  { before: '시장 규모는 꾸준히 커졌다.', after: `${FAR_FILLERS} 시장 규모는 꾸준히 작아졌다.` },
+  { before: '직원 만족도가 눈에 띄게 향상됐다.', after: `${FAR_FILLERS} 직원 만족도가 눈에 띄게 악화됐다.` },
+];
+
+export const FAR_SHIFTED_KEPT: MeaningPair[] = [
+  { before: '판매량은 크게 늘었다.', after: `${FAR_FILLERS} 매출은 크게 늘었다.` },
+  { before: '이 시스템의 처리 속도는 빠르다.', after: `${FAR_FILLERS} 이 도구의 처리 속도는 빠르다.` },
+  { before: '신제품의 가격은 예상보다 높았다.', after: `${FAR_FILLERS} 신제품 가격은 예상보다 높다.` },
+  { before: '시간이 지나면서 상황은 좋아졌다.', after: `${FAR_FILLERS} 시간이 흐르면서 상황은 좋아졌다.` },
+  { before: '시장 규모는 꾸준히 커졌다.', after: `${FAR_FILLERS} 시장 크기는 꾸준히 커졌다.` },
+  { before: '직원 만족도가 눈에 띄게 향상됐다.', after: `${FAR_FILLERS} 직원 만족도는 눈에 띄게 향상됐다.` },
+];
+
 export const ANTONYM_SHADOWED: MeaningPair[] = [
   { before: '매출이 30% 늘었다.', after: '매출이 30% 줄었다. 매출이 30% 늘었다.' },
   { before: '이 시스템의 처리 속도는 빠르다.', after: '이 시스템은 느리다. 이 시스템의 처리 속도는 빠르다.' },
