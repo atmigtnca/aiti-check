@@ -23,11 +23,18 @@ describe('합니다체 활용형 검사', () => {
     }
   });
 
-  it('접힌 활용형이 원문 위치와 글자를 가리킨다', () => {
+  it('접힌 활용형이 잘리지 않은 낱말을 가리킨다', () => {
     const text = '꾸준히 하는 것이 중요합니다.';
     const span = analyze(text).spans.find((candidate) => candidate.ruleId === 'E-2');
-    expect(span?.text).toBe('것이 중요합');
-    expect(text.slice(span!.start, span!.end)).toBe('것이 중요합');
+    expect(span?.text).toBe('것이 중요합니다');
+    expect(text.slice(span!.start, span!.end)).toBe('것이 중요합니다');
+  });
+
+  it('합니다체 지적마다 온전한 활용형으로 끝난다', () => {
+    const clipped = POLITE_CASES.flatMap(([text]) => analyze(text).spans)
+      .map((span) => span.text)
+      .filter((text) => /[합입됩]$/.test(text));
+    expect(clipped).toEqual([]);
   });
 
   it('원문과 접힌 글에서 같은 구간이 걸려도 한 번만 센다', () => {
