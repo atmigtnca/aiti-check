@@ -22,9 +22,9 @@ service cloud.firestore {
       return hit is map
         && hit.keys().hasAll(['ruleId', 'label', 'sentence'])
         && hit.keys().size() == 3
-        && hit.ruleId is string && hit.ruleId.size() <= 60
-        && hit.label is string && hit.label.size() <= 120
-        && hit.sentence is int && hit.sentence >= 0 && hit.sentence <= 40000;
+        && hit.ruleId is string && hit.ruleId.size() >= 1 && hit.ruleId.size() <= 60
+        && hit.label is string && hit.label.size() >= 1 && hit.label.size() <= 120
+        && hit.sentence is int && hit.sentence >= 0 && hit.sentence <= 20000;
     }
 
     function validTopHits(value) {
@@ -39,6 +39,24 @@ service cloud.firestore {
         && (value.size() < 8 || validTopHit(value[7]))
         && (value.size() < 9 || validTopHit(value[8]))
         && (value.size() < 10 || validTopHit(value[9]));
+    }
+
+    function validMemberId(email) {
+      return email is string && email.size() >= 1 && email.size() <= 512;
+    }
+
+    function validMemberIds(value) {
+      return value is list && value.size() <= 10
+        && (value.size() < 1 || validMemberId(value[0]))
+        && (value.size() < 2 || validMemberId(value[1]))
+        && (value.size() < 3 || validMemberId(value[2]))
+        && (value.size() < 4 || validMemberId(value[3]))
+        && (value.size() < 5 || validMemberId(value[4]))
+        && (value.size() < 6 || validMemberId(value[5]))
+        && (value.size() < 7 || validMemberId(value[6]))
+        && (value.size() < 8 || validMemberId(value[7]))
+        && (value.size() < 9 || validMemberId(value[8]))
+        && (value.size() < 10 || validMemberId(value[9]));
     }
 
     function validCreate(d) {
@@ -85,7 +103,7 @@ service cloud.firestore {
         && validRuleText(d.goodExample, 200)
         && validRuleText(d.badExample, 200)
         && d.shared is bool
-        && d.memberIds is list && d.memberIds.size() <= 10;
+        && validMemberIds(d.memberIds);
     }
 
     function validRuleSetEdit(d) {
@@ -97,7 +115,7 @@ service cloud.firestore {
         && validRuleText(d.goodExample, 200)
         && validRuleText(d.badExample, 200)
         && d.shared is bool
-        && d.memberIds is list && d.memberIds.size() <= 10
+        && validMemberIds(d.memberIds)
         && d.updatedAt == request.time;
     }
 
