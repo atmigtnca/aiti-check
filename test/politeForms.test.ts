@@ -164,7 +164,9 @@ describe('합니다체 활용형 검사', () => {
     expect(foldPoliteEndings('중요해요')).toBe('중요하다');
     expect(foldPoliteEndings('효과적이에요')).toBe('효과적이다');
     expect(foldPoliteEndings('책이에요')).toBe('책이다');
-    expect(foldPoliteEndings('확정돼요')).toBe('확정되다');
+    expect(foldPoliteEndings('확정돼요')).toBe('확정된다');
+    expect(foldPoliteEndings('확정되네요')).toBe('확정된다');
+    expect(foldPoliteEndings('확정되죠')).toBe('확정된다');
     expect(foldPoliteEndings('먹어요')).toBe('먹다');
     expect(foldPoliteEndings('좋아요')).toBe('좋다');
     expect(foldPoliteEndings('중요하겠습니다')).toBe('중요하다');
