@@ -5,7 +5,7 @@ import { repeatedRules } from '../engine/ruleFrequency';
 import { ruleScoreImpacts } from '../engine/scoreImpact';
 import type { DocumentWarning } from '../engine/types';
 import { type FixGroup, type RewritePrompt, type Target, fixGroups } from './promptBuilder';
-import { hasProtectedFacts, protectedFactLines, protectedFacts } from './protectedFacts';
+import { protectedFactKindLabels, protectedFactLines } from './protectedFacts';
 import { ruleBriefs } from './ruleBrief';
 
 export abstract class ExportTemplate<T, I> {
@@ -135,9 +135,8 @@ export class PromptExport extends ExportTemplate<RewritePrompt, FixGroup> {
   }
   protected footer(): string {
     const frame = TARGET_FRAMES[this.data.target];
-    const factCheck = hasProtectedFacts(protectedFacts(this.data.original))
-      ? ['- 위에 적은 수치·날짜·인용·영문 표기를 원문 그대로 남겼는가']
-      : [];
+    const factKinds = protectedFactKindLabels(this.data.original);
+    const factCheck = factKinds.length > 0 ? [`- 위에 적은 ${factKinds.join('·')}: 원문 그대로 남겼는가`] : [];
     return [
       '[출력 전 확인]',
       '- 위 목록의 항목을 모두 반영했는가',
