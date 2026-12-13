@@ -77,9 +77,26 @@ describe('문장 하나 고치기 프롬프트', () => {
     );
   });
 
-  it('걸린 곳이 하나도 없으면 빈 목록을 남긴다', () => {
+  it('걸린 곳이 하나도 없으면 빈 목록 대신 그대로 돌려주라고 적는다', () => {
     const prompt = focusPrompt({ sentence: '오늘은 비가 온다.', items: [] });
-    expect(prompt).toContain('[고칠 곳]\n[문장]\n오늘은 비가 온다.');
+    expect(prompt).toContain('[고칠 곳]\n- 고칠 곳이 없습니다. 이 문장을 그대로 돌려주세요.\n[문장]\n오늘은 비가 온다.');
+  });
+
+  it('대상 AI가 Claude이면 고친 문장을 revised 태그 안에 출력하라고 적는다', () => {
+    const input = { sentence: '이 문제에 있어 중요하다.', items: ITEMS.slice(0, 1) };
+    expect(focusPrompt({ ...input, target: 'Claude' })).toContain('1. 고친 문장 하나를 <revised> 태그 안에 출력합니다');
+    expect(focusPrompt({ ...input, target: 'ChatGPT' })).toContain('1. 고친 문장 하나\n2. 바꾼 이유 한 줄');
+    expect(focusPrompt({ ...input, target: 'ChatGPT' })).not.toContain('<revised>');
+    expect(focusPrompt({ ...input, target: 'Gemini' })).not.toContain('<revised>');
+  });
+
+  it('문장에 링크나 코드가 있으면 손대지 말라는 보존 규칙을 더한다', () => {
+    const link = focusPrompt({ sentence: '결론적으로 [공식 안내](https://example.com/guide)를 확인하세요.', items: ITEMS.slice(1) });
+    expect(link).toContain('- 코드 블록·표·링크 주소·HTML 태그는 손대지 않고 그대로 둡니다.');
+    const code = focusPrompt({ sentence: '결론적으로 `npm run build` 명령을 실행하세요.', items: ITEMS.slice(1) });
+    expect(code).toContain('- 코드 블록·표·링크 주소·HTML 태그는 손대지 않고 그대로 둡니다.');
+    const plain = focusPrompt({ sentence: '이 문제에 있어 중요하다.', items: ITEMS.slice(0, 1) });
+    expect(plain).not.toContain('코드 블록');
   });
 
   it('무시한 지적이 있으면 그 수를 문장 프롬프트에 밝힌다', () => {
