@@ -3,7 +3,7 @@ import type { DocumentWarning } from '../types';
 import type { DetectContext, Detector, DetectorOutput } from './detector';
 
 const OPENER_FORMULAS: readonly RegExp[] = [
-  /(?:오늘은|이번\s?(?:글|포스팅|시간|편)에서는|본\s?(?:글|포스팅)에서는|이\s?글에서는|지금부터)[^.!?\n]{0,60}?(?:알아보겠|살펴보겠|정리해\s?보겠|이야기해\s?보겠|소개해\s?보겠|다뤄\s?보겠|알아보도록\s?하겠|살펴보도록\s?하겠|정리해\s?보도록\s?하겠|알아볼까|살펴볼까|짚어\s?볼까|이야기해\s?보려고|소개해\s?드리겠|정리해\s?봤|살펴봤|알아보고자\s?한다|살펴보고자\s?한다|정리하고자\s?한다|다루고자\s?한다|분석하고자\s?한다|논의하고자\s?한다|고찰하고자\s?한다)/,
+  /(?:오늘은|이번\s?(?:글|포스팅|시간|편)에서는|본\s?(?:글|포스팅|보고서|리포트)에서는|이\s?(?:글|보고서|리포트)에서는|지금부터)[^.!?\n]{0,60}?(?:알아보겠|살펴보겠|정리해\s?보겠|이야기해\s?보겠|소개해\s?보겠|다뤄\s?보겠|알아보도록\s?하겠|살펴보도록\s?하겠|정리해\s?보도록\s?하겠|알아볼까|살펴볼까|짚어\s?볼까|이야기해\s?보려고|소개해\s?드리겠|정리해\s?봤|살펴봤|(?:알아보고자|살펴보고자|정리하고자|다루고자|분석하고자|논의하고자|고찰하고자|소개하고자|제시하고자)\s?(?:한다|합니다))/,
   /(?:함께|같이)\s?(?:알아볼까요|살펴볼까요|이야기해\s?볼까요|짚어\s?볼까요)/,
   /^(?:안녕하세요|반갑습니다)[,!]?\s*(?:여러분|독자|구독자)/,
 ];
@@ -18,6 +18,7 @@ const CLOSER_FORMULAS: readonly RegExp[] = [
   /(?:다음|내일)\s?(?:글|포스팅|시간|편)에서\s?(?:만나요|만나겠|뵙겠|뵐게|이어가겠|이어가요)/,
 ];
 
+const ROADMAP_FORMULA = /먼저[^.!?\n]{0,80}?(?:다음으로|다음은)[^.!?\n]{0,80}?(?:마지막으로|마지막은)[^.!?\n]{0,40}?(?:하겠습니다|하고자\s?합니다|드리겠습니다)/;
 const QUESTION_WORD = /(?:무엇|어떻게|어떤|어떨|왜|무슨)/;
 const QUESTION_TAIL = /(?:까요|가요|나요|일지\s?알아보)/;
 const STRATEGY_WORD = /(?:방법|기준|원칙|전략|습관|방식|차이|핵심|자세|점검|요소|역할|의미|실천|활용|접근|해법|비결|선택|중요|과제|문제|방향|목표|메시지)/;
@@ -38,7 +39,13 @@ export class MetaDiscourseDetector implements Detector {
     const proseIndex = new Map(prose.map((sentence, index) => [sentence, index] as const));
     const first = paragraphs.find((paragraph) => paragraph.sentences.some((sentence) => sentence.visible !== ''));
     const last = [...paragraphs].reverse().find((paragraph) => paragraph.sentences.some((sentence) => sentence.visible !== ''));
-    const openerSentences = first ? first.sentences.filter((sentence) => OPENER_FORMULAS.some((formula) => formula.test(sentence.visible))) : [];
+    const openerSentences = first
+      ? first.sentences.filter(
+          (sentence) =>
+            OPENER_FORMULAS.some((formula) => formula.test(sentence.visible)) ||
+            (ctx.genre === '일반' && ROADMAP_FORMULA.test(sentence.visible)),
+        )
+      : [];
     if (openerSentences.length > 0) {
       const openers = openerSentences.map((sentence) => proseIndex.get(sentence)! + 1);
       warnings.push({
