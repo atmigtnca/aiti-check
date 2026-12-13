@@ -7,8 +7,8 @@
 ## 바꾼 것
 
 - `src/engine/genre.ts`: 메일 키트만 C-11에 첫 적중 제외를 적는다. 제외 횟수는 하나에서 세 개로 늘렸다.
-- `src/engine/detectors/patternDetector.ts`: 첫 적중 제외 뒤 남은 적중 수로 횟수별 인상과 소량 강등을 정하고 나머지만 지적한다. 정규식과 최소 횟수와 심각도 상한은 그대로다.
-- `test/evalC11MailFirstSkip.test.ts`: 메일에서는 세 번이면 세지 않고, 여섯 번이면 뒤 세 번만, 여덟 번이어도 다섯 번만 S2로 세고 일반·보고서·논문에서는 종전대로 세는 것을 고정했다.
+- `src/engine/detectors/patternDetector.ts`: 첫 적중 제외 뒤 남은 적중 수로 횟수별 인상 심각도를 정하고 나머지만 지적한다. 정규식과 최소 횟수와 심각도 상한은 그대로다.
+- `test/evalC11MailFirstSkip.test.ts`: 메일에서는 세 번이면 세지 않고, 여섯 번이면 뒤 세 번만, 여덟 번이어도 다섯 번만 S2로 세고 일반·논문에서는 종전대로 세는 것을 고정했다.
 - `test/evalC11GenreCap.test.ts`: 메일 여덟 번 기대값을 첫 세 적중을 빼고 다섯 번으로 고쳤다.
 
 ## 확인

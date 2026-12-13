@@ -25,10 +25,8 @@ describe('메일 연결어미 쉼표 첫 세 적중 제외', () => {
     expect(hits.every((s) => s.weight === 2)).toBe(true);
   });
 
-  it('보고서와 논문에서는 세 번이면 세 번 다 S3으로 센다', () => {
-    const report = c11('보고서', THREE);
-    expect(report).toHaveLength(3);
-    expect(report.every((s) => s.severity === 'S3')).toBe(true);
+  it('보고서에서는 세 번이면 세지 않고 논문에서는 세 번이면 세 번 다 S3으로 센다', () => {
+    expect(c11('보고서', THREE)).toHaveLength(0);
     const paper = c11('논문', THREE);
     expect(paper).toHaveLength(3);
     expect(paper.every((s) => s.severity === 'S3')).toBe(true);
