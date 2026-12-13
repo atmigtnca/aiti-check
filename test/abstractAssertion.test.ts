@@ -4,6 +4,7 @@ import { WARNING_ACTIONS } from '../src/prompt/exportTemplate';
 import { rewritePrompt } from '../src/prompt/rewritePrompt';
 import { AI_ABSTRACT_ASSERTION_PROSE, HUMAN_ANCHORED_PROSE } from './abstractAssertionCorpus';
 import { AI_MAXIM_PROSE, AI_UNSUPPORTED_PAPER_PROSE, AI_UNSUPPORTED_REPORT_PROSE, HUMAN_FORMAL_GENRES, HUMAN_FORMAL_PROSE } from './abstractMaximCorpus';
+import { AI_UNSUPPORTED_PAPER_PAIR_PROSE, AI_UNSUPPORTED_REPORT_PAIR_PROSE, HUMAN_FORMAL_PAIR_GENRES, HUMAN_FORMAL_PAIR_PROSE } from './reportPairCorpus';
 
 const abstractWarnings = (text: string, genre: '보고서' | '논문' | '일반' | '메일' = '일반') =>
   analyze(text, genre).warnings.filter((warning) => warning.id === 'M-ABSTRACT-ASSERTION');
@@ -61,6 +62,35 @@ describe('구체적 근거 없는 단언 경고', () => {
     expect(abstractWarnings(twoOfFour, '보고서')).toEqual([]);
     const twoOfThree = '주민 참여를 확대하는 것이 중요하다. 협력 체계를 구축해야 한다. 예산은 12억 원이다.';
     expect(abstractWarnings(twoOfThree, '보고서')).toEqual([]);
+  });
+
+  it('보고서 두 문장이 모두 혜택을 단정하는 일반론이면 경고한다', () => {
+    for (const text of AI_UNSUPPORTED_REPORT_PAIR_PROSE) {
+      expect(abstractWarnings(text, '보고서'), text).toMatchObject([{ id: 'M-ABSTRACT-ASSERTION', value: 2 }]);
+    }
+    expect(abstractWarnings(AI_UNSUPPORTED_REPORT_PAIR_PROSE[0], '보고서')[0].sentenceRange).toEqual({ first: 1, last: 2 });
+  });
+
+  it('논문 두 문장이 모두 혜택을 단정하는 일반론이면 경고한다', () => {
+    for (const text of AI_UNSUPPORTED_PAPER_PAIR_PROSE) {
+      expect(abstractWarnings(text, '논문'), text).toMatchObject([{ id: 'M-ABSTRACT-ASSERTION', value: 2 }]);
+    }
+  });
+
+  it('사람이 쓴 보고서와 논문 두 문장은 목적 진술이나 구체적 자료가 있어 경고하지 않는다', () => {
+    HUMAN_FORMAL_PAIR_PROSE.forEach((text, index) => expect(abstractWarnings(text, HUMAN_FORMAL_PAIR_GENRES[index]), text).toEqual([]));
+  });
+
+  it('혜택 술어 일반론이 한 문장뿐인 두 문장 보고서는 경고하지 않는다', () => {
+    const mixed = '본 보고서는 정책의 실효성을 제고하기 위한 전략을 제시한다. 예산은 12억 원으로 편성되었다.';
+    expect(abstractWarnings(mixed, '보고서')).toEqual([]);
+    const purposeOnly = '이 보고서는 교육 정책의 방향을 제시한다. 연구 결과는 후속 정책 수립에 기여할 것으로 기대된다.';
+    expect(abstractWarnings(purposeOnly, '보고서')).toEqual([]);
+  });
+
+  it('도모·제고·향상 술어로 쓴 보고서 세 문장도 일반론으로 경고한다', () => {
+    const text = '본 보고서는 지속 가능한 발전을 도모한다. 관련 정책을 제고한다. 국민의 삶의 질을 향상시키는 데 기여할 것으로 기대된다.';
+    expect(abstractWarnings(text, '보고서')).toMatchObject([{ id: 'M-ABSTRACT-ASSERTION', value: 3 }]);
   });
 
   it('고쳐 쓰기 프롬프트의 문서 전체 절에 경고와 고칠 행동을 적는다', () => {
