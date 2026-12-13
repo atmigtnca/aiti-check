@@ -49,7 +49,7 @@ describe('문서 구조', () => {
   });
 
   it('걸린 구간이 문장에 붙고 문서·문단이 건수와 가중치를 합산한다', () => {
-    const r = analyze('좋은 날이다. 결론적으로 이 방법이 낫다.\n\nAI에 의해 생성됐다.');
+    const r = analyze('좋은 날이다. 결론적으로 이 방법이 낫다.\n\nAI에 의해 생성됐고 도구에 의해 만든 결과도 늘었다.');
     const [s1, s2] = r.doc.sentences();
     expect(s1.count()).toBe(0);
     expect(s2.spans().map((s) => s.ruleId)).toContain('D-1');
@@ -84,7 +84,7 @@ describe('어휘 탐지와 제외 규칙', () => {
 
 describe('장르 키트', () => {
   it('논문은 A-9를 건너뛰고 일반은 잡는다', () => {
-    const text = 'AI에 의해 생성된 이미지다.';
+    const text = 'AI에 의해 생성된 이미지다. 도구에 의해 만든 결과도 늘어났다.';
     expect(analyze(text, '논문').spans.some((s) => s.ruleId === 'A-9')).toBe(false);
     expect(analyze(text, '일반').spans.some((s) => s.ruleId === 'A-9')).toBe(true);
   });
