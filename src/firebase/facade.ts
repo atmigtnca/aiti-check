@@ -1,7 +1,7 @@
 import type { Firestore } from 'firebase/firestore';
 import { settingsFromEnvironment, type FirebaseSettings } from './config';
 import { AuthError } from './errors';
-import { MIN_PASSWORD_LENGTH } from './passwordPolicy';
+import { MIN_PASSWORD_LENGTH, passwordLengthOf } from './passwordPolicy';
 import type { AuthUser, FirebaseServices } from './services';
 
 export type { AuthUser } from './services';
@@ -16,7 +16,7 @@ export class FirebaseFacade {
   }
 
   async signUp(email: string, password: string): Promise<AuthUser> {
-    if (password.length < MIN_PASSWORD_LENGTH) throw new AuthError('auth/weak-password');
+    if (passwordLengthOf(password) < MIN_PASSWORD_LENGTH) throw new AuthError('auth/weak-password');
     return (await this.services()).signUp(email, password);
   }
 
@@ -33,7 +33,7 @@ export class FirebaseFacade {
   }
 
   async updatePassword(password: string): Promise<void> {
-    if (password.length < MIN_PASSWORD_LENGTH) throw new AuthError('auth/weak-password');
+    if (passwordLengthOf(password) < MIN_PASSWORD_LENGTH) throw new AuthError('auth/weak-password');
     await (await this.services()).updatePassword(password);
   }
 
