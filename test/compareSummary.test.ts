@@ -11,7 +11,7 @@ describe('전후 비교 요약 표', () => {
   it('점수·등급·걸린 곳·문서 경고를 원문·고친 글·변화로 적는다', () => {
     const comparison = compare(BEFORE, CLEAN, '일반');
     const rows = comparisonSummary(comparison);
-    expect(rows.map((row) => row.label)).toEqual(['점수(100자당)', '등급', '걸린 곳', '문서 경고', '본문 글자 수', '문장 수']);
+    expect(rows.map((row) => row.label)).toEqual(['점수(100자당)', '등급', '걸린 곳', '문서 경고', '본문 글자 수', '문장 수', '바뀐 문장']);
     expect(rows[0]).toMatchObject({
       before: `${comparison.before.score.per100}`,
       after: `${comparison.after.score.per100}`,
@@ -41,6 +41,30 @@ describe('전후 비교 요약 표', () => {
       change: '0개',
       tone: 'same',
     });
+  });
+
+  it('바뀐 문장 행에 그대로·바뀜·빠진 문장 수를 문장 짝짓기로 적는다', () => {
+    const rows = comparisonSummary(
+      compare('그는 아침에 신문을 읽었다. 그리고 커피를 마셨다. 밖으로 나갔다.', '그는 아침에 잡지를 읽었다. 그리고 커피를 마셨다.'),
+    );
+    expect(rows[6]).toMatchObject({
+      label: '바뀐 문장',
+      before: '3문장 중 그대로 1개',
+      after: '2문장 중 그대로 1개',
+      change: '바뀐 문장 1개 · 빠진 문장 1개 · 그대로 1개',
+      tone: 'same',
+    });
+  });
+
+  it('같은 글을 비교하면 바뀐 문장 행도 그대로라고 적고 무시해도 수가 같다', () => {
+    const comparison = compare(BEFORE, BEFORE);
+    expect(comparisonSummary(comparison)[6]).toMatchObject({
+      before: '3문장 중 그대로 3개',
+      after: '3문장 중 그대로 3개',
+      change: '바뀐 문장 0개 · 그대로 3개',
+    });
+    const ignored = new Set(comparison.after.spans.map(spanKey));
+    expect(comparisonSummary(comparison, ignored)[6].change).toBe('바뀐 문장 0개 · 그대로 3개');
   });
 
   it('AI가 글을 크게 줄이면 줄어든 글자 수를 음수로 적는다', () => {
