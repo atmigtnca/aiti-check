@@ -1,4 +1,4 @@
-import { visibleResult } from '../engine/ignored';
+import { hiddenSpans, visibleResult } from '../engine/ignored';
 import type { AnalysisResult } from '../engine/pipeline';
 import { prioritySentences } from '../engine/priority';
 import { repeatedRules } from '../engine/ruleFrequency';
@@ -174,6 +174,12 @@ export class MarkdownReportExport extends ExportTemplate<AnalysisResult, Analysi
       if (oneLine(this.meta.memo) !== '') lines.push(`- 메모: ${oneLine(this.meta.memo)}`);
     }
     lines.push(`- 장르: ${r.genre}`, `- 점수: 100자당 ${r.score.per100} (${r.score.grade})`, `- 걸린 곳: ${r.spans.length}개`);
+    const hidden = hiddenSpans(this.data, this.ignored);
+    if (hidden.length > 0) {
+      lines.push(
+        `- 무시한 지적: ${hidden.length}곳 뺌 · 모두 되살리면 걸린 곳 ${this.data.spans.length}개·${this.data.score.per100}점(${this.data.score.grade})`,
+      );
+    }
     lines.push('', '| 문장 | 표현 | 규칙 | 처방 |', '| --- | --- | --- | --- |');
     return lines.join('\n');
   }
