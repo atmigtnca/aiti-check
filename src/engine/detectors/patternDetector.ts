@@ -17,7 +17,7 @@ export class PatternDetector implements Detector {
     const spans = this.compiled.flatMap(({ pattern: p, rule }) => {
       const min = ctx.thresholds.patternMinCount[p.id] ?? p.minCount;
       const all = koreanFormMatches(rule, ctx.doc.text)
-        .filter((m) => withinPatternScope(p, ctx.doc.text, m.start))
+        .filter((m) => withinPatternScope(p, ctx, m.start))
         .filter((m) => !matchesContext(p.excludeContext, ctx.doc.text, m.start, m.end));
       let hits: MatchRange[];
       if (p.scope === 'paragraph') {
@@ -51,10 +51,17 @@ function matchesContext(source: string | undefined, text: string, start: number,
   return compiledExclude(source).test(text.slice(Math.max(0, start - EXCLUDE_CONTEXT_CHARS), end + EXCLUDE_CONTEXT_CHARS));
 }
 
-function withinPatternScope(pattern: PatternSpec, text: string, start: number): boolean {
-  if (pattern.positionFrom !== undefined && start < text.length * pattern.positionFrom) return false;
+function withinPatternScope(pattern: PatternSpec, ctx: DetectContext, start: number): boolean {
+  if (pattern.positionFrom !== undefined) {
+    const prose = ctx.doc.proseSentences();
+    const sentence = ctx.doc.sentenceAt(start);
+    const index = sentence === undefined ? -1 : prose.indexOf(sentence);
+    const sentenceRatio = index / Math.max(1, prose.length - 1);
+    const charRatio = start / Math.max(1, ctx.doc.text.length);
+    if (index < 0 || (sentenceRatio < pattern.positionFrom && charRatio < pattern.positionFrom)) return false;
+  }
   if (!pattern.requiresSentenceStart) return true;
   let before = start - 1;
-  while (before >= 0 && (text[before] === ' ' || text[before] === '\t')) before--;
-  return before < 0 || /[.!?\n]/.test(text[before]);
+  while (before >= 0 && (ctx.doc.text[before] === ' ' || ctx.doc.text[before] === '\t')) before--;
+  return before < 0 || /[.!?\n]/.test(ctx.doc.text[before]);
 }
