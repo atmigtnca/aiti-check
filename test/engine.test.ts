@@ -8,6 +8,19 @@ describe('텍스트 위생', () => {
     const nfd = '한글'.normalize('NFD');
     expect(sanitize(`\uFEFF${nfd}\u200B\u202E\u{E0041}a\u00A0b\r\nc`)).toBe('한글a b\nc');
   });
+
+  it('밑줄 강조 표시를 걷어 내 마침표 뒤에서 문장이 갈리게 한다', () => {
+    expect(sanitize('_첫째입니다._ 둘째 문장입니다.')).toBe('첫째입니다. 둘째 문장입니다.');
+    expect(analyze('_첫째입니다._ 둘째 문장입니다.').doc.proseSentences().map((sentence) => sentence.visible)).toEqual([
+      '첫째입니다.',
+      '둘째 문장입니다.',
+    ]);
+  });
+
+  it('낱말 안의 밑줄은 강조로 보지 않고 그대로 둔다', () => {
+    expect(sanitize('파일 이름은 my_file_name이고 _강조_ 입니다.')).toBe('파일 이름은 my_file_name이고 강조 입니다.');
+    expect(sanitize('가_나_다')).toBe('가_나_다');
+  });
 });
 
 describe('문서 구조', () => {
