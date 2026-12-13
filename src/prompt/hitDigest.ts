@@ -6,6 +6,20 @@ import { ruleBriefs } from './ruleBrief';
 
 export const HIT_DIGEST_CHAR_MAX = 30_000;
 
+function codePointLength(text: string): number {
+  let pairs = 0;
+  for (let index = 0; index < text.length; index += 1) {
+    const code = text.charCodeAt(index);
+    if (code < 0xd800 || code > 0xdbff) continue;
+    const next = text.charCodeAt(index + 1);
+    if (next >= 0xdc00 && next <= 0xdfff) {
+      pairs += 1;
+      index += 1;
+    }
+  }
+  return text.length - pairs;
+}
+
 export function hasDigestItems(result: AnalysisResult, ignored: ReadonlySet<string> = new Set()): boolean {
   return result.warnings.length > 0 || fixItemsFrom(result, ignored).length > 0;
 }
@@ -46,7 +60,7 @@ export function hitDigest(result: AnalysisResult, ignored: ReadonlySet<string> =
     })
     .join('\n\n');
   const full = `${header}\n\n${body}${warnings}`;
-  if (full.length <= HIT_DIGEST_CHAR_MAX) return full;
+  if (codePointLength(full) <= HIT_DIGEST_CHAR_MAX) return full;
   return summarizedDigest(header, warnings, items);
 }
 
@@ -54,15 +68,15 @@ function summarizedDigest(header: string, warnings: string, items: readonly FixI
   const briefs = ruleBriefs(items);
   const intro = `작업 목록이 길어 ${items.length}개 항목을 규칙 ${briefs.length}가지로 묶었습니다.`;
   const lines = [intro];
-  let used = header.length + intro.length + warnings.length + 2;
+  let used = codePointLength(header) + codePointLength(intro) + codePointLength(warnings) + 2;
   for (const brief of briefs) {
     const score = `${brief.count}곳 ${brief.points}점`;
     const line = brief.prescriptions.length ? `- ${brief.ruleName} ${score}: ${brief.prescriptions.join(' / ')}` : `- ${brief.ruleName} ${score}`;
     const remaining = briefs.length - lines.length + 1;
     const tail = remaining > 1 ? `\n- 외 ${remaining - 1}개 규칙` : '';
-    if (used + line.length + tail.length + 1 > HIT_DIGEST_CHAR_MAX) break;
+    if (used + codePointLength(line) + codePointLength(tail) + 1 > HIT_DIGEST_CHAR_MAX) break;
     lines.push(line);
-    used += line.length + 1;
+    used += codePointLength(line) + 1;
   }
   const omitted = briefs.length - lines.length + 1;
   if (omitted > 0) lines.push(`- 외 ${omitted}개 규칙`);
