@@ -19,12 +19,16 @@ export interface RoundSentenceView {
   total: number;
 }
 
+function textOf(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
 export function roundSentenceView(original: string, revised: string): RoundSentenceView {
   const diff = sentenceDiff(
-    buildDocument(original)
+    buildDocument(textOf(original))
       .proseSentences()
       .map((sentence) => sentence.visible),
-    buildDocument(revised)
+    buildDocument(textOf(revised))
       .proseSentences()
       .map((sentence) => sentence.visible),
   );

@@ -53,4 +53,16 @@ describe('기록 장르·등급 거르기', () => {
     expect(hasRecordFilter('', '메일', '전체')).toBe(true);
     expect(hasRecordFilter('', '전체', '낮음')).toBe(true);
   });
+
+  it('없는 장르나 등급의 조건은 전체로 보고 걸린 조건으로 세지 않는다', () => {
+    expect(narrowChecks(records, '', '없는장르' as unknown as '전체', '전체')).toHaveLength(4);
+    expect(narrowChecks(records, '', '전체', '없는등급' as unknown as '전체')).toHaveLength(4);
+    expect(hasRecordFilter('', '없는장르' as unknown as '전체', '전체')).toBe(false);
+    expect(hasRecordFilter('', '전체', '없는등급' as unknown as '전체')).toBe(false);
+  });
+
+  it('찾는 말이 문자열이 아니면 조건 없이 거르고 조건이 걸린 것으로 세지 않는다', () => {
+    expect(narrowChecks(records, null as unknown as string, '보고서', '전체').map((entry) => entry.id)).toEqual(['1', '3']);
+    expect(hasRecordFilter(null as unknown as string, '전체', '전체')).toBe(false);
+  });
 });

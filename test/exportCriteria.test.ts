@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { GenreFilter, GradeFilter } from '../src/history/recordFilters';
 import { listCriteria } from '../src/history/exportCriteria';
 
 describe('내려받는 목록의 조건 줄', () => {
@@ -64,6 +65,17 @@ describe('내려받는 목록의 조건 줄', () => {
       sort: 'newest',
     });
     expect(emoji).toBe(`찾기 “가${family.repeat(39)}…” · 정렬 최신순`);
+  });
+
+  it('없는 장르·등급과 없는 정렬은 조건 없음과 최신순으로 적는다', () => {
+    expect(
+      listCriteria({
+        query: null as unknown as string,
+        genre: '없는장르' as GenreFilter,
+        grade: '없는등급' as GradeFilter,
+        sort: '없는정렬' as never,
+      }),
+    ).toBe('조건 없음 · 정렬 최신순');
   });
 
   it('긴 찾기의 잘린 자리 앞 공백도 접어 조건을 한 줄로 둔다', () => {
