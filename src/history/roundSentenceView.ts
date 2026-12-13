@@ -22,11 +22,11 @@ export interface RoundSentenceView {
 export function roundSentenceView(original: string, revised: string): RoundSentenceView {
   const diff = sentenceDiff(
     buildDocument(original)
-      .sentences()
-      .map((sentence) => sentence.text),
+      .proseSentences()
+      .map((sentence) => sentence.visible),
     buildDocument(revised)
-      .sentences()
-      .map((sentence) => sentence.text),
+      .proseSentences()
+      .map((sentence) => sentence.visible),
   );
   const rows: RoundSentenceRow[] = [];
   let beforeSeen = 0;

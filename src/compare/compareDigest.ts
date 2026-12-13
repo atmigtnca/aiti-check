@@ -86,8 +86,8 @@ function warningSignalLine(comparison: Comparison): string {
 }
 
 function sentenceSummary(comparison: Comparison): string | null {
-  const before = comparison.before.doc.sentences().map((sentence) => sentence.text);
-  const after = comparison.after.doc.sentences().map((sentence) => sentence.text);
+  const before = comparison.before.doc.proseSentences().map((sentence) => sentence.visible);
+  const after = comparison.after.doc.proseSentences().map((sentence) => sentence.visible);
   if (before.length === 0 && after.length === 0) return null;
   const diff = sentenceDiff(before, after);
   const folds = diff.pairs.filter((pair) => pair.fold !== undefined);

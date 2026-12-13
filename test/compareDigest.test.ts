@@ -266,4 +266,16 @@ describe('전후 비교 복사문', () => {
     const digest = compareDigest(comparison);
     for (const warning of comparison.after.warnings) expect(digest).toContain(warning.name);
   });
+
+  it('코드 블록 줄은 문장으로 세지 않고 본문 문장만 센다', () => {
+    const before = '# 제목입니다\n\n첫 문장입니다. 둘째 문장입니다.\n\n```\n코드 문장입니다\n```\n\n- 목록 문장입니다.';
+    const after = '# 제목입니다\n\n첫 문장입니다. 달라진 둘째 문장입니다.\n\n```\n코드 문장입니다\n```\n\n- 목록 문장입니다.';
+    expect(compareDigest(compare(before, after))).toContain('문장별 변경: 바뀐 문장 1개 · 그대로 3개');
+  });
+
+  it('코드 블록 안만 바뀌면 바뀐 문장으로 세지 않는다', () => {
+    const before = '첫 문장입니다. 둘째 문장입니다.\n\n```\n코드 문장입니다\n```';
+    const after = '첫 문장입니다. 둘째 문장입니다.\n\n```\n달라진 코드 문장입니다\n```';
+    expect(compareDigest(compare(before, after))).toContain('문장별 변경: 바뀐 문장 0개 · 그대로 2개');
+  });
 });
