@@ -27,6 +27,26 @@ const HUMAN_ONE_SENTENCE = [
   '작년 매출은 전년보다 12% 늘었다.',
 ];
 
+const AI_BENEFIT_SENTENCES = [
+  '인공지능의 발전이 우리 일상을 더욱 편리하게 만들고 있습니다.',
+  '디지털 기술은 우리의 삶을 더 편리하게 만들고 있다.',
+  '이런 변화가 우리의 삶을 더욱 풍요롭게 만들 것이다.',
+  '기술이 발전하면서 우리 삶은 더욱 편리해지고 있다.',
+  '과학기술의 발전은 인류의 삶을 더욱 풍요롭게 만들고 있다.',
+  '앞으로 우리 삶이 더욱 편리하고 풍요로워질 것으로 기대됩니다.',
+  '기술 혁신은 우리 생활 방식을 근본적으로 변화시키고 있습니다.',
+  '급변하는 디지털 환경 속에서 우리의 삶은 매일 새롭게 변화하고 있습니다.',
+];
+
+const HUMAN_BENEFIT_SENTENCES = [
+  '기술의 발전으로 우리 마을에도 버스가 하루 여덟 번 다니게 됐다.',
+  '그는 우리 삶을 풍요롭게 만드는 책을 썼다.',
+  '백신 덕분에 우리 일상은 조금씩 회복되고 있다.',
+  '스마트폰이 우리 삶을 바꿨다는 말을 자주 듣는다.',
+  '이 약을 먹고 나니 열이 내리고 몸이 가벼워졌다.',
+  '태블릿을 사면서 신문 읽는 시간이 줄었다.',
+];
+
 const idsOf = (text: string, ruleId: string): string[] =>
   analyze(text)
     .spans.filter((span) => span.ruleId === ruleId)
@@ -55,9 +75,26 @@ describe('한 문장 상투구', () => {
     expect(idsOf('함께하면 더 큰 짐도 나눌 수 있다.', 'A-29')).toEqual([]);
   });
 
-  it('한 문장 AI 글 열 편 중 아홉 편에서 걸린 곳을 찾고 사실 문장 열 편은 넘긴다', () => {
+  it('한 문장 AI 글 열 편을 모두 짚고 사실 문장 열 편은 넘긴다', () => {
     const missed = AI_ONE_SENTENCE.filter((text) => analyze(text).spans.length === 0);
-    expect(missed).toEqual(['기술의 발전은 우리 삶을 더욱 풍요롭게 만들고 있다.']);
+    expect(missed).toEqual([]);
     expect(HUMAN_ONE_SENTENCE.flatMap((text) => analyze(text).spans)).toEqual([]);
+  });
+
+  it('"우리 삶을 더욱 풍요롭게 만들고 있다"와 형제 문장 여덟 편을 A-29로 짚는다', () => {
+    expect(idsOf(AI_ONE_SENTENCE[6], 'A-29')).toEqual(['우리 삶을 더욱 풍요롭게 만들고 있다']);
+    expect(idsOf(AI_BENEFIT_SENTENCES[0], 'A-29')).toEqual(['우리 일상을 더욱 편리하게 만들고 있습니다']);
+    expect(idsOf(AI_BENEFIT_SENTENCES[1], 'A-29')).toEqual(['우리의 삶을 더 편리하게 만들고 있다']);
+    expect(idsOf(AI_BENEFIT_SENTENCES[2], 'A-29')).toEqual(['우리의 삶을 더욱 풍요롭게 만들 것이다']);
+    expect(idsOf(AI_BENEFIT_SENTENCES[3], 'A-29')).toEqual(['우리 삶은 더욱 편리해지고 있다']);
+    expect(idsOf(AI_BENEFIT_SENTENCES[4], 'A-29')).toEqual(['인류의 삶을 더욱 풍요롭게 만들고 있다']);
+    expect(idsOf(AI_BENEFIT_SENTENCES[5], 'A-29')).toEqual(['우리 삶이 더욱 편리하고 풍요로워질 것으로 기대됩니다']);
+    expect(idsOf(AI_BENEFIT_SENTENCES[6], 'A-29')).toEqual(['우리 생활 방식을 근본적으로 변화시키고 있습니다']);
+    expect(idsOf(AI_BENEFIT_SENTENCES[7], 'A-29')).toEqual(['우리의 삶은 매일 새롭게 변화하고 있습니다']);
+  });
+
+  it('구체적인 사실 문장과 관형절은 A-29로 짚지 않는다', () => {
+    for (const text of HUMAN_BENEFIT_SENTENCES) expect(idsOf(text, 'A-29'), text).toEqual([]);
+    expect(HUMAN_BENEFIT_SENTENCES.flatMap((text) => analyze(text).spans)).toEqual([]);
   });
 });
