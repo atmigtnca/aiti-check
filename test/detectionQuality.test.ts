@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { analyze } from '../src/engine/pipeline';
-import { AI_BLOG_PROSE, AI_HEDGE_PROSE, AI_PROSE, HUMAN_MAIL_PROSE, HUMAN_PROSE } from './qualityCorpus';
+import { AI_BLOG_PROSE, AI_FORMULA_PROSE, AI_HEDGE_PROSE, AI_PROSE, HUMAN_MAIL_PROSE, HUMAN_PROSE, HUMAN_REPORTED_PROSE } from './qualityCorpus';
 
 const results = HUMAN_PROSE.map((text) => analyze(text));
 
@@ -55,6 +55,39 @@ describe('검사 정확도 표본', () => {
   it('대구·빈 반론·범위 상승·결말 시간어·반복 표현·열거 형식을 모두 잡는다', () => {
     const ids = AI_PROSE.flatMap((text) => analyze(text).spans.filter((span) => span.source === 'pattern').map((span) => span.ruleId));
     expect(ids).toEqual(expect.arrayContaining(['C-8', 'D-11', 'D-12', 'A-21', 'D-2', 'A-20', 'F-5', 'G-1', 'C-1', 'C-9', 'D-3', 'A-10', 'A-22']));
+  });
+});
+
+describe('인용과 목록 표시를 오해하지 않는다', () => {
+  it('인용해 옮긴 남의 말에는 지적과 경고를 남기지 않는다', () => {
+    const found = HUMAN_REPORTED_PROSE.flatMap((text) => {
+      const result = analyze(text);
+      return [...result.spans.map((span) => `${span.ruleId}:${span.text}`), ...result.warnings.map((warning) => warning.id)];
+    });
+    expect(found).toEqual([]);
+  });
+
+  it('사람을 가리키는 "첫째 아이"를 열거 접속사로 세지 않는다', () => {
+    const people = analyze('첫째 아이는 수학을 좋아한다. 둘째 아이는 그림을 그린다. 셋째는 아직 어리다.');
+    expect(people.warnings.map((warning) => warning.id)).not.toContain('M-OPENER');
+    const enumeration = analyze('첫째는 비용이다. 둘째는 속도다. 셋째는 안정성이다.');
+    expect(enumeration.warnings.map((warning) => warning.id)).toContain('M-OPENER');
+  });
+});
+
+describe('짧은 AI 상투 문장 표본', () => {
+  it('여섯 편 가운데 다섯 편을 짚는다', () => {
+    const found = AI_FORMULA_PROSE.filter((text) => {
+      const result = analyze(text);
+      return result.spans.length > 0 || result.warnings.length > 0;
+    });
+    expect(found).toHaveLength(5);
+  });
+
+  it('본 글 예고와 영향 전망 상투어를 각각 짚는다', () => {
+    const ids = AI_FORMULA_PROSE.flatMap((text) => analyze(text).spans.map((span) => span.ruleId));
+    expect(ids).toEqual(expect.arrayContaining(['D-14']));
+    expect(analyze(AI_FORMULA_PROSE[0]).warnings.map((warning) => warning.id)).toContain('M-META-OPEN');
   });
 });
 

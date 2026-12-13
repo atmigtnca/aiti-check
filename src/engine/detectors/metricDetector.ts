@@ -13,7 +13,9 @@ const NON_NOUN_WORD_LIST = [
   '실제로', '사실', '대체로', '흔히', '가끔', '자주', '늘', '과연', '설마', '아무리', '혹시', '아울러', '나아가', '즉', '예컨대', '그저', '또는',
 ];
 const NON_NOUN_WORDS: Record<string, true> = Object.fromEntries(NON_NOUN_WORD_LIST.map((word): [string, true] => [word, true]));
-const SENTENCE_OPENERS = ['또한', '따라서', '그러나', '하지만', '이를 통해', '결론적으로', '첫째', '둘째', '셋째', '넷째', '먼저', '이처럼', '아울러', '나아가', '그런데', '그래서', '다시 말해', '예를 들어'];
+const SENTENCE_OPENERS = ['또한', '따라서', '그러나', '하지만', '이를 통해', '결론적으로', '먼저', '이처럼', '아울러', '나아가', '그런데', '그래서', '다시 말해', '예를 들어'];
+const ORDINAL_OPENERS = ['첫째', '둘째', '셋째', '넷째', '다섯째'];
+const ORDINAL_OPENER = /^(?:첫째|둘째|셋째|넷째|다섯째)(?:\s?[,.]|\s?(?:은|는|이|가|도|로|만|부터|까지)|\s?$)/;
 const SHORT_PARAGRAPH_RATIO = 0.75;
 const SHORT_PARAGRAPH_MIN_PARAGRAPHS = 4;
 
@@ -88,9 +90,7 @@ export class MetricDetector implements Detector {
       });
     }
 
-    const openerCount = sentences.filter((sentence) =>
-      SENTENCE_OPENERS.some((opener) => sentence.trimStart().startsWith(opener)),
-    ).length;
+    const openerCount = sentences.filter(isOpenerSentence).length;
     const openerRatio = openerCount / sentences.length;
     if (openerCount >= 2 && openerRatio > t.openerSentenceRatio) {
       warnings.push({
@@ -112,6 +112,12 @@ export class MetricDetector implements Detector {
     }
     return { spans: [], warnings };
   }
+}
+
+function isOpenerSentence(sentence: string): boolean {
+  const trimmed = sentence.trimStart();
+  if (ORDINAL_OPENERS.some((opener) => trimmed.startsWith(opener))) return ORDINAL_OPENER.test(trimmed);
+  return SENTENCE_OPENERS.some((opener) => trimmed.startsWith(opener));
 }
 
 interface RepeatedNoun {

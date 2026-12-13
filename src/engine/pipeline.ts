@@ -78,12 +78,30 @@ export class MarkupExclusionHandler extends CheckHandler {
 }
 
 const QUOTE = /"[^"\n]{1,200}"|“[^”\n]{1,200}”|‘[^’\n]{1,200}’|「[^」\n]{1,200}」|『[^』\n]{1,200}』|(?<![A-Za-z0-9])'[^'\n]{1,200}'(?![A-Za-z0-9])/g;
+const SPEECH_ATTRIBUTION = [
+  /^\s?(?:고|라고|라며|하며)[^.!?\n]{0,12}?(?:말했|말합|말한|말한다|밝혔|밝힌|밝힌다|설명했|설명한|설명한다|덧붙였|덧붙인|덧붙인다|강조했|강조한|강조한다|지적했|지적한|지적한다|주장했|주장한|주장한다|썼다|쓴다|전했|전한|전한다|답했|답한|답한다|물었|물은|물었다|외쳤|외친|외친다|적었다|적는다|했다|한다)/,
+  /^\s?(?:이라는|라는)\s?(?:표현|말|문구|지적|비판|주장|설명|평가)/,
+];
+
+interface QuotedRange {
+  start: number;
+  end: number;
+  reported: boolean;
+}
 
 export class QuoteExclusionHandler extends CheckHandler {
   protected process(ctx: CheckContext): CheckContext {
     const text = ctx.text ?? '';
-    const quotes = [...text.matchAll(QUOTE)].map((m) => [m.index, m.index + m[0].length] as const);
-    const spans = ctx.spans.filter((s) => s.source !== 'lexicon' || !quotes.some(([a, b]) => s.start >= a && s.start < b));
+    const quotes: QuotedRange[] = [...text.matchAll(QUOTE)].map((m) => ({
+      start: m.index,
+      end: m.index + m[0].length,
+      reported: SPEECH_ATTRIBUTION.some((pattern) => pattern.test(text.slice(m.index + m[0].length))),
+    }));
+    const spans = ctx.spans.filter((s) => {
+      const quote = quotes.find((q) => s.start >= q.start && s.start < q.end);
+      if (!quote) return true;
+      return s.source !== 'lexicon' && !quote.reported;
+    });
     return { ...ctx, spans };
   }
 }
