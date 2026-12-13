@@ -1,6 +1,7 @@
 import { scanMarkup } from '../engine/markdown';
 import type { PriorityItem, PrioritySentence } from '../engine/priority';
 import { INTENSITY_LINE, TARGET_FRAMES } from './exportTemplate';
+import { escapeOriginalClose } from './frameEscape';
 import type { Intensity, Target } from './promptBuilder';
 import { protectedFactLines } from './protectedFacts';
 
@@ -39,7 +40,7 @@ export function focusPrompt({ sentence, items, ignoredCount = 0, target = 'ChatG
             `- "${item.expression}" (${item.labels.join(' · ')}): ${item.prescriptions.join(' / ') || item.prescription}`,
         )),
     ...(ignoredCount > 0 ? [`무시로 뺀 지적 ${ignoredCount}개는 이 문장에서 다루지 않습니다.`] : []),
-    frame.wrapOriginal(sentence.trim()),
+    frame.wrapOriginal(escapeOriginalClose(sentence.trim(), target)),
     '[출력]',
     ...(target === 'Claude'
       ? ['1. 고친 문장 하나를 <revised> 태그 안에 출력합니다.', '2. 바꾼 이유 한 줄은 태그 밖에 적습니다.']
