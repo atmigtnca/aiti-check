@@ -301,6 +301,78 @@ export const ANTONYM_STRONG_KEPT: MeaningPair[] = [
   { before: '목소리가 약해졌다.', after: '목소리가 작아졌다.' },
 ];
 
+export const ANTONYM_WIDE_FLIPS: MeaningPair[] = [
+  { before: '마음이 넓어졌다.', after: '마음이 좁아졌다.' },
+  { before: '시야가 넓어졌다.', after: '시야가 좁아졌다.' },
+  { before: '도로가 넓어졌다.', after: '도로가 좁아졌다.' },
+  { before: '방이 넓어졌다.', after: '방이 좁아졌다.' },
+  { before: '선택의 폭이 넓어졌다.', after: '선택의 폭이 좁아졌다.' },
+  { before: '연봉 범위가 넓어졌다.', after: '연봉 범위가 좁아졌다.' },
+];
+
+export const ANTONYM_WIDE_KEPT: MeaningPair[] = [
+  { before: '방이 넓어졌다.', after: '방이 한층 넓어졌다.' },
+  { before: '마음이 좁아졌다.', after: '마음이 한층 좁아졌다.' },
+  { before: '넓었던 방이 좁아졌다.', after: '좁았던 방이 좁아졌다.' },
+  { before: '좁았던 방이 넓어졌다.', after: '넓었던 방이 넓어졌다.' },
+  { before: '시야가 넓어졌다.', after: '시야가 더 넓어졌다.' },
+  { before: '도로가 좁아졌다.', after: '도로가 더 좁아졌다.' },
+];
+
+export const ANTONYM_LIGHT_FLIPS: MeaningPair[] = [
+  { before: '가방이 가벼워졌다.', after: '가방이 무거워졌다.' },
+  { before: '짐이 가벼워졌다.', after: '짐이 무거워졌다.' },
+  { before: '마음이 가벼워졌다.', after: '마음이 무거워졌다.' },
+  { before: '문제가 가벼워졌다.', after: '문제가 무거워졌다.' },
+  { before: '금속이 가벼워졌다.', after: '금속이 무거워졌다.' },
+  { before: '상자가 가벼워졌다.', after: '상자가 무거워졌다.' },
+];
+
+export const ANTONYM_LIGHT_KEPT: MeaningPair[] = [
+  { before: '가방이 가벼워졌다.', after: '가방이 한층 가벼워졌다.' },
+  { before: '짐이 무거워졌다.', after: '짐이 한층 무거워졌다.' },
+  { before: '가벼웠던 짐이 무거워졌다.', after: '무거웠던 짐이 무거워졌다.' },
+  { before: '무거웠던 짐이 가벼워졌다.', after: '가벼웠던 짐이 가벼워졌다.' },
+  { before: '마음이 가벼워졌다.', after: '마음이 한층 가벼워졌다.' },
+  { before: '문제가 무거워졌다.', after: '문제가 한층 무거워졌다.' },
+];
+
+export const ANTONYM_DEEP_FLIPS: MeaningPair[] = [
+  { before: '골이 깊어졌다.', after: '골이 얕아졌다.' },
+  { before: '우물이 깊어졌다.', after: '우물이 얕아졌다.' },
+  { before: '호수가 깊어졌다.', after: '호수가 얕아졌다.' },
+  { before: '생각이 깊어졌다.', after: '생각이 얕아졌다.' },
+  { before: '밤이 깊어졌다.', after: '밤이 얕아졌다.' },
+  { before: '상처가 깊어졌다.', after: '상처가 얕아졌다.' },
+];
+
+export const ANTONYM_DEEP_KEPT: MeaningPair[] = [
+  { before: '밤이 깊어졌다.', after: '밤이 한층 깊어졌다.' },
+  { before: '호수가 얕아졌다.', after: '호수가 한층 얕아졌다.' },
+  { before: '깊었던 호수가 얕아졌다.', after: '얕았던 호수가 얕아졌다.' },
+  { before: '얕았던 호수가 깊어졌다.', after: '깊었던 호수가 깊어졌다.' },
+  { before: '우물이 깊어졌다.', after: '우물이 더 깊어졌다.' },
+  { before: '상처가 얕아졌다.', after: '상처가 한층 얕아졌다.' },
+];
+
+export const ANTONYM_NEAR_FLIPS: MeaningPair[] = [
+  { before: '두 사람이 가까워졌다.', after: '두 사람이 멀어졌다.' },
+  { before: '거리가 가까워졌다.', after: '거리가 멀어졌다.' },
+  { before: '마음이 가까워졌다.', after: '마음이 멀어졌다.' },
+  { before: '집과 학교가 가까워졌다.', after: '집과 학교가 멀어졌다.' },
+  { before: '두 나라가 가까워졌다.', after: '두 나라가 멀어졌다.' },
+  { before: '그와 내가 가까워졌다.', after: '그와 내가 멀어졌다.' },
+];
+
+export const ANTONYM_NEAR_KEPT: MeaningPair[] = [
+  { before: '거리가 가까워졌다.', after: '거리가 한층 가까워졌다.' },
+  { before: '마음이 멀어졌다.', after: '마음이 한층 멀어졌다.' },
+  { before: '가까웠던 사이가 멀어졌다.', after: '멀었던 사이가 멀어졌다.' },
+  { before: '멀었던 사이가 가까워졌다.', after: '가까웠던 사이가 가까워졌다.' },
+  { before: '두 사람이 가까워졌다.', after: '두 사람이 더 가까워졌다.' },
+  { before: '거리가 멀어졌다.', after: '거리가 한층 멀어졌다.' },
+];
+
 export const MULTI_POLARITY_KEPT: MeaningPair[] = [
   { before: '이 정책은 실효가 없다. 예산은 아직 확정되지 않았다.', after: '이 정책은 실효가 없다. 예산은 아직 확정되지 않았다.' },
   { before: '그는 가지 못했다. 오늘은 비가 온다.', after: '그는 끝내 가지 못했다. 오늘은 비가 온다.' },
