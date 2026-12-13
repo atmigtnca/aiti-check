@@ -254,6 +254,19 @@ function linkTargetRanges(text: string): MarkupRange[] {
   }
 }
 
+const BARE_URL_TRAILING = /[.,:;!?]+$/;
+
+function bareUrlRanges(text: string): MarkupRange[] {
+  const out: MarkupRange[] = [];
+  for (const match of text.matchAll(BARE_URL)) {
+    const start = match.index ?? 0;
+    const trimmed = match[0].replace(BARE_URL_TRAILING, '');
+    if (trimmed.endsWith('://')) continue;
+    out.push({ start, end: start + trimmed.length, kind: 'link' });
+  }
+  return out;
+}
+
 function rangesOf(text: string, pattern: RegExp, kind: MarkupKind): MarkupRange[] {
   const out: MarkupRange[] = [];
   for (const match of text.matchAll(pattern)) {
@@ -499,7 +512,7 @@ export function scanMarkup(text: string): MarkupScan {
     ...linkTargetRanges(text),
     ...rangesOf(text, REFERENCE_TARGET, 'link'),
     ...rangesOf(text, FOOTNOTE_REF, 'link'),
-    ...rangesOf(text, BARE_URL, 'link'),
+    ...bareUrlRanges(text),
     ...lineRanges(text, lines, REFERENCE_LINE, 'link'),
     ...referenceTitleRanges(text, lines),
     ...lineRanges(text, lines, TABLE_ROW, 'table'),

@@ -248,6 +248,25 @@ describe('마크다운 본문 경계', () => {
     expect(analyze(image).doc.prose()).toBe('본문입니다.\n다음입니다.');
   });
 
+  it('숨은 구간 안의 마침표는 문장을 나누지 않는다', () => {
+    const code = analyze('이 값은 `값은 입니다. 다음 값` 입니다. 다음 문장입니다.');
+    expect(code.doc.proseSentences().map((sentence) => sentence.visible)).toEqual(['이 값은 입니다.', '다음 문장입니다.']);
+    const attr = analyze('자세한 내용은 <a href="https://example.com" title="제목입니다. 다음">공식 문서</a>를 참고하십시오. 다음 문장입니다.');
+    expect(attr.doc.proseSentences().map((sentence) => sentence.visible)).toEqual(['자세한 내용은 공식 문서를 참고하십시오.', '다음 문장입니다.']);
+  });
+
+  it('속성값 마침표에 문장이 갈리지 않아 같은 종결어미 연속을 센다', () => {
+    const result = analyze('첫째입니다. 둘째는 <a title="안내입니다. 다음">셋째</a>입니다. 넷째입니다. 다섯째입니다.');
+    expect(result.doc.proseSentences().map((sentence) => sentence.visible)).toEqual(['첫째입니다.', '둘째는 셋째입니다.', '넷째입니다.', '다섯째입니다.']);
+    expect(result.warnings.find((warning) => warning.id === 'M-SAME-ENDING')?.value).toBe(4);
+  });
+
+  it('주소 끝 구두점은 주소가 아니라 문장 끝으로 읽는다', () => {
+    const result = analyze('자세한 내용은 https://example.com/guide. 다음 문장입니다.');
+    expect(result.doc.proseSentences().map((sentence) => sentence.visible)).toEqual(['자세한 내용은 .', '다음 문장입니다.']);
+    expect(result.bodyChars).toBe('자세한내용은.다음문장입니다.'.length);
+  });
+
   it('양쪽 파이프가 없는 표도 머리말·구분선·행까지 본문에서 뺀다', () => {
     const bare = '이름 | 값\n--- | ---\n결론적으로 중요합니다 | 3\n\n본문 문장입니다.';
     const result = analyze(bare);
