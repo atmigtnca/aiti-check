@@ -128,18 +128,26 @@ const CONTACT_PATTERNS: readonly RegExp[] = [
   /(?:\+\d{1,3}-\d{2,3}-|0\d{1,3}-)\d{3,4}-\d{4}/g,
 ];
 
-const CLOCK_MINUTES = `(?:\\d{1,2}\\s?분(?:\\s?\\d{1,2}\\s?초)?|반${FACT_TAIL})`;
+const SPELLED_MINUTES = `(?:${SINO_NUMERAL}|${NATIVE_NUMERAL}|${SINO_DIGIT})\\s?분(?:\\s?(?:\\d{1,2}\\s?초|${SINO_NUMERAL}\\s?초))?`;
+const CLOCK_MINUTES = `(?:\\d{1,2}\\s?분(?:\\s?\\d{1,2}\\s?초)?|${SPELLED_MINUTES}|반${FACT_TAIL})`;
 const HOUR_TAIL = `(?:\\s?${CLOCK_MINUTES})?`;
 const MERIDIEM_TIME = `(?:오전|오후|아침|저녁|밤|새벽)\\s?\\d{1,2}\\s?시(?![간])${HOUR_TAIL}`;
+const MERIDIEM_SPELLED_TIME = `(?:오전|오후|아침|저녁|밤|새벽)\\s?${NATIVE_NUMERAL}\\s?시(?![간])${HOUR_TAIL}`;
 const PLAIN_CLOCK = `(?<!\\d)\\d{1,2}\\s?시(?![간])${HOUR_TAIL}`;
 const SPELLED_CLOCK = `(?<![가-힣])${NATIVE_NUMERAL}\\s?시(?![간])${HOUR_TAIL}`;
-const SPELLED_DURATION = `(?<![가-힣])${NATIVE_NUMERAL}\\s?시간(?:\\s?(?:\\d+\\s?분(?:\\s?\\d+\\s?초)?|반${FACT_TAIL}))?`;
+const SPELLED_DURATION = `(?<![가-힣])(?:\\d+|${NATIVE_NUMERAL})\\s?시간(?:\\s?(?:\\d{1,2}\\s?분(?:\\s?\\d{1,2}\\s?초)?|${SPELLED_MINUTES}|반${FACT_TAIL}))?`;
 const DURATION_CHAIN = `(?<!\\d)(?:\\d+\\s?(?:년|개월|주|일|시간|분|초)\\s?)+(?:반${FACT_TAIL}|간${FACT_TAIL})?(?!\\s?의\\s?\\d)`;
 const CLOCK_TIME = '\\d{1,2}:\\d{2}(?::\\d{2})?';
 const ISO_DATE = '(?:\\d{4}-\\d{1,2}-\\d{1,2}|\\d{4}/\\d{1,2}/\\d{1,2}|\\d{4}\\.\\s?\\d{1,2}\\.\\s?\\d{1,2})';
 const KOREAN_DATE = '(?:\\d{4}\\s?년\\s?\\d{1,2}\\s?월\\s?\\d{1,2}\\s?일|\\d{1,2}\\s?월\\s?\\d{1,2}\\s?일)';
+const CLOCK_TOKEN = `(?:${MERIDIEM_TIME}|${MERIDIEM_SPELLED_TIME}|${PLAIN_CLOCK}|${SPELLED_CLOCK}|${CLOCK_TIME})`;
+const DATE_TOKEN = `(?:(?:${ISO_DATE}|${KOREAN_DATE})(?:\\s?${CLOCK_TOKEN})?)`;
+const SHORT_DAY_TIME = `\\d{1,2}\\s?일(?:\\s?${CLOCK_TOKEN})?`;
+const YEAR_MONTH = `\\d{4}\\s?년\\s?\\d{1,2}\\s?월`;
+const RANGE_ENDPOINT = `(?:${DATE_TOKEN}|${SHORT_DAY_TIME}|${YEAR_MONTH}|\\d{4}\\s?년|${CLOCK_TOKEN})`;
+const DATE_OR_CLOCK_RANGE = `${RANGE_ENDPOINT}\\s?부터\\s?${RANGE_ENDPOINT}\\s?까지`;
 const DATE_TIME = new RegExp(
-  `(?:${ISO_DATE}|${KOREAN_DATE})(?:\\s?(?:${MERIDIEM_TIME}|${PLAIN_CLOCK}|${SPELLED_CLOCK}|${CLOCK_TIME}))?|${MERIDIEM_TIME}|${PLAIN_CLOCK}|${SPELLED_CLOCK}|${CLOCK_TIME}|${SPELLED_DURATION}|${DURATION_CHAIN}`,
+  `${DATE_OR_CLOCK_RANGE}|(?:${ISO_DATE}|${KOREAN_DATE})(?:\\s?${CLOCK_TOKEN})?|${CLOCK_TOKEN}|${SPELLED_DURATION}|${DURATION_CHAIN}`,
   'g',
 );
 
