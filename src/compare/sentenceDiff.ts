@@ -133,9 +133,12 @@ function anchorPairs(before: readonly string[], after: readonly string[]): Array
     if (positions?.length === 1) offer(beforeIndex, positions[0]);
     const rank = ranks.get(sentence) ?? 0;
     ranks.set(sentence, rank + 1);
-    if (positions && positions.length === beforeCounts.get(sentence)) offer(beforeIndex, positions[rank]);
+    if (!positions) return;
+    if (rank < positions.length) offer(beforeIndex, positions[rank]);
+    const reverseRank = positions.length - (beforeCounts.get(sentence) ?? 0) + rank;
+    if (reverseRank >= 0 && reverseRank < positions.length) offer(beforeIndex, positions[reverseRank]);
   });
-  candidates.sort((left, right) => left[0] - right[0] || left[1] - right[1]);
+  candidates.sort((left, right) => left[0] - right[0] || right[1] - left[1]);
   const tails: number[] = [];
   const previous = candidates.map(() => -1);
   candidates.forEach((candidate, candidateIndex) => {
