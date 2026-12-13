@@ -23,6 +23,7 @@ const FOOTNOTE_REF = /\[\^[^\]\n]{1,60}\]/g;
 const REFERENCE_LINE = /^ {0,3}\[[^\]\n]+\]:[ \t]*\S[^\n]*$/;
 const TABLE_ROW = /^ {0,3}\|.*$/;
 const TABLE_DELIMITER = /^ {0,3}:?-{3,}:?(?:[ \t]*\|[ \t]*:?-{3,}:?)+[ \t]*$/;
+const TABLE_DELIMITER_CELL = /^:?-+:?$/;
 const THEMATIC_BREAK = /^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$/;
 const SETEXT_UNDERLINE = /^ {0,3}(?:=+|-{2,})[ \t]*$/;
 const FRONT_MATTER = /^---\n[\s\S]*?\n---(?:\n|$)/gm;
@@ -251,6 +252,72 @@ export function matchProjection(text: string, hidden: readonly MarkupRange[]): M
   return { text: decoded, origin };
 }
 
+function splitTableRow(content: string): string[] {
+  const cells: string[] = [];
+  let cell = '';
+  for (let index = 0; index < content.length; index++) {
+    const char = content[index];
+    if (char === '\\' && content[index + 1] === '|') {
+      cell += '|';
+      index++;
+      continue;
+    }
+    if (char === '|') {
+      cells.push(cell);
+      cell = '';
+      continue;
+    }
+    cell += char;
+  }
+  cells.push(cell);
+  const trimmed = content.trim();
+  if (trimmed.startsWith('|') && cells[0]?.trim() === '') cells.shift();
+  if (trimmed.endsWith('|') && !trimmed.endsWith('\\|') && cells[cells.length - 1]?.trim() === '') cells.pop();
+  return cells;
+}
+
+function hasUnescapedPipe(content: string): boolean {
+  for (let index = 0; index < content.length; index++) {
+    if (content[index] === '\\' && content[index + 1] === '|') index++;
+    else if (content[index] === '|') return true;
+  }
+  return false;
+}
+
+function isTableDelimiter(content: string, headerCellCount: number): boolean {
+  if (headerCellCount < 2 && !hasUnescapedPipe(content)) return false;
+  const cells = splitTableRow(content);
+  return cells.length === headerCellCount && cells.every((cell) => TABLE_DELIMITER_CELL.test(cell.trim()));
+}
+
+function tableRanges(text: string, lines: readonly SourceLine[]): MarkupRange[] {
+  const out: MarkupRange[] = [];
+  let index = 0;
+  while (index + 1 < lines.length) {
+    const header = lines[index];
+    const headerContent = text.slice(header.contentStart, header.end);
+    const delimiter = lines[index + 1];
+    const delimiterContent = text.slice(delimiter.contentStart, delimiter.end);
+    const headerCells = splitTableRow(headerContent);
+    const headerIsDelimiter = headerCells.length > 0 && headerCells.every((cell) => TABLE_DELIMITER_CELL.test(cell.trim()));
+    if (headerContent.trim() === '' || headerIsDelimiter || !isTableDelimiter(delimiterContent, headerCells.length)) {
+      index++;
+      continue;
+    }
+    out.push({ start: header.contentStart, end: header.end, kind: 'table' });
+    out.push({ start: delimiter.contentStart, end: delimiter.end, kind: 'table' });
+    index += 2;
+    while (index < lines.length) {
+      const row = lines[index];
+      const rowContent = text.slice(row.contentStart, row.end);
+      if (rowContent.trim() === '' || !hasUnescapedPipe(rowContent)) break;
+      out.push({ start: row.contentStart, end: row.end, kind: 'table' });
+      index++;
+    }
+  }
+  return out;
+}
+
 function lineRanges(text: string, lines: readonly SourceLine[], pattern: RegExp, kind: MarkupKind): MarkupRange[] {
   const out: MarkupRange[] = [];
   for (const line of lines) {
@@ -356,6 +423,7 @@ export function scanMarkup(text: string): MarkupScan {
     ...lineRanges(text, lines, REFERENCE_LINE, 'link'),
     ...lineRanges(text, lines, TABLE_ROW, 'table'),
     ...lineRanges(text, lines, TABLE_DELIMITER, 'table'),
+    ...tableRanges(text, lines),
     ...lineRanges(text, lines, THEMATIC_BREAK, 'meta'),
     ...lineRanges(text, lines, SETEXT_UNDERLINE, 'meta'),
     ...rangesOf(text, FRONT_MATTER, 'meta'),

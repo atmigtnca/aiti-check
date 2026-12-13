@@ -225,6 +225,31 @@ describe('마크다운 본문 경계', () => {
     expect(analyze(text).warnings.map((warning) => warning.id)).toContain('M-SAME-ENDING');
   });
 
+  it('양쪽 파이프가 없는 표도 머리말·구분선·행까지 본문에서 뺀다', () => {
+    const bare = '이름 | 값\n--- | ---\n결론적으로 중요합니다 | 3\n\n본문 문장입니다.';
+    const result = analyze(bare);
+    expect(result.spans).toEqual([]);
+    expect(result.doc.prose()).toBe('본문 문장입니다.');
+    expect(result.bodyChars).toBe('본문문장입니다.'.length);
+    const shortDashes = '이름 | 값\n- | -\n결론적으로 중요합니다 | 3\n\n본문입니다.';
+    expect(analyze(shortDashes).doc.prose()).toBe('본문입니다.');
+    const escapedPipe = '이름 \\| 별칭 | 값\n--- | ---\n결론적으로 중요합니다 | 3\n\n본문입니다.';
+    expect(analyze(escapedPipe).doc.prose()).toBe('본문입니다.');
+    const continued = '이름 | 값\n--- | ---\n1 | 2\n이어지는 문장입니다.\n\n본문입니다.';
+    expect(analyze(continued).doc.prose()).toBe('이어지는 문장입니다.\n본문입니다.');
+  });
+
+  it('인용 안 양쪽 파이프가 없는 표도 본문에서 뺀다', () => {
+    const quotedTable = '> 이름 | 값\n> --- | ---\n> 결론적으로 중요합니다 | 3\n\n본문입니다.';
+    expect(analyze(quotedTable).doc.prose()).toBe('본문입니다.');
+    expect(analyze(quotedTable).spans).toEqual([]);
+  });
+
+  it('구분선이 한 칸이면 파이프가 든 제목 줄을 표로 보지 않는다', () => {
+    const text = '제목 | 부제입니다\n---\n\n본문입니다. 다음입니다.';
+    expect(analyze(text).doc.proseSentences().map((sentence) => sentence.visible)).toEqual(['제목 | 부제입니다', '본문입니다.', '다음입니다.']);
+  });
+
   it('표 행과 머리말은 본문에서 뺀다', () => {
     const table = '| 항목 | 값 |\n| --- | --- |\n| 코드 | 10 |';
     expect(analyze(table).doc.prose()).toBe('');
