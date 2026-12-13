@@ -235,10 +235,6 @@ function containmentOf(left: Set<string>, right: Set<string>): number {
   return shared / shorter;
 }
 
-function containmentSimilarity(a: string, b: string): number {
-  return containmentOf(bigrams(a), bigrams(b));
-}
-
 interface SentenceMatch {
   beforeIndex: number;
   afterIndex: number;
@@ -251,9 +247,15 @@ function carriesPolarityChange(before: string, after: string): boolean {
   return antonymDirection(before, after) !== null || negationCueCount(before) !== negationCueCount(after);
 }
 
+const MATCH_NUMBERS = /\d+/g;
+
+function matchable(text: string): string {
+  return text.replace(QUOTED, (match) => ' '.repeat(match.length)).replace(MATCH_NUMBERS, ' ');
+}
+
 function matchSentences(left: readonly string[], right: readonly string[]): SentenceMatch[] {
-  const leftGrams = left.map(bigrams);
-  const rightGrams = right.map(bigrams);
+  const leftGrams = left.map((sentence) => bigrams(matchable(sentence)));
+  const rightGrams = right.map((sentence) => bigrams(matchable(sentence)));
   const matches: SentenceMatch[] = [];
   const settledLeft = new Uint8Array(left.length);
   const settledRight = new Uint8Array(right.length);
@@ -376,6 +378,13 @@ function meaningFindings(
   right: readonly string[],
 ): MeaningFinding[] {
   const out: MeaningFinding[] = [];
+  const matches = matchSentences(left, right);
+  const pairedAfter = new Map<number, number>();
+  const pairAfter = (at: number | null): number | null => {
+    if (at === null) return null;
+    return pairedAfter.get(at) ?? at;
+  };
+  for (const match of matches) if (!pairedAfter.has(match.beforeIndex)) pairedAfter.set(match.beforeIndex, match.afterIndex);
   const pool = numbersInProse(afterText).map(canonicalNumber);
   for (const n of numbersInProse(beforeText)) {
     const i = pool.indexOf(canonicalNumber(n));
@@ -384,13 +393,13 @@ function meaningFindings(
       continue;
     }
     const at = sentenceHolding(left, n);
-    out.push({ kind: '숫자', original: n, beforeIndex: at, afterIndex: at });
+    out.push({ kind: '숫자', original: n, beforeIndex: at, afterIndex: pairAfter(at) });
   }
   for (const m of beforeText.matchAll(QUOTED)) {
     const inner = m.slice(1).find((g) => g !== undefined)!;
     if (afterText.includes(inner)) continue;
     const at = sentenceHolding(left, inner);
-    out.push({ kind: '인용', original: inner, beforeIndex: at, afterIndex: at });
+    out.push({ kind: '인용', original: inner, beforeIndex: at, afterIndex: pairAfter(at) });
   }
   const beforeLevel = speechLevelOf(beforeText);
   const afterLevel = speechLevelOf(afterText);
@@ -399,7 +408,6 @@ function meaningFindings(
   }
   const beforeCues = negationCueCount(beforeText);
   const afterCues = negationCueCount(afterText);
-  const matches = matchSentences(left, right);
   if (beforeCues !== afterCues) {
     const pair = invertedPair(matches);
     if (pair) {

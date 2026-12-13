@@ -118,6 +118,26 @@ describe('전후 비교', () => {
     expect(c.meaningChanges[0].sentence).toEqual({ index: 2, before: '매출이 30% 늘었다.', after: null });
   });
 
+  it('고친 글 앞에 문장이 끼어들어도 숫자 변경을 제 문장과 짝짓는다', () => {
+    const c = compare('첫 문장이다. 매출이 30% 늘었다.', '새 문장이다. 첫 문장이다. 매출이 40% 늘었다.');
+    expect(c.meaningChanges).toEqual([
+      {
+        kind: '숫자',
+        original: '30',
+        sentence: { index: 2, before: '매출이 30% 늘었다.', after: '매출이 40% 늘었다.' },
+      },
+    ]);
+  });
+
+  it('고친 글 앞에 문장이 끼어들어도 인용 변경을 제 문장과 짝짓는다', () => {
+    const c = compare('첫 문장이다. 그는 "내일 간다"고 했다.', '새 문장이다. 첫 문장이다. 그는 "모레 간다"고 했다.');
+    expect(c.meaningChanges[0]).toMatchObject({
+      kind: '인용',
+      original: '내일 간다',
+      sentence: { index: 2, before: '그는 "내일 간다"고 했다.', after: '그는 "모레 간다"고 했다.' },
+    });
+  });
+
   it('인용 변경은 그 문장을 찾고 말투 변경은 문장 짝이 없다', () => {
     const quote = compare('그는 "내일 간다"고 했다. 끝이다.', '그는 "모레 간다"고 했다. 끝이다.');
     expect(quote.meaningChanges[0]).toMatchObject({
