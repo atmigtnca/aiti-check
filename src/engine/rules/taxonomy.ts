@@ -8,6 +8,7 @@ export interface TaxonomyPattern {
   regex: string;
   scope: 'each' | 'document' | 'paragraph';
   minCount: number;
+  maxCount?: number;
   escalatingSeverity?: { atLeast: number; severity: Severity }[];
   requiresSentenceStart?: boolean;
   positionFrom?: number;
@@ -174,6 +175,7 @@ export const TAXONOMY_PATTERNS: TaxonomyPattern[] = [
     regex: '[가-힣]{2,4}(?<!적)적\\s[가-힣]{2,6}',
     scope: 'document',
     minCount: 3,
+    maxCount: 1,
   },
   {
     id: 'G-1',

@@ -31,7 +31,8 @@ export class PatternDetector implements Detector {
       }
       const firstHitSkipRaw = ctx.thresholds.patternFirstHitSkip?.[p.id] ?? 0;
       const firstHitSkip = Number.isFinite(firstHitSkipRaw) ? Math.min(hits.length, Math.max(0, Math.trunc(firstHitSkipRaw))) : 0;
-      const countedHits = hits.slice(firstHitSkip);
+      const skippedHits = hits.slice(firstHitSkip);
+      const countedHits = p.maxCount === undefined ? skippedHits : skippedHits.slice(0, Math.max(0, Math.trunc(p.maxCount)));
       const escalated: Severity = p.escalatingSeverity?.find((s) => countedHits.length >= s.atLeast)?.severity ?? p.severity;
       const stepDown = ctx.thresholds.patternSeverityStepDown?.[p.id] ?? 0;
       const fewStepDown = ctx.thresholds.patternSeverityStepDownWhenAtMost?.[p.id];
