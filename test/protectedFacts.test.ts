@@ -246,6 +246,57 @@ describe('프롬프트가 지킬 사실 뽑기', () => {
   it('만 나이의 만을 수치로 세지 않고 조 단위 돈은 남긴다', () => {
     expect(protectedFacts('나이는 만 24세이다.').numbers).toEqual(['24세']);
   });
+
+  it('영상과 한글로 쓴 부호 수치도 부호까지 남긴다', () => {
+    expect(protectedFacts('기온은 영상 3도였다.').numbers).toEqual(['영상 3도']);
+    expect(protectedFacts('기온은 영하 삼 도였다.').numbers).toEqual(['영하 삼 도']);
+    expect(protectedFacts('기온은 영상 오 도였다.').numbers).toEqual(['영상 오 도']);
+    expect(protectedFacts('적자는 마이너스 일억 원이다.').numbers).toEqual(['마이너스 일억 원']);
+    expect(protectedFacts('기온은 영하 이십 도였다.').numbers).toEqual(['영하 이십 도']);
+  });
+
+  it('한글로 쓴 킬로미터와 센티미터와 리터도 단위까지 남긴다', () => {
+    expect(protectedFacts('거리는 십이 킬로미터였다.').numbers).toEqual(['십이 킬로미터']);
+    expect(protectedFacts('길이는 삼 센티미터였다.').numbers).toEqual(['삼 센티미터']);
+    expect(protectedFacts('물은 두 리터였다.').numbers).toEqual(['두 리터']);
+  });
+
+  it('자정과 정오도 이름 시각으로 통째로 남긴다', () => {
+    expect(protectedFacts('회의는 자정에 시작해 정오에 끝난다.').numbers).toEqual(['자정', '정오']);
+    expect(protectedFacts('자정 십이 시에 만났다.').numbers).toEqual(['자정 십이 시']);
+    expect(protectedFacts('정오 열두 시 반에 만났다.').numbers).toEqual(['정오 열두 시 반']);
+    expect(protectedFacts('정오 12시 30분에 만났다.').numbers).toEqual(['정오 12시 30분']);
+    expect(protectedFacts('행사는 자정부터 정오까지 이어진다.').numbers).toEqual(['자정부터 정오까지']);
+  });
+
+  it('영문 통화 표기도 통째로 수치로 남긴다', () => {
+    expect(protectedFacts('가격은 US$100이다.').numbers).toEqual(['US$100']);
+    expect(protectedFacts('가격은 US$100이다.').terms).toEqual([]);
+    expect(protectedFacts('수수료는 US$1,234.56이다.').numbers).toEqual(['US$1,234.56']);
+    expect(protectedFacts('가격은 USD 100이다.').numbers).toEqual(['USD 100']);
+    expect(protectedFacts('가격은 USD 100이다.').terms).toEqual([]);
+    expect(protectedFacts('수수료는 EUR 500이다.').numbers).toEqual(['EUR 500']);
+  });
+
+  it('도로명 주소도 건물번호까지 연락처로 통째로 남긴다', () => {
+    expect(protectedFacts('주소는 세종대로 123이다.').contacts).toEqual(['세종대로 123']);
+    expect(protectedFacts('주소는 세종대로 123이다.').numbers).toEqual([]);
+    expect(protectedFacts('주소는 서울특별시 중구 테헤란로 152이다.').contacts).toEqual(['테헤란로 152']);
+    expect(protectedFacts('주소는 세종대로 123-45이다.').contacts).toEqual(['세종대로 123-45']);
+    expect(protectedFacts('주소는 테헤란로 152번지이다.').contacts).toEqual(['테헤란로 152번지']);
+  });
+
+  it('방향 조사 뒤에 오는 개수는 도로명 주소로 세지 않는다', () => {
+    expect(protectedFacts('서울로 3시간 걸렸다.').contacts).toEqual([]);
+    expect(protectedFacts('서울로 3시간 걸렸다.').numbers).toEqual(['3시간']);
+    expect(protectedFacts('학교로 3학년에 입학했다.').contacts).toEqual([]);
+    expect(protectedFacts('학교로 3학년에 입학했다.').numbers).toEqual(['3학년']);
+  });
+
+  it('백점 만점의 만점과 일도라는 부사는 수치로 세지 않는다', () => {
+    expect(protectedFacts('점수는 백점 만점이다.').numbers).toEqual(['백점']);
+    expect(protectedFacts('그는 일도 모른다.').numbers).toEqual([]);
+  });
 });
 
 describe('프롬프트에 지킬 사실 넣기', () => {
@@ -366,6 +417,14 @@ describe('프롬프트에 지킬 사실 넣기', () => {
     expect(protectedFacts('이는 현대 사회에서 매우 중요한 역할을 합니다.').numbers).toEqual([]);
     expect(protectedFacts('이 사회는 복잡하다.').numbers).toEqual([]);
     expect(protectedFacts('삼년 만에 돌아왔다.').numbers).toEqual(['삼년']);
+  });
+
+  it('부호 한글 수치와 이름 시각과 영문 통화와 도로명 주소가 지킬 것 목록에 통째로 들어간다', () => {
+    const prompt = rewritePrompt(
+      analyze('기온은 영상 3도였고 회의는 자정에 시작하며 가격은 US$100이고 주소는 세종대로 123이다. 결론적으로 효과적입니다.', '보고서'),
+    );
+    expect(prompt).toContain('- 원문의 수치·날짜: 영상 3도, 자정, US$100');
+    expect(prompt).toContain('- 원문의 연락처·주소: 세종대로 123');
   });
 
   it('고정 표본의 프롬프트에 붙는 사실 줄은 600자 안쪽이다', () => {
