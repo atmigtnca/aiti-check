@@ -417,15 +417,32 @@ function meaningFindings(
     if (pair === undefined) return null;
     return pairSimilarity(pair.before, pair.after) >= MEANING_PAIR_SIMILARITY ? pair.afterIndex : null;
   };
-  const pool = numbersInProse(afterText).map(canonicalNumber);
-  for (const n of numbersInProse(beforeText)) {
-    const i = pool.indexOf(canonicalNumber(n));
-    if (i >= 0) {
-      pool.splice(i, 1);
-      continue;
+  const afterNumbers = right.map((sentence) => numbersInProse(sentence).map(canonicalNumber));
+  const pairedAfter = new Set<number>();
+  for (const pair of bestPair.values()) {
+    if (pairSimilarity(pair.before, pair.after) >= MEANING_PAIR_SIMILARITY) pairedAfter.add(pair.afterIndex);
+  }
+  const looseNumbers = afterNumbers.flatMap((numbers, at) => (pairedAfter.has(at) ? [] : numbers));
+  const anyNumbers = afterNumbers.flat();
+  for (let at = 0; at < left.length; at += 1) {
+    const numbers = numbersInProse(left[at]);
+    if (numbers.length === 0) continue;
+    const pair = bestPair.get(at);
+    const paired = pair !== undefined && pairSimilarity(pair.before, pair.after) >= MEANING_PAIR_SIMILARITY;
+    const local = paired ? [...afterNumbers[pair.afterIndex]] : anyNumbers;
+    for (const raw of numbers) {
+      const canonical = canonicalNumber(raw);
+      const i = local.indexOf(canonical);
+      if (i >= 0) {
+        local.splice(i, 1);
+        continue;
+      }
+      if (paired && looseNumbers.includes(canonical)) {
+        looseNumbers.splice(looseNumbers.indexOf(canonical), 1);
+        continue;
+      }
+      out.push({ kind: '숫자', original: raw, beforeIndex: at, afterIndex: paired ? pair.afterIndex : null });
     }
-    const at = sentenceHolding(left, n);
-    out.push({ kind: '숫자', original: n, beforeIndex: at, afterIndex: pairAfter(at) });
   }
   for (const m of beforeText.matchAll(QUOTED)) {
     const inner = m.slice(1).find((g) => g !== undefined)!;
