@@ -1,3 +1,4 @@
+import { visibleResult } from '../engine/ignored';
 import type { Comparison } from './compare';
 
 export interface SummaryRow {
@@ -12,8 +13,10 @@ const signed = (value: number): string => (value > 0 ? `+${value}` : `${value}`)
 const count = (value: number): string => `${value}개`;
 const toneOf = (delta: number): SummaryRow['tone'] => (delta < 0 ? 'better' : delta > 0 ? 'worse' : 'same');
 
-export function comparisonSummary(comparison: Comparison): SummaryRow[] {
-  const { before, after } = comparison;
+export function comparisonSummary(comparison: Comparison, ignored: ReadonlySet<string> = new Set()): SummaryRow[] {
+  const before = comparison.before;
+  const after = visibleResult(comparison.after, ignored);
+  const scoreDelta = Math.round((after.score.per100 - before.score.per100) * 100) / 100;
   const hits = after.spans.length - before.spans.length;
   const warnings = after.warnings.length - before.warnings.length;
   const gradeChanged = before.score.grade !== after.score.grade;
@@ -22,8 +25,8 @@ export function comparisonSummary(comparison: Comparison): SummaryRow[] {
       label: '점수(100자당)',
       before: `${before.score.per100}`,
       after: `${after.score.per100}`,
-      change: signed(comparison.scoreDelta),
-      tone: toneOf(comparison.scoreDelta),
+      change: signed(scoreDelta),
+      tone: toneOf(scoreDelta),
     },
     {
       label: '등급',

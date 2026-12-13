@@ -37,10 +37,11 @@ export function compareDigest(comparison: Comparison, ignored: ReadonlySet<strin
   const scoreDelta = Math.round((after.score.per100 - comparison.before.score.per100) * 100) / 100;
   const ignoredNow = comparison.after.spans.length - after.spans.length;
   const deltas = visibleDeltas(comparison, after);
+  const improved = scoreDelta < 0 && comparison.meaningChanges.length === 0;
   const lines: string[] = [
     `AI 티 전후 비교: ${comparison.before.score.per100}점 → ${after.score.per100}점 (${scoreDelta > 0 ? '+' : ''}${scoreDelta})`,
     `변경률 ${comparison.changeRateEstimated ? '약 ' : ''}${percent(comparison.changeRate)} (${comparison.changeLevel})`,
-    comparison.improved ? '판정: 개선' : '판정: 개선으로 보지 않음',
+    improved ? '판정: 개선' : '판정: 개선으로 보지 않음',
     `등급 ${comparison.before.score.grade} → ${after.score.grade} · 걸린 곳 ${comparison.before.spans.length} → ${after.spans.length}개${ignoredNow > 0 ? ` · 무시한 지적 ${ignoredNow}곳 뺌` : ''}`,
   ];
   if (comparison.meaningChanges.length > 0) {

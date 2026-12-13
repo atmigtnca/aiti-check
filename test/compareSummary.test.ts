@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { compare } from '../src/compare/compare';
 import { comparisonSummary } from '../src/compare/compareSummary';
+import { visibleResult } from '../src/engine/ignored';
+import { spanKey } from '../src/prompt/promptBuilder';
 
 const BEFORE = '이 문제에 있어 중요하다. 결론적으로 설계에 있어서 핵심이다. 운영에 있어 필요하다.';
 const CLEAN = '이 문제에서 중요하다. 설계에서 핵심이다. 운영에서 필요하다.';
@@ -60,6 +62,35 @@ describe('전후 비교 요약 표', () => {
     expect(rows[1].tone).toBe('same');
     expect(rows[2]).toMatchObject({ change: '0개', tone: 'same' });
     expect(rows[3]).toMatchObject({ change: '0개', tone: 'same' });
+  });
+
+  it('무시한 지적을 빼면 점수 변화가 보이는 점수 차이와 맞는다', () => {
+    const comparison = compare(
+      '이 문제에 있어 중요하다. 결론적으로 설계에서 핵심이다.',
+      '이 문제에 있어 중요하다. 결론적으로 설계에서 핵심이다. 운영에 있어 필요하다. 게다가 운영에 있어 필요하다.',
+      '일반',
+    );
+    const ignored = new Set(comparison.after.spans.map(spanKey));
+    const rows = comparisonSummary(comparison, ignored);
+    expect(rows[0]).toMatchObject({
+      before: `${comparison.before.score.per100}`,
+      after: '0',
+      change: `${-comparison.before.score.per100}`,
+      tone: 'better',
+    });
+    expect(rows[2]).toMatchObject({ after: '0개', tone: 'better' });
+  });
+
+  it('고친 글이 보이는 결과로 이미 바뀐 비교도 점수 변화를 다시 계산한다', () => {
+    const comparison = compare(
+      '이 문제에 있어 중요하다. 결론적으로 설계에서 핵심이다.',
+      '이 문제에 있어 중요하다. 결론적으로 설계에서 핵심이다. 운영에 있어 필요하다. 게다가 운영에 있어 필요하다.',
+      '일반',
+    );
+    const shown = { ...comparison, after: visibleResult(comparison.after, new Set(comparison.after.spans.map(spanKey))) };
+    const rows = comparisonSummary(shown);
+    expect(rows[0]).toMatchObject({ after: '0', change: `${-comparison.before.score.per100}`, tone: 'better' });
+    expect(rows[1]).toMatchObject({ after: '낮음', tone: 'better' });
   });
 
   it('문서 경고가 늘면 나빠진 쪽으로 적는다', () => {

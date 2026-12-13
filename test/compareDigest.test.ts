@@ -96,6 +96,29 @@ describe('전후 비교 복사문', () => {
     }
   });
 
+  it('무시로 보이는 점수가 개선으로 바뀌면 판정도 개선으로 적는다', () => {
+    const comparison = compare(
+      '이 문제에 있어 중요하다. 결론적으로 설계에서 핵심이다.',
+      '이 문제에 있어 중요하다. 결론적으로 설계에서 핵심이다. 운영에 있어 필요하다. 게다가 운영에 있어 필요하다.',
+      '일반',
+    );
+    expect(comparison.improved).toBe(false);
+    expect(comparison.meaningChanges).toEqual([]);
+    const ignored = new Set(comparison.after.spans.map(spanKey));
+    const lines = compareDigest(comparison, ignored).split('\n');
+    expect(lines[0]).toBe(
+      `AI 티 전후 비교: ${comparison.before.score.per100}점 → 0점 (-${comparison.before.score.per100})`,
+    );
+    expect(lines[2]).toBe('판정: 개선');
+  });
+
+  it('의미 변경이 있으면 모두 무시해도 판정을 개선으로 적지 않는다', () => {
+    const comparison = compare('2024년에 이 문제에 있어 중요하다. 결론적으로 좋다.', '이 문제에 있어 중요하다.', '일반');
+    expect(comparison.meaningChanges.length).toBeGreaterThan(0);
+    const lines = compareDigest(comparison, new Set(comparison.after.spans.map(spanKey))).split('\n');
+    expect(lines[2]).toBe('판정: 개선으로 보지 않음');
+  });
+
   it('문서 경고 변화를 한 줄로 적고, 변화가 없으면 줄을 넣지 않는다', () => {
     const comparison = compare('그는 갑니다. 그는 봅니다. 그는 잡니다. 그는 먹습니다.', '그는 갔다. 그녀는 보았다. 아이는 잤다. 우리는 먹었다.');
     const digest = compareDigest(comparison);
