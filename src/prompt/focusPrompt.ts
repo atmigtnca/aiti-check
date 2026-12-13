@@ -25,8 +25,9 @@ function sentenceHasMarkup(sentence: string): boolean {
 }
 
 export function focusPrompt({ sentence, items, ignoredCount = 0, target = 'ChatGPT', intensity = '보통' }: FocusPromptInput): string {
+  const frame = TARGET_FRAMES[target];
   return [
-    TARGET_FRAMES[target].head,
+    frame.head,
     `강도: ${intensity}. ${INTENSITY_LINE[intensity]}`,
     '아래 한 문장만 고칩니다. 다른 문장과 문단은 다루지 않습니다.',
     '[지킬 것]',
@@ -41,11 +42,11 @@ export function focusPrompt({ sentence, items, ignoredCount = 0, target = 'ChatG
             `- "${item.expression}" (${item.labels.join(' · ')}): ${item.prescriptions.join(' / ') || item.prescription}`,
         )),
     ...(ignoredCount > 0 ? [`무시로 뺀 지적 ${ignoredCount}개는 이 문장에서 다루지 않습니다.`] : []),
-    '[문장]',
-    sentence.trim(),
+    frame.wrapOriginal(sentence.trim()),
     '[출력]',
-    target === 'Claude' ? '1. 고친 문장 하나를 <revised> 태그 안에 출력합니다' : '1. 고친 문장 하나',
-    '2. 바꾼 이유 한 줄',
+    ...(target === 'Claude'
+      ? ['1. 고친 문장 하나를 <revised> 태그 안에 출력합니다.', '2. 바꾼 이유 한 줄은 태그 밖에 적습니다.']
+      : ['1. 고친 문장 하나', '2. 바꾼 이유 한 줄']),
   ].join('\n');
 }
 

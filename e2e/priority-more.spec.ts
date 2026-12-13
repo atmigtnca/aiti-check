@@ -26,6 +26,6 @@ test('먼저 고칠 문장이 세 곳을 넘으면 나머지를 펼쳐 그 문�
   await last.getByRole('button', { name: /문장만 고치기 프롬프트 복사/ }).click();
   await expect(page.getByText(/번 문장 고치기 프롬프트를 복사했습니다\./)).toBeVisible();
   const prompt = await page.evaluate(() => navigator.clipboard.readText());
-  expect(prompt).toContain(`[문장]\n${sentence}`);
+  expect(prompt).toContain(`[원문]\n${sentence}`);
   expect(prompt).toContain('1. 고친 문장 하나');
 });

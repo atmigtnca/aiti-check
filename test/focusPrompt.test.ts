@@ -25,7 +25,7 @@ describe('문장 하나 고치기 프롬프트', () => {
   it('한 문장만 다루라는 지시와 그 문장, 걸린 곳의 처방을 담는다', () => {
     const prompt = focusPrompt({ sentence: '  이 문제에 있어 결론적으로 중요하다.  ', items: ITEMS });
     expect(prompt).toContain('아래 한 문장만 고칩니다.');
-    expect(prompt).toContain('[문장]\n이 문제에 있어 결론적으로 중요하다.');
+    expect(prompt).toContain('[원문]\n이 문제에 있어 결론적으로 중요하다.');
     for (const item of ITEMS) {
       expect(prompt).toContain(`"${item.expression}" (${item.ruleId} ${item.ruleName}): ${item.prescription}`);
     }
@@ -79,7 +79,7 @@ describe('문장 하나 고치기 프롬프트', () => {
 
   it('걸린 곳이 하나도 없으면 빈 목록 대신 그대로 돌려주라고 적는다', () => {
     const prompt = focusPrompt({ sentence: '오늘은 비가 온다.', items: [] });
-    expect(prompt).toContain('[고칠 곳]\n- 고칠 곳이 없습니다. 이 문장을 그대로 돌려주세요.\n[문장]\n오늘은 비가 온다.');
+    expect(prompt).toContain('[고칠 곳]\n- 고칠 곳이 없습니다. 이 문장을 그대로 돌려주세요.\n[원문]\n오늘은 비가 온다.');
   });
 
   it('대상 AI가 Claude이면 고친 문장을 revised 태그 안에 출력하라고 적는다', () => {
@@ -97,6 +97,25 @@ describe('문장 하나 고치기 프롬프트', () => {
     expect(code).toContain('- 코드 블록·표·링크 주소·HTML 태그는 손대지 않고 그대로 둡니다.');
     const plain = focusPrompt({ sentence: '이 문제에 있어 중요하다.', items: ITEMS.slice(0, 1) });
     expect(plain).not.toContain('코드 블록');
+  });
+
+  it('Claude 문장 프롬프트는 문장을 original 태그로 감싸고 고친 문장을 revised 태그로 받는다', () => {
+    const prompt = focusPrompt({ sentence: '이 문제에 있어 중요하다.', items: ITEMS.slice(0, 1), target: 'Claude' });
+    expect(prompt).toContain('<original>\n이 문제에 있어 중요하다.\n</original>');
+    expect(prompt).toContain('1. 고친 문장 하나를 <revised> 태그 안에 출력합니다.');
+    expect(prompt).toContain('2. 바꾼 이유 한 줄은 태그 밖에 적습니다.');
+    expect(prompt).not.toContain('[원문]');
+  });
+
+  it('Claude가 아닌 대상의 문장 프롬프트는 태그 틀을 쓰지 않는다', () => {
+    for (const target of ['ChatGPT', 'Gemini', '기타'] as const) {
+      const prompt = focusPrompt({ sentence: '이 문제에 있어 중요하다.', items: ITEMS.slice(0, 1), target });
+      expect(prompt, target).toContain('[원문]\n이 문제에 있어 중요하다.');
+      expect(prompt, target).not.toContain('<original>');
+      expect(prompt, target).not.toContain('<revised>');
+      expect(prompt, target).toContain('1. 고친 문장 하나\n2. 바꾼 이유 한 줄');
+    }
+  
   });
 
   it('무시한 지적이 있으면 그 수를 문장 프롬프트에 밝힌다', () => {
