@@ -21,6 +21,8 @@ GitHub Actions(`.github/workflows/ci.yml`)가 push·PR마다 `npm ci`, `npm test
 
 브라우저 시나리오의 미리보기 서버는 체크아웃 경로에서 정한 포트(8100~11099)를 쓴다. 같은 기계에 남아 있는 다른 미리보기 서버와 포트를 다투지 않는다.
 
+에뮬레이터 포트 묶음은 환경 변수 `AITI_EMU_SLOT`으로 바꾼다. 값을 주지 않거나 숫자가 아닌 값을 주면 0으로 보고, 번호가 커질 때마다 Auth·Firestore·hub·logging·Firestore 웹소켓 포트가 1000씩 올라간다. 빌드할 때는 `VITE_EMU_AUTH_PORT`·`VITE_EMU_FIRESTORE_PORT`를 직접 줄 수도 있고, 주지 않으면 기본 포트를 쓴다.
+
 ## 배포
 
 `main`에 들어간 커밋에 `v1.2.3` 같은 태그를 붙여 push하면 `.github/workflows/release.yml`이 돈다. 태그 커밋이 `main`의 조상이 아니면 바로 실패한다. 순서는 `npm ci`, `npm test -- --run`, `npm run test:emu`, `npm run build`, Firestore 규칙·인덱스 배포, Auth 승인 도메인 확인, VM 정적 파일 배포, GitHub Release 생성이다.

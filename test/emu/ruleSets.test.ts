@@ -1,4 +1,6 @@
+import process from 'node:process';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { emulatorOrigin } from '../../e2e/support/emulator';
 import { addDoc, collection, doc, getDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { FirebaseFacade } from '../../src/firebase/facade';
 import { FirestoreRuleSetRepository } from '../../src/firebase/firestoreRuleSetRepository';
@@ -72,11 +74,11 @@ async function denialOf(action: Promise<unknown>): Promise<string> {
 
 async function verifyCurrentEmail(email: string): Promise<void> {
   await facade.sendEmailVerification();
-  const codes = await fetch('http://127.0.0.1:19099/emulator/v1/projects/demo-aiti/oobCodes');
+  const codes = await fetch(`${emulatorOrigin(process.env)}/emulator/v1/projects/demo-aiti/oobCodes`);
   const body = (await codes.json()) as { oobCodes: { email: string; oobCode: string; requestType: string }[] };
   const code = body.oobCodes.filter((entry) => entry.email === email && entry.requestType === 'VERIFY_EMAIL').at(-1);
   if (!code) throw new Error('인증 코드를 찾지 못했습니다');
-  const applied = await fetch('http://127.0.0.1:19099/identitytoolkit.googleapis.com/v1/accounts:update?key=demo-api-key', {
+  const applied = await fetch(`${emulatorOrigin(process.env)}/identitytoolkit.googleapis.com/v1/accounts:update?key=demo-api-key`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ oobCode: code.oobCode }),

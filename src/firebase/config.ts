@@ -1,3 +1,5 @@
+import { EMULATOR_BASE_PORTS, portFromEnvironment } from './emulatorPorts';
+
 export interface FirebaseSettings {
   readonly apiKey: string;
   readonly authDomain: string;
@@ -14,9 +16,9 @@ interface FirebaseEnv {
 
 export const EMULATOR = {
   authHost: '127.0.0.1',
-  authPort: 19099,
+  authPort: portFromEnvironment(import.meta.env.VITE_EMU_AUTH_PORT, EMULATOR_BASE_PORTS.authPort),
   firestoreHost: '127.0.0.1',
-  firestorePort: 18080,
+  firestorePort: portFromEnvironment(import.meta.env.VITE_EMU_FIRESTORE_PORT, EMULATOR_BASE_PORTS.firestorePort),
 } as const;
 
 const EMULATOR_DEMO_PROJECT_ID = 'demo-aiti';
