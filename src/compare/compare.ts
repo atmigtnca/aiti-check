@@ -709,34 +709,58 @@ function meaningFindings(
     if (pair === undefined) return null;
     return pairSimilarity(pair.before, pair.after) >= MEANING_PAIR_SIMILARITY ? pair.afterIndex : null;
   };
-  const afterNumbers = right.map((sentence) => numbersInProse(sentence).map(canonicalNumber));
   const pairedAfter = new Set<number>();
+  const partnerOfAfter = new Map<number, number>();
   for (const pair of bestPair.values()) {
+    if (!partnerOfAfter.has(pair.afterIndex)) partnerOfAfter.set(pair.afterIndex, pair.beforeIndex);
     if (pairSimilarity(pair.before, pair.after) >= MEANING_PAIR_SIMILARITY) pairedAfter.add(pair.afterIndex);
   }
-  const looseNumbers = afterNumbers.flatMap((numbers, at) => (pairedAfter.has(at) ? [] : numbers));
-  const anyNumbers = afterNumbers.flat();
+  const allAfterIndices = right.map((_, at) => at);
+  const looseAfterIndices = allAfterIndices.filter((at) => !pairedAfter.has(at));
+  const remainingNumbers = right.map((sentence) =>
+    numbersInProse(sentence).map((raw) => ({ raw, canonical: canonicalNumber(raw) })),
+  );
+  const takeNumber = (canonical: string, targets: readonly number[]): boolean => {
+    for (const target of targets) {
+      const entries = remainingNumbers[target];
+      const index = entries.findIndex((entry) => entry.canonical === canonical);
+      if (index >= 0) {
+        entries.splice(index, 1);
+        return true;
+      }
+    }
+    return false;
+  };
+  const numberLeftoverByAfter = new Map<number, number>();
   for (let at = 0; at < left.length; at += 1) {
     const numbers = numbersInProse(left[at]);
     if (numbers.length === 0) continue;
     const pair = bestPair.get(at);
     const paired = pair !== undefined && pairSimilarity(pair.before, pair.after) >= MEANING_PAIR_SIMILARITY;
-    const local = paired ? [...afterNumbers[pair.afterIndex]] : anyNumbers;
     for (const raw of numbers) {
       const canonical = canonicalNumber(raw);
-      const i = local.indexOf(canonical);
-      if (i >= 0) {
-        local.splice(i, 1);
-        continue;
-      }
-      if (paired && looseNumbers.includes(canonical)) {
-        looseNumbers.splice(looseNumbers.indexOf(canonical), 1);
-        continue;
-      }
+      const matched = paired
+        ? takeNumber(canonical, [pair.afterIndex]) || takeNumber(canonical, looseAfterIndices)
+        : takeNumber(canonical, allAfterIndices);
+      if (matched) continue;
       out.push({ kind: '숫자', original: raw, beforeIndex: at, afterIndex: paired ? pair.afterIndex : null });
+      if (pair !== undefined) numberLeftoverByAfter.set(pair.afterIndex, (numberLeftoverByAfter.get(pair.afterIndex) ?? 0) + 1);
     }
   }
-  const afterQuotes = right.map(quotesOf);
+  for (let at = 0; at < right.length; at += 1) {
+    if (!pairedAfter.has(at)) continue;
+    const entries = remainingNumbers[at].slice(numberLeftoverByAfter.get(at) ?? 0);
+    const partner = partnerOfAfter.get(at);
+    for (const entry of entries) {
+      out.push({
+        kind: '숫자',
+        original: entry.raw,
+        beforeIndex: pairedAfter.has(at) && partner !== undefined ? partner : null,
+        afterIndex: at,
+      });
+    }
+  }
+  const remainingQuotes = right.map((sentence) => [...quotesOf(sentence)]);
   const pairedQuoteAfter = new Set<number>();
   const quotePairOf = new Map<number, number>();
   for (const pair of bestPair.values()) {
@@ -745,25 +769,45 @@ function meaningFindings(
     quotePairOf.set(pair.beforeIndex, pair.afterIndex);
     pairedQuoteAfter.add(pair.afterIndex);
   }
-  const looseQuotes = afterQuotes.flatMap((quotes, at) => (pairedQuoteAfter.has(at) ? [] : [...quotes]));
-  const anyQuotes = afterQuotes.flat();
+  const looseQuoteIndices = allAfterIndices.filter((at) => !pairedQuoteAfter.has(at));
+  const takeQuote = (inner: string, targets: readonly number[]): boolean => {
+    for (const target of targets) {
+      const entries = remainingQuotes[target];
+      const index = entries.indexOf(inner);
+      if (index >= 0) {
+        entries.splice(index, 1);
+        return true;
+      }
+    }
+    return false;
+  };
+  const quoteLeftoverByAfter = new Map<number, number>();
   for (let at = 0; at < left.length; at += 1) {
     const quotes = quotesOf(left[at]);
     if (quotes.length === 0) continue;
     const pairIndex = quotePairOf.get(at);
-    const local = pairIndex === undefined ? anyQuotes : [...afterQuotes[pairIndex]];
     for (const inner of quotes) {
-      const kept = local.indexOf(inner);
-      if (kept >= 0) {
-        local.splice(kept, 1);
-        continue;
-      }
-      const loose = pairIndex === undefined ? -1 : looseQuotes.indexOf(inner);
-      if (loose >= 0) {
-        looseQuotes.splice(loose, 1);
-        continue;
-      }
+      const matched =
+        pairIndex === undefined
+          ? takeQuote(inner, allAfterIndices)
+          : takeQuote(inner, [pairIndex]) || takeQuote(inner, looseQuoteIndices);
+      if (matched) continue;
       out.push({ kind: '인용', original: inner, beforeIndex: at, afterIndex: pairIndex ?? null });
+      const partnerAfter = bestPair.get(at)?.afterIndex;
+      if (partnerAfter !== undefined) quoteLeftoverByAfter.set(partnerAfter, (quoteLeftoverByAfter.get(partnerAfter) ?? 0) + 1);
+    }
+  }
+  for (let at = 0; at < right.length; at += 1) {
+    if (!pairedQuoteAfter.has(at)) continue;
+    const entries = remainingQuotes[at].slice(quoteLeftoverByAfter.get(at) ?? 0);
+    const partner = partnerOfAfter.get(at);
+    for (const inner of entries) {
+      out.push({
+        kind: '인용',
+        original: inner,
+        beforeIndex: pairedQuoteAfter.has(at) && partner !== undefined ? partner : null,
+        afterIndex: at,
+      });
     }
   }
   const beforeLevel = speechLevelOf(beforeText);
