@@ -104,7 +104,7 @@ export class MailKit implements GenreKit {
     return new SkipListPolicy('메일', MAIL_CONVENTIONAL_SKIPS);
   }
   createThresholds(): Thresholds {
-    return { ...BASE_THRESHOLDS, commaSentenceRatio: 0.6 };
+    return { ...BASE_THRESHOLDS, commaSentenceRatio: 0.6, sameEndingRun: 6 };
   }
 }
 
