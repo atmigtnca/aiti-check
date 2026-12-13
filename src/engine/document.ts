@@ -143,7 +143,10 @@ const ENTITY_TERMINAL = '(?:&#(?:46|33|63|8230);|&#[xX](?:2[eE]|21|3[fF]|2026);|
 const ENTITY_SPACE = '(?:&#32;|&#[xX]20;|&nbsp;)';
 const SENTENCE_BREAK = new RegExp(`(?:[.?!\u2026]+|${ENTITY_TERMINAL})(?:[${CLOSING_MARKS}]|${FOOTNOTE_REF})*(?=(?:\\s|${ENTITY_SPACE})|$|<)|\\n|[\\u3002\\uff01\\uff1f\\uff61]+(?:[${CLOSING_MARKS}]|${FOOTNOTE_REF})*`, 'g');
 const CJK_TERMINALS = /^[\u3002\uff01\uff1f\uff61]/;
-const INITIALISM_TAIL = /[A-Za-z](?:\.[A-Za-z])+\.$/;
+const INITIALISM_TAIL = /[A-Za-z](?:\.\s?[A-Za-z])+\.$/;
+const SINGLE_INITIAL_TAIL = /(?:^|\s)[A-Za-z]\.$/;
+const DATE_DOT_CHAIN = /\d{4}\.\s?\d{1,2}\.\s?\d{1,2}\.$/;
+const DIGIT_DOT_TAIL = /\d\.$/;
 const HARD_LINE_BREAK = /(?: {2,}|\\)$/;
 const NEXT_BLOCK_LINE = /^[ \t]{0,3}(?:#{1,6}[ \t]|>|\||`{3,}|~{3,}|[-*+][ \t]|\d{1,9}[.)][ \t]|\[[^\]\n]{1,60}\]:)/;
 const CONTINUED_BLOCK_LINE = /^[ \t]{0,3}(?:#{1,6}[ \t]|>|\||`{3,}|~{3,}|\[[^\]\n]{1,60}\]:)/;
@@ -192,6 +195,12 @@ function keepsSentenceGoing(body: string, matched: string, matchStart: number, m
   if (head === '.') {
     const tail = body.slice(Math.max(0, matchStart - 40), matchStart + 1);
     if (INITIALISM_TAIL.test(tail) || LIST_MARKER_TAIL.test(tail)) return true;
+    if (DATE_DOT_CHAIN.test(tail)) return true;
+    let rest = matchEnd;
+    while (rest < body.length && /\s/.test(body[rest])) rest++;
+    const next = body[rest] ?? '';
+    if (DIGIT_DOT_TAIL.test(tail) && /\d/.test(next)) return true;
+    if (SINGLE_INITIAL_TAIL.test(tail) && /[A-Za-z]/.test(next) && body[rest + 1] === '.') return true;
   }
   const closer = open[open.length - 1];
   const closingAt = closer === undefined ? undefined : last.get(closer);
