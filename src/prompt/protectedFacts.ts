@@ -178,15 +178,20 @@ const collectMatches = (text: string, pattern: RegExp, clean: (value: string) =>
   return hits;
 };
 
-const collectOriginalFacts = (text: string, pattern: RegExp): FactHit[] => {
-  const expanded = text.replace(/[０-９％]/g, (char) =>
-    char === '％' ? '%' : String.fromCharCode(char.charCodeAt(0) - 0xfee0),
+const expandFullwidth = (text: string): string =>
+  text.replace(/[！-～\u3000]/g, (char) =>
+    char === '\u3000' ? ' ' : String.fromCharCode(char.charCodeAt(0) - 0xfee0),
   );
-  return collectMatches(expanded, pattern).map((hit) => ({
+
+const collectOriginalFacts = (
+  text: string,
+  pattern: RegExp,
+  clean: (value: string) => string = (value) => value.trim(),
+): FactHit[] =>
+  collectMatches(expandFullwidth(text), pattern, clean).map((hit) => ({
     start: hit.start,
     value: text.slice(hit.start, hit.start + hit.value.length),
   }));
-};
 
 const uniqueInOrder = (hits: readonly FactHit[]): FactHit[] => {
   const seen = new Set<string>();
@@ -239,22 +244,28 @@ const quoteRanges = (text: string): { values: string[]; ranges: { start: number;
 export function protectedFacts(text: string): ProtectedFacts {
   const quoted = quoteRanges(text);
   const afterQuotes = mask(text, quoted.ranges);
-  const contactHits = uniqueInOrder(CONTACT_PATTERNS.flatMap((pattern) => collectMatches(afterQuotes, pattern, trimContact)));
+  const contactHits = uniqueInOrder(
+    CONTACT_PATTERNS.flatMap((pattern) => collectOriginalFacts(afterQuotes, pattern, trimContact)),
+  );
   const afterContacts = mask(afterQuotes, hitRanges(contactHits));
   const dateHits = uniqueInOrder(collectOriginalFacts(afterContacts, DATE_TIME));
   const afterDates = mask(afterContacts, hitRanges(dateHits));
   const terms: string[] = [];
   const termRanges: { start: number; end: number }[] = [];
-  for (const match of afterDates.matchAll(TERM)) {
-    const value = match[0];
-    if (value.length < 2 || value.length > 24) continue;
-    if (!/[A-Z\d]/.test(value)) continue;
+  for (const match of expandFullwidth(afterDates).matchAll(TERM)) {
+    const expandedValue = match[0];
+    if (expandedValue.length < 2 || expandedValue.length > 24) continue;
+    if (!/[A-Z\d]/.test(expandedValue)) continue;
     const start = match.index ?? 0;
+    const value = afterDates.slice(start, start + expandedValue.length);
     pushUnique(terms, value);
-    termRanges.push({ start, end: start + value.length });
+    termRanges.push({ start, end: start + expandedValue.length });
   }
   const numberHits = collectOriginalFacts(mask(afterDates, termRanges), NUMBER).filter(
-    (hit) => !/^[0-9０-９]$/.test(hit.value) && !hit.value.startsWith('이번'),
+    (hit) =>
+      !/^[0-9０-９십백천만억조]$/.test(hit.value) &&
+      !hit.value.startsWith('이번') &&
+      !hit.value.endsWith('사회'),
   );
   const numbers = uniqueInOrder([...dateHits, ...numberHits]).map((hit) => hit.value);
   return { numbers, quotes: quoted.values, terms, contacts: contactHits.map((hit) => hit.value) };

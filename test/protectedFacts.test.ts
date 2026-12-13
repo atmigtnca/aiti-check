@@ -280,6 +280,24 @@ describe('프롬프트에 지킬 사실 넣기', () => {
     expect(focus).toContain('- 이 문장의 인용: "회복"');
   });
 
+  it('전각으로 쓴 전화번호와 메일과 웹 주소도 연락처로 남긴다', () => {
+    expect(protectedFacts('전화는 ０１０-１２３４-５６７８이다.').contacts).toEqual(['０１０-１２３４-５６７８']);
+    expect(protectedFacts('메일은 ｈｏｎｇ＠example.com이다.').contacts).toEqual(['ｈｏｎｇ＠example.com']);
+    expect(protectedFacts('자료는 ｈｔｔｐｓ：／／example.com／reports이다.').contacts).toEqual([
+      'ｈｔｔｐｓ：／／example.com／reports',
+    ]);
+  });
+
+  it('전각 영문 표기도 원문 글자 그대로 영문 표기로 남긴다', () => {
+    expect(protectedFacts('코드는 ＡＢＣＤ-1234이다.').terms).toEqual(['ＡＢＣＤ-1234']);
+  });
+
+  it('사회라는 명사는 한글 수치로 세지 않고 만이라는 조사도 수치로 세지 않는다', () => {
+    expect(protectedFacts('이는 현대 사회에서 매우 중요한 역할을 합니다.').numbers).toEqual([]);
+    expect(protectedFacts('이 사회는 복잡하다.').numbers).toEqual([]);
+    expect(protectedFacts('삼년 만에 돌아왔다.').numbers).toEqual(['삼년']);
+  });
+
   it('고정 표본의 프롬프트에 붙는 사실 줄은 600자 안쪽이다', () => {
     for (const sample of PROMPT_QUALITY_SAMPLES) {
       const lines = protectedFactLines(sample.ai);
