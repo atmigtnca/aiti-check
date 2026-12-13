@@ -56,6 +56,22 @@ describe('먼저 고칠 문장', () => {
     expect(prioritySentences(result, new Set(), 1)).toHaveLength(1);
   });
 
+  it('개수 제한 없이 부르면 걸린 문장을 모두 무거운 순서로 돌려준다', () => {
+    const long = '이 문제에 있어 중요하다. 설계에 있어서 핵심이다. 운영에 있어 필요하다. 품질에 있어 결정적이다. 일정에 있어 중요하다.';
+    const result = analyze(long, '일반');
+    const hitSentences = result.doc.sentences().filter((sentence) => sentence.spans().some((span) => span.weight > 0));
+    expect(hitSentences).toHaveLength(5);
+    expect(prioritySentences(result)).toHaveLength(3);
+    const all = prioritySentences(result, new Set(), Number.POSITIVE_INFINITY);
+    expect(all.map((sentence) => sentence.number).sort((a, b) => a - b)).toEqual(
+      hitSentences.map((sentence) => sentence.index).sort((a, b) => a - b),
+    );
+    for (let i = 1; i < all.length; i++) {
+      expect(all[i - 1].weight > all[i].weight || (all[i - 1].weight === all[i].weight && all[i - 1].number < all[i].number)).toBe(true);
+    }
+    expect(all.find((sentence) => sentence.number === 5)?.text).toBe('일정에 있어 중요하다.');
+  });
+
   it('문장마다 걸린 표현과 규칙 이름과 처방을 들고 있다', () => {
     const result = analyze(TEXT, '일반');
     const spans = new Map(result.doc.sentences().map((sentence) => [sentence.index, sentence.spans()]));

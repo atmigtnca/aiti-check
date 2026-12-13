@@ -230,6 +230,8 @@ mark.flash { outline: 2px solid var(--accent); outline-offset: 2px; }
 .priority summary { cursor: pointer; color: var(--accent); font-size: 0.82rem; }
 .priority details .prompt { margin-top: 6px; }
 .priority details button { margin-top: 6px; }
+.priority .priority-more { margin-top: 6px; }
+.priority .priority-more button { margin-top: 0; }
 
 mark.search-hit { background: var(--highlight-soft); padding: 0 1px; box-shadow: inset 0 -2px 0 var(--accent); }
 .record-title mark.search-hit { font-weight: 700; }

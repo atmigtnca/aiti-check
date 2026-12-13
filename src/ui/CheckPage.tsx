@@ -45,7 +45,7 @@ export function CheckPage() {
   const counted = useMemo(() => (live ? visibleResult(live, state.ignored) : null), [live, state.ignored]);
   const ignoredCount = live && counted ? live.spans.length - counted.spans.length : 0;
   const repeated = counted ? repeatedRules(counted.spans) : [];
-  const priorities = live ? prioritySentences(live, state.ignored) : [];
+  const priorities = live ? prioritySentences(live, state.ignored, Number.POSITIVE_INFINITY) : [];
   const spansBySentence = new Map<number, Span[]>();
   if (live) {
     for (const sentence of live.doc.sentences()) spansBySentence.set(sentence.index, sentence.spans());
