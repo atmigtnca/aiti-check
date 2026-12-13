@@ -1,11 +1,14 @@
 import { mkdirSync } from 'node:fs';
+import process from 'node:process';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { emulatorOrigin } from './support/emulator';
 
 const OWNER_EMAIL = `share-owner-${Date.now()}@example.com`;
 const MEMBER_EMAIL = `share-member-${Date.now()}@example.com`;
 const PASSWORD = 'secret123';
 const SHOTS = 'e2e-artifacts';
+const AUTH_ORIGIN = emulatorOrigin(process.env);
 const RULE_NAME = '공유 접속 부사';
 const TEXT = '또한, 이 결과는 중요하다. 설계에 있어서 핵심이다.';
 
@@ -35,13 +38,13 @@ test('공유한 사용자 규칙을 멤버가 읽고 검사에 쓴다', async ({
   await expect(page.getByRole('heading', { name: '이메일 인증을 마쳐 주세요' })).toBeVisible();
   await page.getByRole('button', { name: '인증 메일 받기' }).click();
   await expect(page.getByRole('status')).toHaveText('인증 메일을 보냈습니다. 받은 편지함이나 스팸함에서 링크를 눌러 주세요.');
-  const codes = await request.get('http://127.0.0.1:19099/emulator/v1/projects/demo-aiti/oobCodes');
+  const codes = await request.get(`${AUTH_ORIGIN}/emulator/v1/projects/demo-aiti/oobCodes`);
   expect(codes.ok()).toBe(true);
   const body = (await codes.json()) as { oobCodes: { email: string; oobCode: string; requestType: string }[] };
   const code = body.oobCodes.filter((entry) => entry.email === MEMBER_EMAIL && entry.requestType === 'VERIFY_EMAIL').at(-1);
   expect(code).toBeTruthy();
   const applied = await request.post(
-    'http://127.0.0.1:19099/identitytoolkit.googleapis.com/v1/accounts:update?key=demo-api-key',
+    `${AUTH_ORIGIN}/identitytoolkit.googleapis.com/v1/accounts:update?key=demo-api-key`,
     { data: { oobCode: code?.oobCode } },
   );
   expect(applied.ok()).toBe(true);
