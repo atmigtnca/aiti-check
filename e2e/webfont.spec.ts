@@ -12,16 +12,15 @@ test('직접 보내는 웹폰트로 그린 첫 화면과 검사 결과가 390px�
   });
 
   await page.goto('/');
-  await page.waitForFunction(() => document.fonts.check('16px "NanumSquareRound"'));
-  await page.waitForFunction(() => document.fonts.check('700 16px "NanumSquareRound"'));
-  await page.waitForFunction(() => document.fonts.check('16px "AitiMyeongjo"'));
-  await page.waitForFunction(() => document.fonts.check('700 16px "AitiMyeongjo"'));
+  await page.waitForFunction(() => document.fonts.check('16px "Pretendard"'));
+  await page.waitForFunction(() => document.fonts.check('600 16px "Pretendard"'));
+  await page.waitForFunction(() => document.fonts.check('700 16px "Pretendard"'));
   await page.evaluate(() => document.fonts.ready);
 
   const loadedFaces = await page.evaluate(() => {
     let count = 0;
     document.fonts.forEach((face) => {
-      if (face.status === 'loaded' && (face.family.includes('NanumSquareRound') || face.family.includes('AitiMyeongjo'))) {
+      if (face.status === 'loaded' && face.family.includes('Pretendard')) {
         count += 1;
       }
     });

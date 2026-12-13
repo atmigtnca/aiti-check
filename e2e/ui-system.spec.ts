@@ -102,7 +102,7 @@ test('1280px에서 버튼 체계, 앱 헤더 내비, 사용자 메뉴, 토스트
   await page.screenshot({ path: `${SHOTS}/ui-rules-1280.png`, fullPage: true });
 
   await page.goto('/settings');
-  await expect(page.getByRole('heading', { name: '프로필' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '설정' })).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/ui-settings-1280.png`, fullPage: true });
 });
 
@@ -154,6 +154,6 @@ test('390px에서 44px 누름 영역, 메뉴 버튼, 헤더 내비, 토스트가
   await page.locator('.mobile-menu nav').getByRole('link', { name: '내 기록', exact: true }).click();
   await page.getByRole('button', { name: '메뉴 열기' }).click();
   await page.locator('.mobile-menu').getByRole('link', { name: '설정' }).click();
-  await expect(page.getByRole('heading', { name: '프로필' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '설정' })).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/ui-settings-390.png`, fullPage: true });
 });
