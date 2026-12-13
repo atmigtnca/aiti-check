@@ -98,7 +98,7 @@ export class GeneralKit implements GenreKit {
     return new SkipListPolicy('일반', GENERAL_CONVENTIONAL_SKIPS);
   }
   createThresholds(): Thresholds {
-    return { ...BASE_THRESHOLDS, patternMinCount: { 'E-4': 3, 'A-26': 2, 'E-9': 2 } };
+    return { ...BASE_THRESHOLDS, patternMinCount: { 'E-3': 3, 'E-4': 3, 'A-26': 2, 'E-9': 2, 'E-10': 3 } };
   }
 }
 

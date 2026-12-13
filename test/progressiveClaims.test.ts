@@ -4,7 +4,7 @@ import { ruleCatalog } from '../src/engine/rules/catalog';
 import { HUMAN_BLOG_PROSE, HUMAN_MAIL_PROSE, HUMAN_PARAGRAPH_PROSE, HUMAN_PROSE, HUMAN_REPORTED_PROSE } from './qualityCorpus';
 import { REALISTIC_HUMAN_PROSE } from './realisticCorpus';
 
-const spansOf = (text: string, ruleId: string, genre: '일반' | '논문' = '일반'): string[] =>
+const spansOf = (text: string, ruleId: string, genre: '일반' | '논문' | '보고서' = '일반'): string[] =>
   analyze(text, genre)
     .spans.filter((span) => span.ruleId === ruleId)
     .map((span) => text.slice(span.start, span.end));
@@ -26,7 +26,7 @@ describe('숫자 없는 진행형 단정', () => {
 
   it('"상승하고 있다"를 E-10으로 짚는다', () => {
     const text = '지구 온도는 지속적으로 상승하고 있다. 바닷물의 온도는 꾸준히 상승하고 있습니다.';
-    expect(spansOf(text, 'E-10')).toEqual(['상승하고 있다', '상승하고 있습니다']);
+    expect(spansOf(text, 'E-10', '보고서')).toEqual(['상승하고 있다', '상승하고 있습니다']);
   });
 
   it('숫자가 붙은 증가 문장은 E-10으로 짚지 않는다', () => {

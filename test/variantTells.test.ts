@@ -12,8 +12,8 @@ const spansOf = (text: string, ruleId: string): string[] =>
     .spans.filter((span) => span.ruleId === ruleId)
     .map((span) => text.slice(span.start, span.end));
 
-const idsOf = (text: string, ruleId: string): boolean =>
-  analyze(text).spans.some((span) => span.ruleId === ruleId);
+const idsOf = (text: string, ruleId: string, genre: '일반' | '보고서' = '일반'): boolean =>
+  analyze(text, genre).spans.some((span) => span.ruleId === ruleId);
 
 describe('상투 주장·구호의 변형 표현을 기존 규칙으로 짚는다', () => {
   it('"도움을 줄 수 있습니다"를 E-1로 짚는다', () => {
@@ -23,8 +23,8 @@ describe('상투 주장·구호의 변형 표현을 기존 규칙으로 짚는�
   });
 
   it('"노력이 요구됩니다"를 E-3으로 짚는다', () => {
-    expect(idsOf('지속적인 노력이 요구됩니다.', 'E-3')).toBe(true);
-    expect(idsOf('지속적인 노력이 요구된다.', 'E-3')).toBe(true);
+    expect(idsOf('지속적인 노력이 요구됩니다.', 'E-3', '보고서')).toBe(true);
+    expect(idsOf('지속적인 노력이 요구된다.', 'E-3', '보고서')).toBe(true);
     expect(idsOf('그는 밤낮없이 노력해 마침내 합격했다.', 'E-3')).toBe(false);
   });
 
