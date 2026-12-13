@@ -259,7 +259,7 @@ test('무시한 지적은 점수·등급·걸린 곳 수에서 빼고, 풀면 �
   await page.goto('/');
   await page.getByLabel('검사할 글').fill('결론적으로 좋다.');
   await page.getByRole('button', { name: '검사', exact: true }).click();
-  await expect(page.locator('.score-line')).toContainText('점수 37.5');
+  await expect(page.locator('.score-line')).toContainText('점수 25');
   await expect(page.locator('.score-line')).toContainText('등급 높음');
   await expect(page.locator('.score-line')).toContainText('걸린 곳 1개');
 
@@ -283,7 +283,7 @@ test('무시한 지적은 점수·등급·걸린 곳 수에서 빼고, 풀면 �
   await expect(page.locator('.ignored-hits')).not.toContainText('D-1');
   await page.screenshot({ path: `${SHOTS}/11-check-13-ignored-list.png`, fullPage: true });
   await page.locator('.ignored-hits').getByRole('button', { name: '모두 되살리기' }).click();
-  await expect(page.locator('.score-line')).toContainText('점수 37.5');
+  await expect(page.locator('.score-line')).toContainText('점수 25');
   await expect(page.locator('.score-line')).toContainText('걸린 곳 1개');
   await expect(page.locator('.score-line')).not.toContainText('무시');
   await expect(page.locator('.ignored-hits')).toHaveCount(0);

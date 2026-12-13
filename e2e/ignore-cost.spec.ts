@@ -17,8 +17,8 @@ async function checkIgnoredSentence(page: Page) {
   await page.locator('.hits li').first().getByRole('button', { name: '무시' }).click();
   const ignored = page.getByTestId('ignored-score');
   await expect(ignored).toContainText('무시한 지적 1곳');
-  await expect(ignored).toContainText('모두 되살리면 걸린 곳 1개·37.5점(높음)이 됩니다');
-  await expect(ignored).toContainText('지금보다 37.5점 높습니다');
+  await expect(ignored).toContainText('모두 되살리면 걸린 곳 1개·25점(높음)이 됩니다');
+  await expect(ignored).toContainText('지금보다 25점 높습니다');
   await expect(page.locator('.score-line')).toContainText('점수 0 / 100자');
 }
 
@@ -29,7 +29,7 @@ test('점수 상세에 무시한 지적을 모두 되살릴 때의 점수와 걸
   await page.locator('.ignored-hits button.disclosure-trigger').click();
   await page.locator('.ignored-hits').getByRole('button', { name: '모두 되살리기' }).click();
   await expect(page.getByTestId('ignored-score')).toHaveCount(0);
-  await expect(page.locator('.score-line')).toContainText('점수 37.5');
+  await expect(page.locator('.score-line')).toContainText('점수 25');
 });
 
 test('360px 화면에서도 되살릴 때의 점수 안내가 가로로 넘치지 않는다', async ({ page }) => {

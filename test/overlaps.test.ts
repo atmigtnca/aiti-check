@@ -36,7 +36,7 @@ describe('같은 범위 지적을 한 번만 세기', () => {
 
   it('같은 범위를 두 규칙이 나눠 걸어도 점수는 한 번만 오른다', () => {
     const result = analyze('이는 디지털 전환의 대표적인 사례라고 할 수 있습니다. 이 방식은 효과적이라고 할 수 있습니다.');
-    expect(result.score.total).toBe(6);
+    expect(result.score.total).toBe(4);
   });
 
   it('점수는 지적마다 한 번씩 더한 값과 같다', () => {
