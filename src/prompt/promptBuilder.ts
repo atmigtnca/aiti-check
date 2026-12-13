@@ -152,13 +152,13 @@ export function fixItemsFrom(result: AnalysisResult, ignored: ReadonlySet<string
 }
 
 export function fixGroups(items: FixItem[]): FixGroup[] {
-  const groups: FixGroup[] = [];
+  const groups = new Map<number, FixGroup>();
   for (const item of items) {
-    const last = groups[groups.length - 1];
-    if (last && last.sentence === item.sentence) last.items.push(item);
-    else groups.push({ sentence: item.sentence, sentenceText: item.sentenceText, items: [item] });
+    const group = groups.get(item.sentence);
+    if (group) group.items.push(item);
+    else groups.set(item.sentence, { sentence: item.sentence, sentenceText: item.sentenceText, items: [item] });
   }
-  return groups;
+  return [...groups.values()];
 }
 
 export function spanKey(span: Pick<Span, 'ruleId' | 'start' | 'end'>): string {
