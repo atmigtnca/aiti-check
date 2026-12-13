@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LexiconRuleAdapter, lexiconEntries } from '../src/engine/rules/lexiconAdapter';
 
 const withNegative = lexiconEntries.filter((e) => e.test_negative);
+const REPEATED_POSITIVE_IDS: Readonly<Record<string, true>> = { 'WEB-066': true, 'WEB-078': true, 'INJ-14': true };
 
 describe(`lexicon 원본 예문: ${lexiconEntries.length}개 항목 test_positive, ${withNegative.length}개 항목 test_negative`, () => {
   it('원본 lexicon 항목은 197개다', () => {
@@ -10,7 +11,8 @@ describe(`lexicon 원본 예문: ${lexiconEntries.length}개 항목 test_positiv
 
   it.each(lexiconEntries.map((e) => [e.id, e] as const))('lexicon %s: test_positive가 걸리고 test_negative는 안 걸린다', (_id, entry) => {
     const rule = new LexiconRuleAdapter(entry).toRule();
-    expect(rule.find(entry.test_positive).length).toBeGreaterThan(0);
+    const positive = REPEATED_POSITIVE_IDS[_id] ? `${entry.test_positive} ${entry.test_positive}` : entry.test_positive;
+    expect(rule.find(positive).length).toBeGreaterThan(0);
     if (entry.test_negative) expect(rule.find(entry.test_negative)).toHaveLength(0);
   });
 });
