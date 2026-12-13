@@ -392,9 +392,8 @@ function splitSentences(text: string): string[] {
   return text.split(SENTENCE_SPLIT).filter((sentence) => sentence !== '');
 }
 
-function sentenceHolding(sentences: readonly string[], needle: string): number | null {
-  const at = sentences.findIndex((sentence) => sentence.includes(needle));
-  return at < 0 ? null : at;
+function quotesOf(text: string): string[] {
+  return [...text.matchAll(QUOTED)].map((m) => m.slice(1).find((g) => g !== undefined)!);
 }
 
 const MEANING_PAIR_SIMILARITY = 0.5;
@@ -452,11 +451,35 @@ function meaningFindings(
       out.push({ kind: '숫자', original: raw, beforeIndex: at, afterIndex: paired ? pair.afterIndex : null });
     }
   }
-  for (const m of beforeText.matchAll(QUOTED)) {
-    const inner = m.slice(1).find((g) => g !== undefined)!;
-    if (afterText.includes(inner)) continue;
-    const at = sentenceHolding(left, inner);
-    out.push({ kind: '인용', original: inner, beforeIndex: at, afterIndex: pairAfter(at) });
+  const afterQuotes = right.map(quotesOf);
+  const pairedQuoteAfter = new Set<number>();
+  const quotePairOf = new Map<number, number>();
+  for (const pair of bestPair.values()) {
+    if (pairSimilarity(pair.before, pair.after) < MEANING_PAIR_SIMILARITY) continue;
+    if (quotePairOf.has(pair.beforeIndex)) continue;
+    quotePairOf.set(pair.beforeIndex, pair.afterIndex);
+    pairedQuoteAfter.add(pair.afterIndex);
+  }
+  const looseQuotes = afterQuotes.flatMap((quotes, at) => (pairedQuoteAfter.has(at) ? [] : [...quotes]));
+  const anyQuotes = afterQuotes.flat();
+  for (let at = 0; at < left.length; at += 1) {
+    const quotes = quotesOf(left[at]);
+    if (quotes.length === 0) continue;
+    const pairIndex = quotePairOf.get(at);
+    const local = pairIndex === undefined ? anyQuotes : [...afterQuotes[pairIndex]];
+    for (const inner of quotes) {
+      const kept = local.indexOf(inner);
+      if (kept >= 0) {
+        local.splice(kept, 1);
+        continue;
+      }
+      const loose = pairIndex === undefined ? -1 : looseQuotes.indexOf(inner);
+      if (loose >= 0) {
+        looseQuotes.splice(loose, 1);
+        continue;
+      }
+      out.push({ kind: '인용', original: inner, beforeIndex: at, afterIndex: pairIndex ?? null });
+    }
   }
   const beforeLevel = speechLevelOf(beforeText);
   const afterLevel = speechLevelOf(afterText);

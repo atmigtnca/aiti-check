@@ -233,3 +233,31 @@ describe('숫자는 제 문장 안에서 맞댄다', () => {
     expect(changes.map((change) => change.original)).toEqual(['20', '30']);
   });
 });
+
+describe('인용은 나온 횟수만큼 맞댄다', () => {
+  it('같은 인용이 두 문장에 있고 한 곳만 바뀌면 그 문장을 짚는다', () => {
+    const c = compare('그는 "간다"고 했다. 그녀도 "간다"고 했다.', '그는 "간다"고 했다. 그녀도 "먹는다"고 했다.');
+    expect(c.meaningChanges).toEqual([
+      { kind: '인용', original: '간다', sentence: { index: 2, before: '그녀도 "간다"고 했다.', after: '그녀도 "먹는다"고 했다.' } },
+    ]);
+  });
+
+  it('같은 인용이 두 번 남아 있으면 짚지 않는다', () => {
+    expect(detectMeaningLoss('그는 "간다"고 했다. 그녀도 "간다"고 했다.', '그는 "간다"고 했다. 그녀도 "간다"고 했다.')).toEqual([]);
+  });
+
+  it('한 문장 안에서 같은 인용을 두 번 썼는데 한 번만 남으면 짚는다', () => {
+    expect(detectMeaningLoss('그는 "간다"고 말하고 "간다"고 썼다.', '그는 "간다"고 말하고 "먹는다"고 썼다.')).toEqual([
+      { kind: '인용', original: '간다' },
+    ]);
+  });
+
+  it('인용이 다른 문장으로 옮겨 가기만 하면 짚지 않는다', () => {
+    expect(detectMeaningLoss('그는 "내일 온다"고 했다. 오늘은 비가 온다.', '오늘은 비가 온다. 그는 "내일 온다"고 했다.')).toEqual([]);
+  });
+
+  it('앞 문장의 인용만 바뀌면 앞 문장을 짚는다', () => {
+    const c = compare('그는 "간다"고 했다. 그녀도 "간다"고 했다.', '그는 "먹는다"고 했다. 그녀도 "간다"고 했다.');
+    expect(c.meaningChanges[0].sentence?.index).toBe(1);
+  });
+});
