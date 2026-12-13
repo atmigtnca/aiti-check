@@ -98,4 +98,24 @@ describe('회차 문장 비교', () => {
     expect(view.total).toBe(1);
     expect(view.rows[0]?.after).toBe('가운데 문장만 고쳤다.');
   });
+
+  it('코드 블록 줄은 문장으로 세지 않고 본문 문장 번호만 준다', () => {
+    const view = roundSentenceView(
+      '첫 문장입니다.\n\n```\n코드입니다\n```\n\n둘째 문장입니다. 셋째 문장입니다.',
+      '첫 문장입니다.\n\n```\n코드입니다\n```\n\n달라진 둘째 문장입니다. 셋째 문장입니다.',
+    );
+    expect(view.summary).toBe('바뀐 문장 1개 · 그대로 2개');
+    expect(view.rows).toHaveLength(1);
+    expect(view.rows[0]).toMatchObject({ beforeNumber: 2, afterNumber: 2 });
+    expect(view.rows[0]?.before).toContain('둘째 문장입니다.');
+  });
+
+  it('코드 블록 안만 바뀌면 바뀐 행이 없다', () => {
+    const view = roundSentenceView(
+      '첫 문장입니다. 둘째 문장입니다.\n\n```\n코드입니다\n```',
+      '첫 문장입니다. 둘째 문장입니다.\n\n```\n달라진 코드입니다\n```',
+    );
+    expect(view.total).toBe(0);
+    expect(view.summary).toBe('바뀐 문장 0개 · 그대로 2개');
+  });
 });
