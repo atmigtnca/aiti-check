@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AnalysisStore } from '../src/state/analysisStore';
-import { allowDraftExitSave, saveDraftOnExit, suppressDraftExitSave } from '../src/state/draftAutosave';
+import { allowDraftExitSave, saveDraftNow, saveDraftOnExit, suppressDraftExitSave } from '../src/state/draftAutosave';
 import { type DraftStorage, DRAFT_STORAGE_KEY, readDraft } from '../src/state/draftStorage';
 
 class MemoryStorage implements DraftStorage {
@@ -110,6 +110,16 @@ describe('탭을 떠날 때 초안 저장', () => {
     store.setText('글을 새로 고쳤습니다.');
     windowTarget.dispatch('pagehide');
     expect(readDraft(storage)?.ignored).toBeUndefined();
+  });
+
+  it('지금 저장이 성공하면 참을 저장 공간이 거절하면 거짓을 돌려준다', () => {
+    const store = OPEN_STORE();
+    const storage = new MemoryStorage();
+    expect(saveDraftNow(store, storage)).toBe(true);
+    storage.setItem = () => {
+      throw new Error('저장 공간이 가득 찼습니다.');
+    };
+    expect(saveDraftNow(store, storage)).toBe(false);
   });
 
   it('저장 공간이 거절해도 pagehide는 던지지 않는다', () => {

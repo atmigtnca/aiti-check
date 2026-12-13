@@ -16,10 +16,10 @@ export function allowDraftExitSave(): void {
   exitSaveSuppressed = false;
 }
 
-export function saveDraftNow(store: Pick<AnalysisStore, 'getState'>, storage: DraftStorage): void {
+export function saveDraftNow(store: Pick<AnalysisStore, 'getState'>, storage: DraftStorage): boolean {
   const state = store.getState();
   const ignored = state.ignoredSourceText === state.text ? [...state.ignored] : [];
-  writeDraft(storage, {
+  return writeDraft(storage, {
     text: state.text,
     genre: state.genre,
     revised: state.revised,

@@ -25,7 +25,7 @@ function isGenre(value: unknown): value is Genre {
 }
 
 function bounded(value: string): string {
-  return value.slice(0, MAX_DRAFT_TEXT);
+  return [...value].slice(0, MAX_DRAFT_TEXT).join('');
 }
 
 function isTarget(value: unknown): value is Target {
@@ -70,11 +70,11 @@ export function readDraft(storage: DraftStorage): DraftSnapshot | null {
   }
 }
 
-export function writeDraft(storage: DraftStorage, snapshot: DraftSnapshot): void {
+export function writeDraft(storage: DraftStorage, snapshot: DraftSnapshot): boolean {
   try {
     if (isBlank(snapshot)) {
       storage.removeItem(DRAFT_STORAGE_KEY);
-      return;
+      return true;
     }
     const ignored = [...(snapshot.ignored ?? [])].slice(0, MAX_DRAFT_IGNORED);
     storage.setItem(
@@ -88,15 +88,17 @@ export function writeDraft(storage: DraftStorage, snapshot: DraftSnapshot): void
         ...(ignored.length ? { ignored } : {}),
       }),
     );
+    return true;
   } catch {
-    return;
+    return false;
   }
 }
 
-export function clearDraft(storage: DraftStorage): void {
+export function clearDraft(storage: DraftStorage): boolean {
   try {
     storage.removeItem(DRAFT_STORAGE_KEY);
+    return true;
   } catch {
-    return;
+    return false;
   }
 }
