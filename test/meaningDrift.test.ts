@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { compare, detectMeaningLoss } from '../src/compare/compare';
-import { ANTONYM_AHEAD_FLIPS, ANTONYM_AHEAD_KEPT, ANTONYM_FARTHER_SHIFTED, ANTONYM_FAR_SHIFTED, ANTONYM_FLIPS, ANTONYM_KEPT, ANTONYM_LONG_FLIPS, ANTONYM_LONG_KEPT, ANTONYM_MANY_FLIPS, ANTONYM_MANY_KEPT, ANTONYM_SHADOWED, ANTONYM_SHIFTED, ANTONYM_SHORT_FLIPS, ANTONYM_SHORT_KEPT, ANTONYM_SIZE_FLIPS, ANTONYM_SIZE_KEPT, ANTONYM_STRONG_FLIPS, ANTONYM_STRONG_KEPT, FARTHER_SHIFTED_KEPT, FAR_SHIFTED_KEPT, KOREAN_NUMBER_FLIPS, KOREAN_NUMBER_KEPT, MEANING_KEPT, MULTI_POLARITY_FLIPS, MULTI_POLARITY_KEPT, NEGATION_RUDE_FLIPS, NEGATION_RUDE_KEPT, NEGATION_WORD_FLIPS, NEGATION_WORD_KEPT, POLARITY_FLIPS, POLARITY_SHIFTED, SHIFTED_KEPT } from './meaningCorpus';
+import { ANTONYM_AHEAD_FLIPS, ANTONYM_AHEAD_KEPT, ANTONYM_FARTHER_SHIFTED, ANTONYM_FAR_SHIFTED, ANTONYM_FLIPS, ANTONYM_KEPT, ANTONYM_LONG_FLIPS, ANTONYM_LONG_KEPT, ANTONYM_MANY_FLIPS, ANTONYM_MANY_KEPT, ANTONYM_SHADOWED, ANTONYM_SHIFTED, ANTONYM_SHORT_FLIPS, ANTONYM_SHORT_KEPT, ANTONYM_SIZE_FLIPS, ANTONYM_SIZE_KEPT, ANTONYM_STRONG_FLIPS, ANTONYM_STRONG_KEPT, ANTONYM_DEEP_FLIPS, ANTONYM_DEEP_KEPT, ANTONYM_LIGHT_FLIPS, ANTONYM_LIGHT_KEPT, ANTONYM_NEAR_FLIPS, ANTONYM_NEAR_KEPT, ANTONYM_WIDE_FLIPS, ANTONYM_WIDE_KEPT, FARTHER_SHIFTED_KEPT, FAR_SHIFTED_KEPT, KOREAN_NUMBER_FLIPS, KOREAN_NUMBER_KEPT, MEANING_KEPT, MULTI_POLARITY_FLIPS, MULTI_POLARITY_KEPT, NEGATION_RUDE_FLIPS, NEGATION_RUDE_KEPT, NEGATION_WORD_FLIPS, NEGATION_WORD_KEPT, POLARITY_FLIPS, POLARITY_SHIFTED, SHIFTED_KEPT } from './meaningCorpus';
 
 function polarityChanges(pair: { before: string; after: string }) {
   return detectMeaningLoss(pair.before, pair.after).filter((change) => change.kind === '부정');
@@ -123,6 +123,30 @@ describe('의미 변경 의심: 반대말', () => {
     expect(ANTONYM_STRONG_FLIPS.filter((pair) => antonymChanges(pair).length > 0)).toHaveLength(6);
     expect(antonymChanges(ANTONYM_STRONG_FLIPS[0])).toEqual([{ kind: '부정', original: '강해졌다 → 약해졌다' }]);
     expect(ANTONYM_STRONG_KEPT.filter((pair) => antonymChanges(pair).length > 0)).toHaveLength(0);
+  });
+
+  it('넓어졌다/좁아졌다로 뒤집힌 표본 6쌍을 모두 짚고 방향을 적으며 같은 방향 표본은 짚지 않는다', () => {
+    expect(ANTONYM_WIDE_FLIPS.filter((pair) => antonymChanges(pair).length > 0)).toHaveLength(6);
+    expect(antonymChanges(ANTONYM_WIDE_FLIPS[0])).toEqual([{ kind: '부정', original: '넓어졌다 → 좁아졌다' }]);
+    expect(ANTONYM_WIDE_KEPT.filter((pair) => antonymChanges(pair).length > 0)).toHaveLength(0);
+  });
+
+  it('가벼워졌다/무거워졌다로 뒤집힌 표본 6쌍을 모두 짚고 방향을 적으며 같은 방향 표본은 짚지 않는다', () => {
+    expect(ANTONYM_LIGHT_FLIPS.filter((pair) => antonymChanges(pair).length > 0)).toHaveLength(6);
+    expect(antonymChanges(ANTONYM_LIGHT_FLIPS[0])).toEqual([{ kind: '부정', original: '가벼워졌다 → 무거워졌다' }]);
+    expect(ANTONYM_LIGHT_KEPT.filter((pair) => antonymChanges(pair).length > 0)).toHaveLength(0);
+  });
+
+  it('깊어졌다/얕아졌다로 뒤집힌 표본 6쌍을 모두 짚고 방향을 적으며 같은 방향 표본은 짚지 않는다', () => {
+    expect(ANTONYM_DEEP_FLIPS.filter((pair) => antonymChanges(pair).length > 0)).toHaveLength(6);
+    expect(antonymChanges(ANTONYM_DEEP_FLIPS[0])).toEqual([{ kind: '부정', original: '깊어졌다 → 얕아졌다' }]);
+    expect(ANTONYM_DEEP_KEPT.filter((pair) => antonymChanges(pair).length > 0)).toHaveLength(0);
+  });
+
+  it('가까워졌다/멀어졌다로 뒤집힌 표본 6쌍을 모두 짚고 방향을 적으며 같은 방향 표본은 짚지 않는다', () => {
+    expect(ANTONYM_NEAR_FLIPS.filter((pair) => antonymChanges(pair).length > 0)).toHaveLength(6);
+    expect(antonymChanges(ANTONYM_NEAR_FLIPS[0])).toEqual([{ kind: '부정', original: '가까워졌다 → 멀어졌다' }]);
+    expect(ANTONYM_NEAR_KEPT.filter((pair) => antonymChanges(pair).length > 0)).toHaveLength(0);
   });
 
   it('반대말이 뒤집히면 점수가 줄어도 개선으로 치지 않고 그 문장을 짝지어 보여 준다', () => {
