@@ -219,6 +219,12 @@ const ANTONYM_SETS: readonly AntonymSet[] = [
     upLabel: '좋아졌다',
     downLabel: '나빠졌다',
   },
+  {
+    up: /커졌|커지|커진|벌어졌|벌어지|벌어진/,
+    down: /작아졌|작아지|작아진|좁혀졌|좁혀지|좁혀진/,
+    upLabel: '커졌다',
+    downLabel: '작아졌다',
+  },
 ];
 
 const ANTONYM_SIMILARITY = 0.5;
