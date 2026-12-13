@@ -6,6 +6,15 @@ import type { AuthUser, FirebaseServices } from './services';
 
 export type { AuthUser } from './services';
 
+function runAfterIdle(task: () => void): () => void {
+  if (typeof requestIdleCallback === 'function') {
+    const id = requestIdleCallback(task, { timeout: 1000 });
+    return () => cancelIdleCallback(id);
+  }
+  const id = setTimeout(task, 0);
+  return () => clearTimeout(id);
+}
+
 export class FirebaseFacade {
   private instance: Promise<FirebaseServices> | null = null;
   private databaseInstance: Promise<Firestore> | null = null;
@@ -74,17 +83,20 @@ export class FirebaseFacade {
       } catch {
       }
     };
-    void this.services()
-      .then((services) => {
-        if (!active) return;
-        const unsubscribe = services.onAuthChanged(notify);
-        stop = typeof unsubscribe === 'function' ? unsubscribe : null;
-      })
-      .catch(() => {
-        notify(null);
-      });
+    const cancelScheduled = runAfterIdle(() => {
+      void this.services()
+        .then((services) => {
+          if (!active) return;
+          const unsubscribe = services.onAuthChanged(notify);
+          stop = typeof unsubscribe === 'function' ? unsubscribe : null;
+        })
+        .catch(() => {
+          notify(null);
+        });
+    });
     return () => {
       active = false;
+      cancelScheduled();
       try {
         stop?.();
       } catch {

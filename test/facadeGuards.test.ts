@@ -98,6 +98,32 @@ describe('인증 통지 구독의 격리', () => {
     mocks.registerImpl = null;
   });
 
+  it('한가한 콜백 전에는 인증 묶음을 부르지 않고 해지하면 취소한다', async () => {
+    const idle: { task: ((deadline: { didTimeout: boolean; timeRemaining: () => number }) => void) | null } = { task: null };
+    vi.stubGlobal('requestIdleCallback', (callback: typeof idle.task) => {
+      idle.task = callback;
+      return 1;
+    });
+    vi.stubGlobal('cancelIdleCallback', () => {
+      idle.task = null;
+    });
+    try {
+      const facade = new FirebaseFacade(settings);
+      const unsubscribe = facade.onAuthChanged(() => undefined);
+      expect(mocks.registerCount).toBe(0);
+      idle.task?.({ didTimeout: false, timeRemaining: () => 0 });
+      await vi.waitFor(() => expect(mocks.registerCount).toBe(1));
+      unsubscribe();
+      const second = new FirebaseFacade(settings);
+      const stopSecond = second.onAuthChanged(() => undefined);
+      stopSecond();
+      expect(idle.task).toBeNull();
+      expect(mocks.registerCount).toBe(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('통지를 받는 쪽이 던져도 보내는 쪽으로 번지지 않는다', async () => {
     const facade = new FirebaseFacade(settings);
     facade.onAuthChanged(() => {
