@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { analyze } from '../src/engine/pipeline';
 import { fixItemsFrom } from '../src/prompt/promptBuilder';
 import { rewritePrompt } from '../src/prompt/rewritePrompt';
-import { AI_PROSE } from './qualityCorpus';
 
 describe('겹친 지적의 표현을 프롬프트에 적는다', () => {
   it('한 자리를 두 규칙이 짚으면 두 표현을 모두 따옴표 지시에 적는다', () => {
@@ -15,7 +14,7 @@ describe('겹친 지적의 표현을 프롬프트에 적는다', () => {
   });
 
   it('표현이 같은 겹침은 따옴표 지시에 한 번만 적는다', () => {
-    const text = AI_PROSE.find((sample) => sample.includes('기술적 안정성과 전략적 함의가 크다.'))!;
+    const text = '이번 개편은 전략적 함의가 크다. 기술적 안정성도 높다. 구조적 변화도 뜻한다.';
     const result = analyze(text, '일반');
     const items = fixItemsFrom(result);
     const overlapped = items.find((item) => item.ruleName.includes('F-5') && item.ruleName.includes('E-6'));

@@ -6,7 +6,8 @@ import { fixItemsFrom } from '../src/prompt/promptBuilder';
 import { rewritePrompt } from '../src/prompt/rewritePrompt';
 import { AI_BLOG_PROSE, AI_BULLET_PROSE, AI_FORMULA_PROSE, AI_HEDGE_PROSE, AI_PROSE, HUMAN_PROSE } from './qualityCorpus';
 
-const OVERLAP_TEXT = '이번 개편은 구조적 변화를 뜻한다. 기술적 안정성과 전략적 함의가 크다.';
+const OVERLAP_TEXT = '이번 개편은 전략적 함의가 크다. 기술적 안정성과 구조적 변화를 뜻한다.';
+const SAME_RULE_TEXT = '그는 책을 읽고, 글을 쓰고, 그림을 그리고, 요리를 한다.';
 
 describe('프롬프트 고칠 곳의 겹친 지적', () => {
   it('한 구간에 두 규칙이 걸리면 항목 하나에 두 규칙 이름과 처방을 함께 둔다', () => {
@@ -25,11 +26,11 @@ describe('프롬프트 고칠 곳의 겹친 지적', () => {
     expect(lines[0]).toContain('E-6');
   });
 
-  it('같은 규칙이 한 문장 안 두 곳에 걸리면 위치마다 따로 적는다', () => {
-    const expressions = fixItemsFrom(analyze(OVERLAP_TEXT))
-      .filter((item) => item.sentence === 2 && item.ruleId === 'F-5')
+  it('같은 규칙이 한 문장에 여러 곳 걸리면 위치마다 따로 적는다', () => {
+    const expressions = fixItemsFrom(analyze(SAME_RULE_TEXT))
+      .filter((item) => item.sentence === 1 && item.ruleId === 'C-11')
       .map((item) => item.expression);
-    expect(expressions).toEqual(['기술적 안정성과', '전략적 함의가']);
+    expect(expressions).toEqual(['읽고,', '쓰고,', '리고,']);
   });
 
   it('규칙 요약은 겹친 항목의 처방을 한 번씩만 적는다', () => {
