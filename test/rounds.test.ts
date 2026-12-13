@@ -173,7 +173,7 @@ describe('회차 추세', () => {
     expect(sameEnding.warningCount).toBe(1);
     expect(sameEnding.warningIds).toEqual(['M-SAME-ENDING']);
     expect(sameEnding.ruleIds).toEqual([]);
-    const duty = roundRemaining('회의는 오늘 끝내야 한다.\n\n보고서는 내일 제출해야 한다.\n\n자료는 먼저 정리해야 한다.', '일반');
+    const duty = roundRemaining('회의는 오늘 끝내야 한다.\n\n보고서는 내일 제출해야 한다. 관련 자료와 일정표는 어제 이미 공유했고 회의실 예약도 마쳤다.\n\n자료는 먼저 정리해야 한다.', '일반');
     expect(duty.hitCount).toBe(1);
     expect(duty.warningIds).toEqual(['M-DUTY-ENDING']);
   });
