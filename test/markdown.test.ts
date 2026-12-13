@@ -132,6 +132,42 @@ describe('마크다운 본문 경계', () => {
     expect(analyze(text).bodyChars).toBe(text.replace(/\s/g, '').length);
   });
 
+  it('번호 목록 표시는 문장으로 세지 않고 본문 글자에도 넣지 않는다', () => {
+    const text = '1. 기획 단계에서는 목표를 분명히 합니다.\n2. 실행 단계에서는 역할을 나눕니다.';
+    const result = analyze(text);
+    const visible = result.doc.proseSentences().map((sentence) => sentence.visible);
+    expect(visible).toEqual(['기획 단계에서는 목표를 분명히 합니다.', '실행 단계에서는 역할을 나눕니다.']);
+    expect(result.bodyChars).toBe(visible.join('').replace(/\s/g, '').length);
+  });
+
+  it('번호 목록이 끊던 같은 종결어미 연속을 목록 너머로 이어서 센다', () => {
+    const text = [
+      '도입 문장입니다.',
+      '',
+      '1. 기획 단계에서는 목표를 분명히 합니다.',
+      '2. 실행 단계에서는 역할을 나눕니다.',
+      '3. 점검 단계에서는 결과를 비교합니다.',
+      '4. 개선 단계에서는 방향을 정합니다.',
+      '',
+      '마무리 문장입니다.',
+    ].join('\n');
+    expect(analyze(text).warnings.map((warning) => warning.id)).toContain('M-SAME-ENDING');
+  });
+
+  it('네 자리 연도로 시작하는 줄은 번호 목록 표시가 아니라 문장으로 남긴다', () => {
+    expect(analyze('2023. 올해를 돌아봅니다.\n2024. 새해를 맞습니다.').doc.proseSentences().map((sentence) => sentence.visible)).toEqual([
+      '2023.',
+      '올해를 돌아봅니다.',
+      '2024.',
+      '새해를 맞습니다.',
+    ]);
+  });
+
+  it('줄바꿈 태그는 지우지 않고 띄어 쓰기로 읽는다', () => {
+    expect(analyze('첫 문장입니다.<br>둘째 문장입니다.').doc.prose()).toBe('첫 문장입니다. 둘째 문장입니다.');
+    expect(analyze('첫 문장입니다.<br />둘째 문장입니다.').doc.prose()).toBe('첫 문장입니다. 둘째 문장입니다.');
+  });
+
   it('표 행과 머리말은 본문에서 뺀다', () => {
     const table = '| 항목 | 값 |\n| --- | --- |\n| 코드 | 10 |';
     expect(analyze(table).doc.prose()).toBe('');

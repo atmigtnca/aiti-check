@@ -30,11 +30,12 @@ const LIST_OR_HEADING = /^(?:[-*+]\s|\d{1,9}[.)]\s|#{1,6}[ \t])/;
 const MARKERS = [
   /^[ \t]*(?:>[ \t]?)+/gm,
   /^ {0,3}#{1,6}[ \t]+/gm,
-  /^[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+/gm,
+  /^[ \t]*(?:[-*+]|\d{1,3}[.)])(?:[ \t]+|$)/gm,
   /\*\*|__|~~|\*/g,
   /[[\]]/g,
 ];
 const ESCAPES = /\\([\\`*_{}[\]()#+\-.!>~|])/g;
+const LINE_BREAK_TAG = /^<br[ \t]*\/?>$/i;
 
 interface SourceLine {
   readonly start: number;
@@ -259,6 +260,7 @@ export function visibleSlice(text: string, start: number, end: number, hidden: r
     if (range.end <= cursor) continue;
     if (range.start >= end) break;
     if (range.start > cursor) visible += text.slice(cursor, range.start);
+    if (LINE_BREAK_TAG.test(text.slice(range.start, range.end))) visible += ' ';
     cursor = Math.max(cursor, range.end);
   }
   if (cursor < end) visible += text.slice(cursor, end);
