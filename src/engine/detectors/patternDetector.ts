@@ -1,5 +1,6 @@
 import { spanWeight } from '../score';
 import type { PatternSpec } from '../rules/patternSpec';
+import { koreanFormMatches } from '../rules/politeFold';
 import { TaxonomyRuleAdapter } from '../rules/patternAdapter';
 import type { MatchRange, Rule, Severity } from '../types';
 import { type DetectContext, type Detector, type DetectorOutput, toSpan } from './detector';
@@ -15,8 +16,7 @@ export class PatternDetector implements Detector {
   detect(ctx: DetectContext): DetectorOutput {
     const spans = this.compiled.flatMap(({ pattern: p, rule }) => {
       const min = ctx.thresholds.patternMinCount[p.id] ?? p.minCount;
-      const all = rule
-        .find(ctx.doc.text)
+      const all = koreanFormMatches(rule, ctx.doc.text)
         .filter((m) => withinPatternScope(p, ctx.doc.text, m.start))
         .filter((m) => !matchesContext(p.excludeContext, ctx.doc.text, m.start, m.end));
       let hits: MatchRange[];
