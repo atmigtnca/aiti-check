@@ -265,10 +265,22 @@ function matchSentences(left: readonly string[], right: readonly string[]): Sent
   const matches: SentenceMatch[] = [];
   const settledLeft = new Uint8Array(left.length);
   const settledRight = new Uint8Array(right.length);
+  for (let i = 0; i < left.length; i++) {
+    const from = Math.max(0, i - SHIFT_WINDOW);
+    const to = Math.min(right.length - 1, i + SHIFT_WINDOW);
+    for (let j = from; j <= to; j++) {
+      if (settledRight[j] || left[i] !== right[j]) continue;
+      settledLeft[i] = 1;
+      settledRight[j] = 1;
+      matches.push({ beforeIndex: i, afterIndex: j, before: left[i], after: right[j], score: 1 });
+      break;
+    }
+  }
   for (let i = 0; i < left.length && i < right.length; i++) {
+    if (settledLeft[i]) continue;
     const score = containmentOf(leftGrams[i], rightGrams[i]);
     matches.push({ beforeIndex: i, afterIndex: i, before: left[i], after: right[i], score });
-    if (score >= ANTONYM_SIMILARITY) {
+    if (score >= ANTONYM_SIMILARITY && !settledRight[i]) {
       settledLeft[i] = 1;
       settledRight[i] = 1;
     }

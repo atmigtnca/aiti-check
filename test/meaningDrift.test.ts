@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { compare, detectMeaningLoss } from '../src/compare/compare';
-import { ANTONYM_FLIPS, ANTONYM_KEPT, ANTONYM_SHIFTED, ANTONYM_SIZE_FLIPS, ANTONYM_SIZE_KEPT, MEANING_KEPT, POLARITY_FLIPS, POLARITY_SHIFTED, SHIFTED_KEPT } from './meaningCorpus';
+import { ANTONYM_FLIPS, ANTONYM_KEPT, ANTONYM_SHADOWED, ANTONYM_SHIFTED, ANTONYM_SIZE_FLIPS, ANTONYM_SIZE_KEPT, MEANING_KEPT, POLARITY_FLIPS, POLARITY_SHIFTED, SHIFTED_KEPT } from './meaningCorpus';
 
 function polarityChanges(pair: { before: string; after: string }) {
   return detectMeaningLoss(pair.before, pair.after).filter((change) => change.kind === '부정');
@@ -115,6 +115,11 @@ describe('의미 변경 의심: 자리가 밀린 문장', () => {
 
   it('앞에 문장이 끼어들어 자리가 밀려도 부정 뒤집힘을 짚는다', () => {
     expect(POLARITY_SHIFTED.filter((pair) => polarityChanges(pair).length > 0)).toHaveLength(6);
+  });
+
+  it('그대로 남은 문장이 뒤에 있으면 앞에 끼어든 반대말과 짝짓지 않는다', () => {
+    expect(ANTONYM_SHADOWED.filter((pair) => polarityChanges(pair).length > 0)).toHaveLength(0);
+    expect(compare('매출이 30% 늘었다.', '매출이 30% 줄었다. 매출이 30% 늘었다.').meaningChanges).toEqual([]);
   });
 
   it('자리가 밀려도 뜻이 그대로인 표본 7쌍은 짚지 않는다', () => {
