@@ -1,7 +1,7 @@
 import { visibleResult } from '../engine/ignored';
 import type { AnalysisResult } from '../engine/pipeline';
 import { spanKey } from '../prompt/promptBuilder';
-import type { Comparison, RuleDelta } from './compare';
+import type { Comparison, RuleDelta, WarningDelta } from './compare';
 import { remainingRules } from './remaining';
 import { describeSentenceDiff, sentenceDiff } from './sentenceDiff';
 
@@ -31,6 +31,25 @@ function visibleDeltas(comparison: Comparison, after: AnalysisResult): RuleDelta
     before: before.get(ruleId)?.count ?? 0,
     after: visible.get(ruleId)?.count ?? 0,
   }));
+}
+
+const RATIO_WARNING_IDS: Record<string, true> = { 'M-COMMA': true, 'M-CONN-COMMA': true, 'M-OPENER': true };
+
+function warningSignalValue(delta: WarningDelta, side: 'before' | 'after', present: boolean): string {
+  if (!present) return '없음';
+  const value = delta[side];
+  return RATIO_WARNING_IDS[delta.id] ? `${Math.round(value * 100)}%` : `${value}`;
+}
+
+function warningSignalLine(comparison: Comparison): string {
+  const beforeIds = new Set(comparison.before.warnings.map((warning) => warning.id));
+  const afterIds = new Set(comparison.after.warnings.map((warning) => warning.id));
+  return comparison.warningDeltas
+    .map(
+      (delta) =>
+        `${delta.name} ${warningSignalValue(delta, 'before', beforeIds.has(delta.id))}→${warningSignalValue(delta, 'after', afterIds.has(delta.id))}`,
+    )
+    .join(', ');
 }
 
 function sentenceSummary(comparison: Comparison): string | null {
@@ -80,7 +99,7 @@ export function compareDigest(comparison: Comparison, ignored: ReadonlySet<strin
     lines.push(`새로 생긴 AI 티: ${tells.map((tell) => `${tell.text}(${tell.ruleId})`).join(', ')}`);
   }
   if (comparison.warningDeltas.length > 0) {
-    lines.push(`문서 신호: ${comparison.warningDeltas.map((delta) => `${delta.name} ${delta.before}→${delta.after}`).join(', ')}`);
+    lines.push(`문서 신호: ${warningSignalLine(comparison)}`);
   }
   lines.push(`줄어든 항목: ${deltas.filter((delta) => delta.after < delta.before).map((delta) => `${delta.ruleId} ${delta.before}→${delta.after}`).join(', ') || '없음'}`);
   lines.push(`새로 생긴 항목: ${deltas.filter((delta) => delta.after > delta.before).map((delta) => `${delta.ruleId} ${delta.before}→${delta.after}`).join(', ') || '없음'}`);
