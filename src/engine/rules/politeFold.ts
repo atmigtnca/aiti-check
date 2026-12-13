@@ -49,19 +49,10 @@ function foldOnce(text: string): FoldedText {
     }
     const [source, target] = ending;
     const sourceEnd = index + source.length;
-    const middle = index + Math.floor(source.length / 2);
-    for (const [offset, char] of [...target].entries()) {
+    for (const char of target) {
       chars.push(char);
-      if (target.length === 1) {
-        starts.push(index);
-        ends.push(sourceEnd);
-      } else if (offset === 0) {
-        starts.push(index);
-        ends.push(middle);
-      } else {
-        starts.push(middle);
-        ends.push(sourceEnd);
-      }
+      starts.push(index);
+      ends.push(sourceEnd);
     }
     index = sourceEnd;
   }
