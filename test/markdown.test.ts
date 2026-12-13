@@ -365,6 +365,30 @@ describe('마크다운 본문 경계', () => {
     expect(rewritePrompt(analyze('본문입니다.'))).not.toContain('코드 블록·표·링크 주소');
   });
 
+  it('수식은 본문으로 세지 않고 지적도 하지 않는다', () => {
+    const display = analyze('$$\n' + flagged + '\n$$\n\n본문입니다.');
+    expect(display.spans).toEqual([]);
+    expect(display.doc.prose()).toBe('본문입니다.');
+    expect(display.doc.proseSentences().map((sentence) => sentence.visible)).toEqual(['본문입니다.']);
+    expect(analyze('에너지 $$E = mc^2 ' + flagged + '$$ 입니다. 본문입니다.').spans).toEqual([]);
+    expect(analyze('에너지 $$E = mc^2$$ 입니다. 본문입니다.').doc.proseSentences().map((sentence) => sentence.visible)).toEqual(['에너지 입니다.', '본문입니다.']);
+    expect(analyze('에너지 \\(' + flagged + '\\) 입니다. 본문입니다.').doc.prose()).toBe('에너지 입니다.\n본문입니다.');
+    expect(analyze('에너지 \\[' + flagged + '\\] 입니다. 본문입니다.').spans).toEqual([]);
+    const environment = analyze('\\begin{equation}\n' + flagged + '\n\\end{equation}\n\n본문입니다.');
+    expect(environment.spans).toEqual([]);
+    expect(environment.doc.prose()).toBe('본문입니다.');
+    expect(analyze('\\begin{align*}a &= 1.5 \\\\ b &= 2\\end{align*} 본문입니다.').doc.prose().replace(/\s+/g, ' ').trim()).toBe('본문입니다.');
+    expect(analyze('수식은 $$x = 1.5$$ 입니다. 본문입니다.').doc.proseSentences()).toHaveLength(2);
+  });
+
+  it('닫히지 않은 수식과 달러 가격은 본문으로 둔다', () => {
+    expect(analyze('$$E = mc^2 입니다. 본문입니다.').doc.prose()).toContain('E = mc^2 입니다.');
+    expect(analyze('$$E = mc^2 입니다.\n\n\\[x = 1\\] 뒤 본문입니다.').doc.prose()).toContain('E = mc^2 입니다.');
+    expect(analyze('가격은 $5 입니다. 본문입니다.').doc.proseSentences().map((sentence) => sentence.visible)).toEqual(['가격은 $5 입니다.', '본문입니다.']);
+    expect(analyze('\\begin{itemize}\\item 결론적으로 중요합니다\\end{itemize} 본문입니다.').doc.prose()).toContain('결론적으로 중요합니다');
+    expect(analyze('\\$$E = mc^2$$ 입니다. 본문입니다.').doc.prose()).toContain('E = mc^2');
+  });
+
   it('코드와 표만 있는 글은 본문 글자 수가 0이라 점수가 0점이다', () => {
     const result = analyze('```\n' + 'const value = 1;\n'.repeat(30) + '```');
     expect(result.bodyChars).toBe(0);

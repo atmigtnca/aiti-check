@@ -442,6 +442,71 @@ function fencedBlocks(text: string, lines: readonly SourceLine[]): MarkupRange[]
   return out;
 }
 
+const MATH_ENVIRONMENTS: Record<string, true> = {
+  equation: true,
+  'equation*': true,
+  align: true,
+  'align*': true,
+  gather: true,
+  'gather*': true,
+  multline: true,
+  'multline*': true,
+  displaymath: true,
+  math: true,
+};
+const PARAGRAPH_GAP = /\n[ \t]*\n/;
+
+interface MathOpener {
+  readonly start: number;
+  readonly openerEnd: number;
+  readonly closer: string;
+}
+
+function mathEnvironmentOpener(text: string, cursor: number): MathOpener | undefined {
+  let at = text.indexOf('\\begin{', cursor);
+  while (at !== -1) {
+    const nameEnd = text.indexOf('}', at + 7);
+    if (nameEnd === -1) return undefined;
+    const name = text.slice(at + 7, nameEnd);
+    if (MATH_ENVIRONMENTS[name] === true) return { start: at, openerEnd: nameEnd + 1, closer: '\\end{' + name + '}' };
+    at = text.indexOf('\\begin{', nameEnd + 1);
+  }
+  return undefined;
+}
+
+function unescapedDoubleDollar(text: string, cursor: number): number {
+  let at = text.indexOf('$$', cursor);
+  while (at !== -1 && text[at - 1] === '\\') at = text.indexOf('$$', at + 2);
+  return at;
+}
+
+function mathRanges(text: string): MarkupRange[] {
+  const out: MarkupRange[] = [];
+  let cursor = 0;
+  while (cursor < text.length) {
+    const openers: MathOpener[] = [];
+    const dollar = unescapedDoubleDollar(text, cursor);
+    if (dollar !== -1) openers.push({ start: dollar, openerEnd: dollar + 2, closer: '$$' });
+    const paren = text.indexOf('\\(', cursor);
+    if (paren !== -1) openers.push({ start: paren, openerEnd: paren + 2, closer: '\\)' });
+    const bracket = text.indexOf('\\[', cursor);
+    if (bracket !== -1) openers.push({ start: bracket, openerEnd: bracket + 2, closer: '\\]' });
+    const environment = mathEnvironmentOpener(text, cursor);
+    if (environment !== undefined) openers.push(environment);
+    if (openers.length === 0) return out;
+    openers.sort((left, right) => left.start - right.start);
+    const opener = openers[0];
+    const close = text.indexOf(opener.closer, opener.openerEnd);
+    if (close === -1 || PARAGRAPH_GAP.test(text.slice(opener.openerEnd, close))) {
+      cursor = opener.openerEnd;
+      continue;
+    }
+    out.push({ start: opener.start, end: close + opener.closer.length, kind: 'code' });
+    cursor = close + opener.closer.length;
+  }
+  return out;
+}
+
 function inlineCodeSpans(text: string): MarkupRange[] {
   const out: MarkupRange[] = [];
   let index = text.indexOf(INLINE_CODE_RUN);
@@ -513,6 +578,7 @@ export function scanMarkup(text: string): MarkupScan {
     ...rangesOf(text, REFERENCE_TARGET, 'link'),
     ...rangesOf(text, FOOTNOTE_REF, 'link'),
     ...bareUrlRanges(text),
+    ...mathRanges(text),
     ...lineRanges(text, lines, REFERENCE_LINE, 'link'),
     ...referenceTitleRanges(text, lines),
     ...lineRanges(text, lines, TABLE_ROW, 'table'),
