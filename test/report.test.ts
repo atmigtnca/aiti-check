@@ -47,7 +47,7 @@ describe('Markdown 보고서 표', () => {
     const result = analyze('그는 갑니다. 그는 봅니다. 그는 잡니다. 그는 먹습니다.');
     const md = new MarkdownReportExport(result).render();
     expect(md).toContain('## 문서 경고');
-    expect(md).toContain('같은 종결어미 연속: 같은 종결어미가 4문장 연속됩니다. 연속된 문장의 끝을 서로 다른 어미로 바꿉니다. 뜻과 말투는 그대로 둡니다.');
+    expect(md).toContain('같은 종결어미 연속: 같은 종결어미("니다")가 4문장 연속됩니다. 걸린 문장: 1~4번째. 연속된 문장의 끝을 서로 다른 어미로 바꿉니다. 뜻과 말투는 그대로 둡니다.');
   });
 
   it('걸린 곳이 없으면 먼저 고칠 문장 절을 넣지 않는다', () => {
