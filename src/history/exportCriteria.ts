@@ -10,11 +10,12 @@ export interface ListCriteria {
 }
 
 const QUERY_DISPLAY_LIMIT = 40;
+const QUERY_WHITESPACE = /[\s\x00-\x1f\x7f]+/gu;
 
 function shownQuery(query: string): string {
-  const trimmed = query.trim();
-  const chars = [...trimmed];
-  if (chars.length <= QUERY_DISPLAY_LIMIT) return trimmed;
+  const folded = query.replace(QUERY_WHITESPACE, ' ').trim();
+  const chars = [...folded];
+  if (chars.length <= QUERY_DISPLAY_LIMIT) return folded;
   return `${chars.slice(0, QUERY_DISPLAY_LIMIT).join('')}…`;
 }
 

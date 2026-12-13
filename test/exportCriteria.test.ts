@@ -22,4 +22,21 @@ describe('내려받는 목록의 조건 줄', () => {
       `찾기 “${'가'.repeat(40)}…” · 정렬 최신순`,
     );
   });
+
+  it('줄바꿈과 제어 문자가 든 찾기는 한 줄 조건으로 접어 내보낸다', () => {
+    const criteria = listCriteria({ query: '가\n나\r\n다\t라\u0007마', genre: '전체', grade: '전체', sort: 'newest' });
+    expect(criteria).toBe('찾기 “가 나 다 라 마” · 정렬 최신순');
+    expect(criteria).not.toContain('\n');
+  });
+
+  it('공백만 접으면 빈 찾기는 조건으로 세지 않는다', () => {
+    expect(listCriteria({ query: '\n\t ', genre: '전체', grade: '전체', sort: 'newest' })).toBe('조건 없음 · 정렬 최신순');
+  });
+
+  it('긴 찾기의 잘린 자리 앞 공백도 접어 조건을 한 줄로 둔다', () => {
+    const query = `${'가'.repeat(39)}  ${'나'.repeat(10)}`;
+    const criteria = listCriteria({ query, genre: '전체', grade: '전체', sort: 'newest' });
+    expect(criteria).toBe(`찾기 “${'가'.repeat(39)} …” · 정렬 최신순`);
+    expect([...criteria.split('“')[1]!.split('”')[0]!]).toHaveLength(41);
+  });
 });

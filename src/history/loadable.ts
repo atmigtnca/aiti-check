@@ -38,7 +38,12 @@ export class LoadableResource<T> {
 
   private emit(next: LoadState<T>): void {
     this.state = next;
-    for (const listener of this.listeners) listener();
+    for (const listener of [...this.listeners]) {
+      try {
+        listener();
+      } catch {
+      }
+    }
   }
 }
 

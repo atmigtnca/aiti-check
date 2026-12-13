@@ -66,6 +66,19 @@ describe('다시 시도할 수 있는 불러오기', () => {
     expect(calls).toBe(1);
   });
 
+  it('구독자 하나가 예외를 던져도 다른 구독자와 결과를 지키고 성공을 오류로 덮지 않는다', async () => {
+    const resource = new LoadableResource(() => Promise.resolve(['기록-1']), () => '오류');
+    const seen: string[] = [];
+    resource.subscribe(() => {
+      throw new Error('구독자 오류');
+    });
+    resource.subscribe(() => seen.push(resource.getState().status));
+    await resource.load();
+    expect(resource.getState()).toEqual({ status: 'ready', value: ['기록-1'] });
+    expect(seen).toEqual(['loading', 'ready']);
+    expect(() => resource.change((items) => items)).not.toThrow();
+  });
+
   it('아직 불러오지 못했거나 오류인 상태에서는 값을 바꾸지 않는다', async () => {
     const resource = new LoadableResource<string>(() => Promise.reject(new Error('x')), () => '오류');
     resource.change((value: string) => value.toUpperCase());
