@@ -6,10 +6,23 @@ export interface ConnectionSource {
 }
 
 export function watchConnection(source: ConnectionSource, onChange: () => void): () => void {
-  source.addEventListener('online', onChange);
-  source.addEventListener('offline', onChange);
-  return () => {
-    source.removeEventListener('online', onChange);
-    source.removeEventListener('offline', onChange);
+  const stop = () => {
+    try {
+      source.removeEventListener('online', onChange);
+    } catch {
+    }
+    try {
+      source.removeEventListener('offline', onChange);
+    } catch {
+    }
   };
+  if (typeof source?.addEventListener !== 'function' || typeof onChange !== 'function') return () => undefined;
+  try {
+    source.addEventListener('online', onChange);
+    source.addEventListener('offline', onChange);
+  } catch {
+    stop();
+    return () => undefined;
+  }
+  return stop;
 }
