@@ -13,8 +13,8 @@ describe('검사 규칙 목록 창', () => {
 
   it('한도가 목록보다 크면 전부 보여 주고 남기지 않는다', () => {
     expect(ruleWindow(rules, Number.MAX_SAFE_INTEGER)).toMatchObject({ remaining: 0 });
-    expect(ruleWindow(rules, Number.MAX_SAFE_INTEGER).visible).toHaveLength(249);
-    expect(ruleWindow(rules, 249).remaining).toBe(0);
+    expect(ruleWindow(rules, Number.MAX_SAFE_INTEGER).visible).toHaveLength(252);
+    expect(ruleWindow(rules, 252).remaining).toBe(0);
   });
 
   it('한도가 정확히 목록 크기면 남기지 않는다', () => {
