@@ -13,14 +13,14 @@ describe('마무리 상투구의 무게', () => {
     const spans = spansOf(STUDY_PURPOSE, '논문', 'A-39');
     expect(spans).toHaveLength(2);
     expect(spans.map((span) => span.severity)).toEqual(['S1', 'S1']);
-    expect(spans.map((span) => span.weight)).toEqual([5, 5]);
+    expect(spans.map((span) => span.weight)).toEqual([6, 6]);
   });
 
   it('높은 완성도 호평을 무거운 등급으로 셈', () => {
     const spans = spansOf(COMPLETION_PRAISE, '일반', 'A-40');
     expect(spans).toHaveLength(2);
     expect(spans.map((span) => span.severity)).toEqual(['S1', 'S1']);
-    expect(spans.map((span) => span.weight)).toEqual([5, 5]);
+    expect(spans.map((span) => span.weight)).toEqual([6, 6]);
   });
 
   it('본 연구는 자기지시는 일반 글에서는 여전히 짚지 않음', () => {

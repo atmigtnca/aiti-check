@@ -4,12 +4,12 @@ import { analyze } from '../src/engine/pipeline';
 describe('사람 글에 안 걸린 상투구 무게 인상', () => {
   it('막연한 변화 예고는 한 번이면 S1으로 셈', () => {
     const spans = analyze('이번 개정으로 지원 조건이 달라질 수 있습니다.', '일반').spans.filter((span) => span.ruleId === 'A-42');
-    expect(spans.map((span) => [span.severity, span.weight])).toEqual([['S1', 5]]);
+    expect(spans.map((span) => [span.severity, span.weight])).toEqual([['S1', 6]]);
   });
 
   it('메일 호명 나열 예식은 한 번이면 S1으로 셈', () => {
     const spans = analyze('관계자 여러분께 안내드립니다. 최근 일부 차량에서 화재가 발생했습니다.', '메일').spans.filter((span) => span.ruleId === 'A-41');
-    expect(spans.map((span) => [span.severity, span.weight])).toEqual([['S1', 5]]);
+    expect(spans.map((span) => [span.severity, span.weight])).toEqual([['S1', 6]]);
   });
 
   it('갈래는 강한 티어로 한 번에 4점 셈', () => {

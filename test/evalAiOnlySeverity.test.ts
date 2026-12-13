@@ -9,7 +9,7 @@ const hitsOf = (text: string, genre: Genre, ruleId: string) =>
 
 describe('사람 글에 안 걸린 규칙의 무게', () => {
   it('막연한 도움 주장은 한 번이면 S1으로 셈', () => {
-    expect(hitsOf('새 상담 창구가 시민에게 도움이 된다.', '보고서', 'E-1')).toEqual([['E-1', 'S1', undefined, 5]]);
+    expect(hitsOf('새 상담 창구가 시민에게 도움이 된다.', '보고서', 'E-1')).toEqual([['E-1', 'S1', undefined, 6]]);
   });
 
   it('갈래는 바꿈 티어가 아니라 강한 티어로 한 번에 4점 셈', () => {

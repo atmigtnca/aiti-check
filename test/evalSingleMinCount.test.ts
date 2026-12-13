@@ -12,8 +12,8 @@ describe('한 번이면 약한 지적을 두 번부터 세는 문턱', () => {
   it('이중 조사 결합 두 번은 둘 다 S3로 셈', () => {
     const result = analyze('학교에서의 생활은 즐겁고 직장에서의 생활은 바쁘다.', '일반');
     expect(result.spans.filter((span) => span.ruleId === 'A-19').map((span) => [span.severity, span.weight])).toEqual([
-      ['S3', 1],
-      ['S3', 1],
+      ['S3', 0],
+      ['S3', 0],
     ]);
   });
 
@@ -27,8 +27,8 @@ describe('한 번이면 약한 지적을 두 번부터 세는 문턱', () => {
       '일반',
     );
     expect(result.spans.filter((span) => span.ruleId === 'D-11').map((span) => [span.severity, span.weight])).toEqual([
-      ['S3', 1],
-      ['S3', 1],
+      ['S3', 0],
+      ['S3', 0],
     ]);
   });
 });

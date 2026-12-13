@@ -9,7 +9,7 @@ describe('"할 것으로 기대된다" 전망 공식의 무게', () => {
   it('일반에서 한 번이면 S1으로 셈', () => {
     const spans = spansOf('이번 협약은 지역 경제 활성화에 기여할 것으로 기대됩니다.', '일반', 'A-30');
     expect(spans.map((span) => span.severity)).toEqual(['S1']);
-    expect(spans.map((span) => span.weight)).toEqual([5]);
+    expect(spans.map((span) => span.weight)).toEqual([6]);
   });
 
   it('메일에서도 한 번이면 S1으로 셈', () => {

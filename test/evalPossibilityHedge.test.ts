@@ -9,7 +9,7 @@ describe('막연한 변화·가능성 예고(A-42)', () => {
   it('달라질 수 있다고 하면 S1으로 셈', () => {
     const spans = spansOf('이번 개정으로 지원 조건이 달라질 수 있습니다.', '일반', 'A-42');
     expect(spans.map((span) => span.severity)).toEqual(['S1']);
-    expect(spans.map((span) => span.weight)).toEqual([5]);
+    expect(spans.map((span) => span.weight)).toEqual([6]);
   });
 
   it('달라질 수 있었다고 하면 S1으로 셈', () => {
