@@ -1,4 +1,4 @@
-import { distinctSpans } from './overlaps';
+import { spanGroups } from './overlaps';
 import type { AnalysisResult } from './pipeline';
 import { spanKey } from '../prompt/promptBuilder';
 import type { Span } from './types';
@@ -8,6 +8,8 @@ export interface PriorityItem {
   ruleId: string;
   ruleName: string;
   prescription: string;
+  labels: readonly string[];
+  prescriptions: readonly string[];
 }
 
 export interface PrioritySentence {
@@ -32,22 +34,38 @@ export function prioritySentences(
   for (const sentence of result.doc.sentences()) {
     const all = sentence.spans();
     const live = all.filter((span) => !ignored.has(spanKey(span)));
-    const places = distinctSpans(live);
-    if (places.length === 0) continue;
+    const groups = spanGroups(live);
+    if (groups.length === 0) continue;
     const rules: string[] = [];
     for (const span of live) if (!rules.includes(span.ruleId)) rules.push(span.ruleId);
     const items: PriorityItem[] = [];
-    for (const span of places) {
-      const itemKey = `${sentence.index}:${span.ruleId}:${span.text}`;
+    for (const group of groups) {
+      const leader = group.leader;
+      const itemKey = `${sentence.index}:${leader.ruleId}:${leader.text}`;
       if (seenItems.has(itemKey)) continue;
       seenItems.add(itemKey);
-      items.push({ expression: span.text, ruleId: span.ruleId, ruleName: span.name, prescription: span.prescription });
+      const labels: string[] = [];
+      const prescriptions: string[] = [];
+      for (const span of group.members) {
+        const label = `${span.ruleId} ${span.name}`;
+        if (!labels.includes(label)) labels.push(label);
+        const prescription = span.prescription.trim();
+        if (prescription !== '' && !prescriptions.includes(prescription)) prescriptions.push(prescription);
+      }
+      items.push({
+        expression: leader.text,
+        ruleId: leader.ruleId,
+        ruleName: leader.name,
+        prescription: leader.prescription,
+        labels,
+        prescriptions,
+      });
     }
     bySentence.set(sentence.index, {
       number: sentence.index,
-      weight: places.reduce((total, span) => total + span.weight, 0),
+      weight: groups.reduce((total, group) => total + group.leader.weight, 0),
       rules,
-      hits: places.length,
+      hits: groups.length,
       text: sentence.text,
       items,
       ignoredCount: all.length - live.length,

@@ -9,9 +9,9 @@
 - `weight`: 문장 안에서 겹친 지적을 한 번씩만 센 무게 합
 - `hits`: 겹친 지적을 한 곳으로 센 자리 수
 - `rules`: 그 문장에 걸린 규칙 ID 전부(대표 규칙이 가려져도 남긴다)
-- `items`: 자리마다 하나. 자리를 대표하는 규칙의 표현·이름·처방을 싣고, 가려진 규칙은 `rules`에만 남는다
+- `items`: 자리마다 하나. 자리를 대표하는 규칙의 표현·이름·처방(`ruleName`·`prescription`)을 싣고, 같은 자리를 짚은 규칙 전부도 `labels`와 `prescriptions`에 중복 없이 남긴다. 화면 목록과 보고서는 대표 규칙만 쓰고, 문장 하나 고치기 프롬프트는 두 규칙 이름과 처방을 함께 적는다
 
-`src/engine/overlaps.ts`의 `distinctSpans`가 점수·점수 상세·다음 등급 계획과 같은 기준으로 자리를 고른다.
+`src/engine/overlaps.ts`의 `spanGroups`가 겹친 지적을 한 자리로 묶고, `distinctSpans`가 그 대표 규칙만 골라 점수·점수 상세·다음 등급 계획과 같은 기준으로 쓴다.
 
 ## 측정
 

@@ -27,7 +27,10 @@ export function focusPrompt({ sentence, items, ignoredCount = 0, target = 'ChatG
     ...KEEP_RULES.map((rule) => `- ${rule}`),
     ...protectedFactLines(sentence, '이 문장의'),
     '[고칠 곳]',
-    ...items.map((item) => `- "${item.expression}" (${item.ruleId} ${item.ruleName}): ${item.prescription}`),
+    ...items.map(
+      (item) =>
+        `- "${item.expression}" (${item.labels.join(' · ')}): ${item.prescriptions.join(' / ') || item.prescription}`,
+    ),
     ...(ignoredCount > 0 ? [`무시로 뺀 지적 ${ignoredCount}개는 이 문장에서 다루지 않습니다.`] : []),
     '[문장]',
     sentence.trim(),
