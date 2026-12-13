@@ -150,6 +150,8 @@ VM 배포는 `deploy/setup-vm.sh`가 nginx와 `/etc/aiti/origin.pem`·`origin.ke
 
 규칙 출처: [epoko77-ai/im-not-ai](https://github.com/epoko77-ai/im-not-ai) 커밋 `06e8c3d` (MIT License, Copyright (c) 2026 epoko77-ai). 원본 LICENSE 전문은 `third_party/im-not-ai/LICENSE`에 있다.
 
+글꼴 출처: 나눔스퀘어라운드와 나눔명조(SIL OFL 1.1, Copyright (c) 2010 NAVER Corporation). 화면이 실제로 쓰는 굵기만 woff2로 부분집합해 `public/fonts/`에 두고 한글 음절 전체를 자주 쓰는 음절부터 `unicode-range` 조각으로 나눠 보낸다. 본문 글꼴 부분집합은 OFL의 예약 글꼴 이름(NanumMyeongjo)을 쓰지 않으려고 `AitiMyeongjo`라는 이름으로 낸다. 라이선스 전문은 `public/fonts/LICENSE`에 있고, 글꼴을 다시 만들려면 나눔 글꼴이 설치된 디렉터리를 가리켜 Python 가상환경에서 fonttools와 brotli를 설치하고 `scripts/subset-fonts.py`를 실행한다.
+
 가져온 것 (`third_party/im-not-ai/`에 원본 그대로 복사)
 - `lexicon.json`: 어휘 197개(id, headword, tier, regex, regex_exclude, 장르별 change_when·keep_when·how, skip_genres, restore, 예문)
 - `ai-tell-taxonomy.md`: 패턴 id·이름·심각도·처방 문구의 출처

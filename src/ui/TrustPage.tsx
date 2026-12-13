@@ -1,5 +1,5 @@
 import type { Attribution } from '../content/attribution';
-import { BUILD_ATTRIBUTIONS, DATA_ATTRIBUTIONS, RUNTIME_ATTRIBUTIONS } from '../content/attribution';
+import { BUILD_ATTRIBUTIONS, DATA_ATTRIBUTIONS, FONT_ATTRIBUTIONS, RUNTIME_ATTRIBUTIONS } from '../content/attribution';
 import type { TrustSection, TrustSlug } from '../content/trust';
 import { TRUST_DOCUMENTS } from '../content/trust';
 import { neighbourDocuments, sectionAnchor, sectionLinks } from '../content/trustNavigation';
@@ -10,6 +10,7 @@ const LISTS: Readonly<Record<NonNullable<TrustSection['list']>, readonly Attribu
   data: DATA_ATTRIBUTIONS,
   runtime: RUNTIME_ATTRIBUTIONS,
   build: BUILD_ATTRIBUTIONS,
+  font: FONT_ATTRIBUTIONS,
 };
 
 function AttributionList({ entries }: { entries: readonly Attribution[] }) {

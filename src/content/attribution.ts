@@ -23,6 +23,11 @@ export const RUNTIME_ATTRIBUTIONS: readonly PackagedAttribution[] = [
   { name: 'Firebase JavaScript SDK', packageName: 'firebase', license: 'Apache-2.0', url: 'https://github.com/firebase/firebase-js-sdk/blob/master/LICENSE' },
 ];
 
+export const FONT_ATTRIBUTIONS: readonly Attribution[] = [
+  { name: '나눔스퀘어라운드', license: 'SIL OFL 1.1', url: 'http://hangeul.naver.com/' },
+  { name: '나눔명조', license: 'SIL OFL 1.1', url: 'http://hangeul.naver.com/' },
+];
+
 export const BUILD_ATTRIBUTIONS: readonly PackagedAttribution[] = [
   { name: 'Vite', packageName: 'vite', license: 'MIT', url: 'https://github.com/vitejs/vite/blob/main/LICENSE' },
   { name: 'Vitest', packageName: 'vitest', license: 'MIT', url: 'https://github.com/vitest-dev/vitest/blob/main/LICENSE' },

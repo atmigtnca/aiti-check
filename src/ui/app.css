@@ -1,3 +1,5 @@
+@import './font-faces.css';
+
 :root {
   --ink: #1c1b18;
   --paper: #f6f4ef;
@@ -16,7 +18,7 @@
   --radius: 6px;
   --radius-small: 4px;
   --font-ui: 'NanumSquareRound', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif;
-  --font-prose: 'Nanum Myeongjo', 'Noto Serif KR', 'AppleMyungjo', 'Noto Serif CJK KR', serif;
+  --font-prose: 'AitiMyeongjo', 'Nanum Myeongjo', 'Noto Serif KR', 'AppleMyungjo', 'Noto Serif CJK KR', serif;
 }
 
 * { box-sizing: border-box; }
