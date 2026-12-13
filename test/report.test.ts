@@ -64,6 +64,25 @@ describe('Markdown 보고서 표', () => {
     expect(md.split('\n').filter((line) => line.startsWith('| 1 |'))).toHaveLength(1);
   });
 
+  it('표 구분선 바로 아래에 첫 행이 붙고 본문 절은 빈 줄로 나뉜다', () => {
+    const md = new MarkdownReportExport(analyze('이 문제에 있어 중요하다. 설계에 있어서 핵심이다.')).render();
+    const lines = md.split('\n');
+    const separator = lines.findIndex((line) => line.startsWith('| ---'));
+    expect(lines[separator + 1]).toMatch(/^\| \d/);
+    expect(lines[separator + 2]).toMatch(/^\| \d/);
+    const section = lines.findIndex((line) => line.startsWith('## 먼저 고칠 문장'));
+    expect(section).toBeGreaterThan(separator);
+    expect(lines[section - 1]).toBe('');
+    expect(lines[section - 2]).toMatch(/^\|/);
+  });
+
+  it('걸린 곳이 없으면 빈 안내 행도 구분선 바로 아래에 붙는다', () => {
+    const md = new MarkdownReportExport(analyze('좋은 날이다.')).render();
+    const lines = md.split('\n');
+    const separator = lines.findIndex((line) => line.startsWith('| ---'));
+    expect(lines[separator + 1]).toBe('| - | - | - | 걸린 곳이 없습니다 |');
+  });
+
   it('규칙별 감점과 모두 고친 뒤 점수를 적는다', () => {
     const result = analyze('이 문제에 있어 중요하다. 설계에 있어서 핵심이다. 운영에 있어 필요하다.');
     const md = new MarkdownReportExport(result).render();
