@@ -136,11 +136,12 @@ const KOREAN_RUN = `(?:${SINO_NUMERAL}|${NATIVE_NUMERAL}|${SINO_DIGIT})(?:\\s?(?
 const SPELLED_SIGN = '(?:영하|영상|마이너스)\\s?';
 const SPELLED_NUMBER = `(?<![가-힣])(?:${SPELLED_SIGN}${KOREAN_RUN}\\s?(?:${KOREAN_COUNTERS})${FACT_TAIL}|${KOREAN_RUN}\\s?(?:${KOREAN_COUNTERS})${FACT_TAIL}|${SINO_NUMERAL}[만억조]?${FACT_TAIL}|절반${FACT_TAIL})`;
 const SPELLED_FRACTION = `[일이삼사오육칠팔구]\\s?분의\\s?[일이삼사오육칠팔구]`;
-const FRACTION_NUMBER = `(?:${SPELLED_FRACTION}|\\d+\\s*/\\s*\\d+|\\d+분의\\s?\\d+)(?:\\s?(?:${NUMBER_UNITS}))?`;
-const COMPOUND_SCALE = `\\d+(?:[.,]\\d+)*\\s?(?:조|억|만)(?:\\s?\\d+(?:[.,]\\d+)*(?:천|백|십)?\\s?(?:조|억|만)?)+(?:\\s?(?:${NUMBER_UNITS}))?`;
+const NUMBER_SIGN = `(?:±\\s?|−\\s?|(?<![\\dA-Za-z가-힣])-(?=\\d)|영상\\s?|영하\\s?|마이너스\\s?|[₩$€¥£]\\s?)`;
+const FRACTION_NUMBER = `(?:${NUMBER_SIGN})?(?:${SPELLED_FRACTION}|\\d+\\s*/\\s*\\d+|\\d+분의\\s?\\d+)(?:\\s?(?:${NUMBER_UNITS}))?`;
+const COMPOUND_SCALE = `(?:${NUMBER_SIGN})?\\d+(?:[.,]\\d+)*\\s?(?:조|억|만)(?:\\s?\\d+(?:[.,]\\d+)*(?:천|백|십)?\\s?(?:조|억|만)?)+(?:\\s?(?:${NUMBER_UNITS}))?`;
 const HYPHEN_RANGE = `\\d+(?:[.,]\\d+)*\\s?-\\s?\\d+(?:[.,]\\d+)*(?:\\s?(?:${NUMBER_UNITS}))`;
 const RATIO_NUMBER = `\\d+\\s?:\\s?\\d+`;
-const RANGED_NUMBER = `(?<!\\d)(?:±\\s?|−\\s?|영상\\s?|영하\\s?|마이너스\\s?|[₩$€¥£]\\s?)?\\d+(?:[.,]\\d+)*(?:\\s*[~–]\\s?(?:±\\s?|−\\s?)?\\d+(?:[.,]\\d+)*)?(?:\\s?(?:${NUMBER_UNITS}))?`;
+const RANGED_NUMBER = `(?<!\\d)(?:${NUMBER_SIGN})?\\d+(?:[.,]\\d+)*(?:\\s*[~–]\\s?(?:${NUMBER_SIGN})?\\d+(?:[.,]\\d+)*)?(?:\\s?(?:${NUMBER_UNITS}))?`;
 const FOREIGN_CURRENCY = new RegExp(
   `(?<![A-Za-z0-9])(?:(?:US|HK|A)\\$|USD|EUR|JPY|GBP|CNY|KRW|AUD|CAD)\\s?\\d+(?:[.,]\\d+)*(?:\\s?(?:${NUMBER_UNITS}))?`,
   'g',

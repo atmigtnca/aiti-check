@@ -378,6 +378,34 @@ describe('프롬프트에 지킬 사실 넣기', () => {
     expect(protectedFacts('3−5개씩 나눴다.').numbers).toEqual(['5개']);
   });
 
+  it('아스키 하이픈 음수도 부호째 남기고 복합 규모와 분수에도 붙인다', () => {
+    expect(protectedFacts('기온은 -3.5도였다.').numbers).toEqual(['-3.5도']);
+    expect(protectedFacts('기온은 -3도에서 -5도 사이였다.').numbers).toEqual(['-3도', '-5도']);
+    expect(protectedFacts('오차는 -3~-5도였다.').numbers).toEqual(['-3~-5도']);
+    expect(protectedFacts('적자는 -500만원이고 변화량은 -2.5%이며 수량은 -3개이다.').numbers).toEqual([
+      '-500만원',
+      '-2.5%',
+      '-3개',
+    ]);
+    expect(protectedFacts('수입은 -1억 5천만원 줄었다.').numbers).toEqual(['-1억 5천만원']);
+    expect(protectedFacts('수입은 −1억 5천만원 줄었다.').numbers).toEqual(['−1억 5천만원']);
+    expect(protectedFacts('온도는 -1/2도였다.').numbers).toEqual(['-1/2도']);
+    expect(protectedFacts('적자는 −2분의 1이었다.').numbers).toEqual(['−2분의 1']);
+    expect(protectedFacts('기온은 －3도였다.').numbers).toEqual(['－3도']);
+  });
+
+  it('하이픈이 음수가 아닌 꼴은 부호로 붙이지 않는다', () => {
+    expect(protectedFacts('인원은 3-5명이다.').numbers).toEqual(['3-5명']);
+    expect(protectedFacts('기간은 2024-03-15이다.').numbers).toEqual(['2024-03-15']);
+    expect(protectedFacts('목록은 - 3개가 남았다.').numbers).toEqual(['3개']);
+    expect(protectedFacts('값은-3도였다.').numbers).toEqual(['3도']);
+  });
+
+  it('아스키 하이픈 음수가 프롬프트 지킬 것 목록에 부호째 들어간다', () => {
+    const prompt = rewritePrompt(analyze('기온은 -3.5도였다. 결론적으로 효과적입니다.', '보고서'));
+    expect(prompt).toContain('- 원문의 수치·날짜: -3.5도');
+  });
+
   it('전각 숫자를 원문 글자 그대로 수치·날짜·시각으로 남긴다', () => {
     expect(protectedFacts('수입은 ２０２４년에 늘었다.').numbers).toEqual(['２０２４년']);
     expect(protectedFacts('접수는 ２０２４년 ３월 １５일에 시작했다.').numbers).toEqual(['２０２４년 ３월 １５일']);
