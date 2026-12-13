@@ -12,8 +12,8 @@ describe('결산·의의 상투구와 결말 시간지평의 무게', () => {
     expect(result.spans.map((span) => [span.ruleId, span.severity, span.weight])).toEqual([['D-2', 'S2', 2]]);
   });
 
-  it('맺음말의 향후 한 번은 S3로 셈', () => {
+  it('맺음말의 향후 한 번은 세지 않음', () => {
     const result = analyze('자료를 검토했다. 결과를 정리했다. 일정을 확인했다. 향후 계획을 세웠다.', '일반');
-    expect(result.spans.map((span) => [span.ruleId, span.severity, span.weight])).toEqual([['D-11', 'S3', 1]]);
+    expect(result.spans.map((span) => [span.ruleId, span.severity, span.weight])).toEqual([]);
   });
 });
