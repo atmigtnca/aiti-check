@@ -35,7 +35,7 @@ test('검사, 원문 수정 시 결과 잠금, 다시 검사, 프롬프트 복�
   await expect(page.getByTestId('priority-sentences')).toContainText('먼저 고칠 문장');
   await page.getByTestId('priority-sentences').locator('button').first().click();
   await expect(page.locator('mark.flash, .sentence.flash')).toHaveCount(1);
-  await page.locator('.score-detail summary').click();
+  await page.locator('.score-detail button.disclosure-trigger').click();
   await expect(page.locator('.score-detail')).toContainText('등급 경계');
   await expect(page.locator('.score-detail')).toContainText('가중치');
   await expect(page.locator('mark .sr-only').first()).toHaveText(/\([A-Z]+-\d+ .+\)/);
@@ -67,7 +67,7 @@ test('검사, 원문 수정 시 결과 잠금, 다시 검사, 프롬프트 복�
   await expect(page.getByTestId('score')).toBeVisible();
   await expect(page.getByLabel('고쳐 쓰기 프롬프트')).toBeVisible();
 
-  await page.getByRole('button', { name: '복사', exact: true }).click();
+  await page.getByRole('button', { name: '프롬프트 복사', exact: true }).click();
   await expect(page.getByRole('button', { name: '복사됨' })).toBeVisible();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toContain('편집자');
@@ -102,7 +102,7 @@ test('검사, 원문 수정 시 결과 잠금, 다시 검사, 프롬프트 복�
   await page.getByLabel('고친 글').fill('이 문제에 있어 중요하다. 결론적으로 설계에서 핵심이다.');
   await page.getByRole('button', { name: '비교', exact: true }).click();
   await expect(page.getByTestId('compare-remaining')).toContainText('남은 걸린 곳 2개');
-  await page.locator('.compare-highlight summary').click();
+  await page.locator('.compare-highlight button.disclosure-trigger').click();
   await expect(page.locator('.compare-highlight mark')).toHaveCount(2);
   await page.getByRole('button', { name: '남은 곳 프롬프트 복사' }).click();
   await expect(page.getByText('남은 곳 프롬프트를 복사했습니다.')).toBeVisible();
@@ -165,7 +165,7 @@ test('걸린 규칙 번호로 규칙 설명을 새 탭에서 연다', async ({ p
   await page.goto('/');
   await page.getByLabel('검사할 글').fill(TEXT);
   await page.getByRole('button', { name: '검사', exact: true }).click();
-  const ruleLink = page.locator('.hits .rule-link').first();
+  const ruleLink = page.locator('.hits .rule-ref').first();
   const ruleId = (await ruleLink.textContent())?.split(' ')[0] ?? '';
   const [rulesPage] = await Promise.all([context.waitForEvent('page'), ruleLink.click()]);
   await rulesPage.waitForLoadState();
@@ -210,9 +210,9 @@ test('클립보드가 거절하면 직접 복사하라고 알린다', async ({ p
   await page.goto('/');
   await page.getByLabel('검사할 글').fill(TEXT);
   await page.getByRole('button', { name: '검사', exact: true }).click();
-  await page.getByRole('button', { name: '복사', exact: true }).click();
+  await page.getByRole('button', { name: '프롬프트 복사', exact: true }).click();
   await expect(page.getByRole('alert')).toHaveText('복사하지 못했습니다. 프롬프트를 직접 선택해 복사해 주세요.');
-  await expect(page.getByRole('button', { name: '복사', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '프롬프트 복사', exact: true })).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/11-check-06-copy-failed.png`, fullPage: true });
 });
 
@@ -238,7 +238,7 @@ test('걸린 항목을 누르면 그 형광펜으로 이동해 잠깐 강조한�
   await page.goto('/');
   await page.getByLabel('검사할 글').fill(TEXT);
   await page.getByRole('button', { name: '검사', exact: true }).click();
-  const hit = page.locator('.hits button.link').first();
+  const hit = page.locator('.hits button.hit-jump').first();
   const target = await hit.getAttribute('aria-controls');
   expect(target).toMatch(/^mark-/);
   await expect(page.locator(`[id="${target}"]`)).toHaveCount(1);
@@ -259,7 +259,7 @@ test('무시한 지적은 점수·등급·걸린 곳 수에서 빼고, 풀면 �
   await expect(page.locator('.score-line')).toContainText('점수 0 / 100자');
   await expect(page.locator('.score-line')).toContainText('등급 낮음');
   await expect(page.locator('.score-line')).toContainText('무시 1곳 뺌');
-  await page.locator('.score-detail summary').click();
+  await page.locator('.score-detail button.disclosure-trigger').click();
   await expect(page.getByTestId('ignored-score')).toContainText('무시한 지적 1곳');
   const ignoredDownload = page.waitForEvent('download');
   await page.getByRole('button', { name: '보고서 내려받기' }).click();
@@ -268,7 +268,7 @@ test('무시한 지적은 점수·등급·걸린 곳 수에서 빼고, 풀면 �
   expect(ignoredReport).not.toContain('결론적으로');
   await page.screenshot({ path: `${SHOTS}/11-check-12-ignored.png`, fullPage: true });
 
-  await page.locator('.ignored-hits summary').click();
+  await page.locator('.ignored-hits button.disclosure-trigger').click();
   await expect(page.locator('.ignored-hits')).toContainText('무시한 지적 1곳');
   await expect(page.locator('.ignored-hits')).toContainText('결론적으로');
   await expect(page.locator('.ignored-hits')).toContainText('D-1');

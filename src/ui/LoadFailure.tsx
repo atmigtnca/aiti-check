@@ -54,11 +54,13 @@ export function LoadFailure({ message, code, onRetry }: { message: string; code:
         </p>
       )}
       {action.kind === 'retry' ? (
-        <button type="button" onClick={() => retryRef.current()}>
+        <button type="button" className="btn btn--secondary" onClick={() => retryRef.current()}>
           다시 시도
         </button>
       ) : (
-        <Link to={action.to}>{action.label}</Link>
+        <Link className="btn btn--secondary" to={action.to}>
+          {action.label}
+        </Link>
       )}
     </>
   );

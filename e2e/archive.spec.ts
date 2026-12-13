@@ -24,7 +24,8 @@ test('기록을 보관하면 수정을 막고 복제·삭제만 남긴다', asyn
   await page.getByLabel('저장할 제목').fill(TITLE);
   await page.getByRole('button', { name: '기록 저장' }).click();
   await expect(page.getByText('저장됨')).toBeVisible();
-  await page.getByRole('link', { name: EMAIL }).click();
+  await page.getByRole('button', { name: EMAIL }).click();
+  await page.getByRole('link', { name: '내 기록', exact: true }).click();
   await expect(page.locator('.record-title')).toHaveText(TITLE);
   await expect(page.locator('.record-archived')).toHaveCount(0);
 

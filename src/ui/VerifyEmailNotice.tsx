@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { MailCheckIcon, RefreshIcon } from './icons';
 import { useAuthState, useAuthStore } from '../auth/useAuth';
 import { remainingSeconds, resendLabel } from '../auth/verificationCooldown';
 import { authErrorMessage } from '../firebase/errors';
@@ -57,7 +58,7 @@ export function VerifyEmailNotice() {
   };
 
   return (
-    <section className="card verify-notice" aria-label="인증 안내">
+    <section className="panel verify-notice" aria-label="인증 안내">
       <div>
         <h2>이메일 인증을 마쳐 주세요</h2>
         <p className="muted">
@@ -65,10 +66,12 @@ export function VerifyEmailNotice() {
         </p>
       </div>
       <div className="row">
-        <button type="button" className="primary" onClick={() => void send()} disabled={pending !== null || cooling}>
+        <button type="button" className="btn btn--primary" onClick={() => void send()} disabled={pending !== null || cooling}>
+          <MailCheckIcon size={16} />
           {resendLabel(remaining, pending === 'send')}
         </button>
-        <button type="button" onClick={() => void check()} disabled={pending !== null}>
+        <button type="button" className="btn btn--secondary" onClick={() => void check()} disabled={pending !== null}>
+          <RefreshIcon size={16} />
           {pending === 'check' ? '확인 중…' : '인증 확인'}
         </button>
       </div>

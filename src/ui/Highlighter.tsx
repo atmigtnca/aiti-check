@@ -63,10 +63,10 @@ export function Highlighter({
     <div className={pickable ? 'highlight pickable' : 'highlight'}>
       {pickable && ordered.length > 0 && (
         <div className="row hit-nav" data-testid="hit-nav">
-          <button type="button" title="Alt+↑" onClick={() => go(currentIndex < 0 ? ordered.length - 1 : currentIndex - 1)}>
+          <button type="button" className="btn btn--secondary btn--sm" title="Alt+↑" onClick={() => go(currentIndex < 0 ? ordered.length - 1 : currentIndex - 1)}>
             이전 지적
           </button>
-          <button type="button" title="Alt+↓" onClick={() => go(currentIndex + 1)}>
+          <button type="button" className="btn btn--secondary btn--sm" title="Alt+↓" onClick={() => go(currentIndex + 1)}>
             다음 지적
           </button>
           <p className="muted" aria-live="polite">

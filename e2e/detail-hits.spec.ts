@@ -32,7 +32,8 @@ test('기록 상세의 걸린 항목이 처방을 읽히고 원문 형광펜으�
   await page.getByLabel('저장할 제목').fill(TITLE);
   await page.getByRole('button', { name: '기록 저장' }).click();
   await expect(page.getByText('저장됨')).toBeVisible();
-  await page.getByRole('link', { name: EMAIL }).click();
+  await page.getByRole('button', { name: EMAIL }).click();
+  await page.getByRole('link', { name: '내 기록', exact: true }).click();
   await page.locator('.record').first().click();
   await expect(page.getByRole('heading', { name: TITLE })).toBeVisible();
 
@@ -44,15 +45,15 @@ test('기록 상세의 걸린 항목이 처방을 읽히고 원문 형광펜으�
   await expect(rows.first()).toContainText('문장 1');
   await page.screenshot({ path: `${SHOTS}/13-detail-hits-01-record.png`, fullPage: true });
 
-  const marks = page.locator('details.stored-highlight');
-  await expect(marks).not.toHaveAttribute('open', '');
-  await page.locator('.hits button.link').first().click();
-  await expect(marks).toHaveAttribute('open', '');
+  const marks = page.locator('.stored-highlight');
+  await expect(marks.locator('.disclosure-panel')).toBeHidden();
+  await page.locator('.hits button.hit-jump').first().click();
+  await expect(marks.locator('.disclosure-panel')).toBeVisible();
   await expect(page.locator('.stored-highlight mark').first()).toBeInViewport();
   await expect(page.locator('.stored-highlight .legend')).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/13-detail-hits-02-jumped.png`, fullPage: true });
 
-  const groupSummary = page.locator('.rule-groups summary');
+  const groupSummary = page.locator('.rule-groups button.disclosure-trigger');
   await expect(groupSummary).toHaveText(/규칙 \d+가지 \d+곳을 묶어 보기/);
   await groupSummary.click();
   const groupRows = page.locator('.rule-groups li');
@@ -62,8 +63,8 @@ test('기록 상세의 걸린 항목이 처방을 읽히고 원문 형광펜으�
   await page.screenshot({ path: `${SHOTS}/13-detail-hits-03-groups.png`, fullPage: true });
 
   await page.getByTestId('detail-group-A-3').click();
-  await expect(marks).toHaveAttribute('open', '');
-  await expect(page.locator('details.stored-highlight mark').first()).toBeInViewport();
+  await expect(marks.locator('.disclosure-panel')).toBeVisible();
+  await expect(page.locator('.stored-highlight mark').first()).toBeInViewport();
 });
 
 test('걸린 곳이 없어도 문서 경고를 보여 주고 복사한다', async ({ page, context }) => {
@@ -84,7 +85,8 @@ test('걸린 곳이 없어도 문서 경고를 보여 주고 복사한다', asyn
   await page.getByLabel('저장할 제목').fill(WARNED_TITLE);
   await page.getByRole('button', { name: '기록 저장' }).click();
   await expect(page.getByText('저장됨')).toBeVisible();
-  await page.getByRole('link', { name: WARNED_EMAIL }).click();
+  await page.getByRole('button', { name: WARNED_EMAIL }).click();
+  await page.getByRole('link', { name: '내 기록', exact: true }).click();
   await page.locator('.record').first().click();
   await expect(page.getByRole('heading', { name: WARNED_TITLE })).toBeVisible();
 

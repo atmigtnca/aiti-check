@@ -12,7 +12,7 @@ test('점수 상세에 규칙별 감점, 고친 뒤 점수, 함께 고친 점수
   await page.goto('/');
   await page.getByLabel('검사할 글').fill(TEXT);
   await page.getByRole('button', { name: '검사', exact: true }).click();
-  await page.locator('.score-detail summary').click();
+  await page.locator('.score-detail button.disclosure-trigger').click();
 
   const impacts = page.getByTestId('score-impact');
   await expect(impacts).toBeVisible();

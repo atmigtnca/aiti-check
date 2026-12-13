@@ -32,6 +32,7 @@ async function signIn(page: Page, email: string): Promise<void> {
 
 test('공유한 사용자 규칙을 멤버가 읽고 검사에 쓴다', async ({ page }) => {
   await signUp(page, MEMBER_EMAIL);
+  await page.getByRole('button', { name: MEMBER_EMAIL }).click();
   await page.getByRole('button', { name: '로그아웃' }).click();
   await expect(page.getByRole('link', { name: '로그인' })).toBeVisible();
 
@@ -52,6 +53,7 @@ test('공유한 사용자 규칙을 멤버가 읽고 검사에 쓴다', async ({
   await expect(page.getByText('공유 설정을 저장했습니다.')).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/14-sharing-01-owner.png`, fullPage: true });
 
+  await page.getByRole('button', { name: OWNER_EMAIL }).click();
   await page.getByRole('button', { name: '로그아웃' }).click();
   await expect(page.getByRole('link', { name: '로그인' })).toBeVisible();
   await signIn(page, MEMBER_EMAIL);

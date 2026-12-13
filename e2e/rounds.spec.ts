@@ -26,7 +26,8 @@ test('비교 결과를 그 기록의 2차 회차로 저장하고 다시 본다',
   await page.getByLabel('저장할 제목').fill(TITLE);
   await page.getByRole('button', { name: '기록 저장' }).click();
   await expect(page.getByText('저장됨')).toBeVisible();
-  await page.getByRole('link', { name: EMAIL }).click();
+  await page.getByRole('button', { name: EMAIL }).click();
+  await page.getByRole('link', { name: '내 기록', exact: true }).click();
   await page.locator('.record').click();
   await expect(page.getByRole('heading', { name: '2차 비교 회차' })).toBeVisible();
   await expect(page.getByText('아직 저장한 회차가 없습니다.')).toBeVisible();

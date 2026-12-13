@@ -1,5 +1,6 @@
 import { type FormEvent, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { EyeIcon, EyeOffIcon } from './icons';
 import { normalizeEmail } from '../auth/emailAddress';
 import { errorAction, passwordBlocksSubmit, passwordRuleNote, type LoginMode } from '../auth/loginForm';
 import { useAuthStore } from '../auth/useAuth';
@@ -96,7 +97,7 @@ export function LoginPage() {
   }
 
   return (
-    <section className="card auth-card">
+    <section className="panel auth-card">
       <h2>{HEADINGS[mode]}</h2>
       {mode === 'reset' ? (
         <p className="muted">가입한 이메일을 적으면 새 비밀번호를 정할 수 있는 링크를 보내 드립니다.</p>
@@ -141,10 +142,11 @@ export function LoginPage() {
             )}
             <button
               type="button"
-              className="link password-toggle"
+              className="btn btn--ghost btn--sm password-toggle"
               onClick={() => setShowPassword((visible) => !visible)}
               aria-pressed={showPassword}
             >
+              {showPassword ? <EyeOffIcon size={15} /> : <EyeIcon size={15} />}
               {showPassword ? '비밀번호 숨기기' : '비밀번호 보기'}
             </button>
           </>
@@ -155,7 +157,7 @@ export function LoginPage() {
           </p>
         )}
         {next !== null && (
-          <button type="button" className="link" onClick={() => switchMode(next.mode)}>
+          <button type="button" className="btn btn--ghost btn--sm" onClick={() => switchMode(next.mode)}>
             {next.label}
           </button>
         )}
@@ -167,22 +169,26 @@ export function LoginPage() {
             <p className="muted">메일이 보이지 않으면 스팸함을 확인하고, 몇 분 뒤에도 없으면 다시 요청해 주세요.</p>
           </div>
         )}
-        <button type="submit" className="primary" disabled={pending || blocked}>
+        <button type="submit" className="btn btn--primary" disabled={pending || blocked}>
           {pending ? PENDING[mode] : sentTo === null ? SUBMITS[mode] : '다시 보내기'}
         </button>
       </form>
       {mode === 'signin' && (
-        <button type="button" className="link" onClick={() => switchMode('reset')}>
+        <button type="button" className="btn btn--ghost btn--sm auth-switch" onClick={() => switchMode('reset')}>
           비밀번호를 잊으셨나요?
         </button>
       )}
       {mode !== 'signin' && (
-        <button type="button" className="link" onClick={() => switchMode('signin')}>
+        <button type="button" className="btn btn--ghost btn--sm auth-switch" onClick={() => switchMode('signin')}>
           로그인으로 돌아가기
         </button>
       )}
       {mode !== 'reset' && (
-        <button type="button" className="link" onClick={() => switchMode(mode === 'signin' ? 'signup' : 'signin')}>
+        <button
+          type="button"
+          className="btn btn--ghost btn--sm auth-switch"
+          onClick={() => switchMode(mode === 'signin' ? 'signup' : 'signin')}
+        >
           {mode === 'signin' ? '처음이신가요? 가입하기' : '이미 계정이 있나요? 로그인'}
         </button>
       )}

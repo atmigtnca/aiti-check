@@ -28,12 +28,12 @@ test('가입, 새로고침 유지, 로그아웃, 보호 화면, 로그인 복귀
   await page.getByRole('button', { name: '가입하기' }).click();
 
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole('link', { name: EMAIL })).toBeVisible();
+  await expect(page.getByRole('button', { name: EMAIL })).toBeVisible();
   await expect(page).toHaveTitle('AI 티 검사기');
   await page.screenshot({ path: `${SHOTS}/03-signed-up.png`, fullPage: true });
 
   await page.reload();
-  await expect(page.getByRole('link', { name: EMAIL })).toBeVisible();
+  await expect(page.getByRole('button', { name: EMAIL })).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/04-after-reload.png`, fullPage: true });
 
   await page.goto('/me');
@@ -45,6 +45,7 @@ test('가입, 새로고침 유지, 로그아웃, 보호 화면, 로그인 복귀
   await expect(page.getByRole('heading', { name: '내 기록' })).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/05-me-after-reload.png`, fullPage: true });
 
+  await page.getByRole('button', { name: EMAIL }).click();
   await page.getByRole('button', { name: '로그아웃' }).click();
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole('link', { name: '로그인' })).toBeVisible();
@@ -65,7 +66,7 @@ test('가입, 새로고침 유지, 로그아웃, 보호 화면, 로그인 복귀
   await page.getByRole('button', { name: '로그인' }).click();
   await expect(page).toHaveURL(/\/me$/);
   await expect(page.getByRole('heading', { name: '내 기록' })).toBeVisible();
-  await expect(page.getByRole('link', { name: EMAIL })).toBeVisible();
+  await expect(page.getByRole('button', { name: EMAIL })).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/09-back-to-me.png`, fullPage: true });
 });
 
@@ -76,7 +77,8 @@ test('비밀번호 재설정 메일을 요청하고 로그인으로 돌아온다
   await page.getByLabel('이메일').fill(email);
   await page.getByLabel('비밀번호').fill(PASSWORD);
   await page.getByRole('button', { name: '가입하기' }).click();
-  await expect(page.getByRole('link', { name: email })).toBeVisible();
+  await expect(page.getByRole('button', { name: email })).toBeVisible();
+  await page.getByRole('button', { name: email }).click();
   await page.getByRole('button', { name: '로그아웃' }).click();
   await page.goto('/login');
 
@@ -190,6 +192,7 @@ test('비밀번호를 바꾸고 새 비밀번호로 로그인한다', async ({ p
   await expect(page.getByRole('status')).toHaveText('비밀번호를 바꿨습니다. 다음 로그인부터 새 비밀번호를 쓰세요.');
   await page.screenshot({ path: `${SHOTS}/17-password-changed.png`, fullPage: true });
 
+  await page.getByRole('button', { name: email }).click();
   await page.getByRole('button', { name: '로그아웃' }).click();
   await expect(page.getByRole('heading', { name: '로그인' })).toBeVisible();
   await page.getByLabel('이메일').fill(email);
@@ -200,5 +203,5 @@ test('비밀번호를 바꾸고 새 비밀번호로 로그인한다', async ({ p
   await page.getByLabel('비밀번호').fill(next);
   await page.getByRole('button', { name: '로그인' }).click();
   await expect(page).toHaveURL(/\/me$/);
-  await expect(page.getByRole('link', { name: email })).toBeVisible();
+  await expect(page.getByRole('button', { name: email })).toBeVisible();
 });

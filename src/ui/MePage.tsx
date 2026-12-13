@@ -25,8 +25,10 @@ import { CHECK_SORTS, type CheckSort, sortChecks } from '../history/sortChecks';
 import { useCheckRepository } from '../history/useChecks';
 import { useRuleSetRepository } from '../rules/useRuleSets';
 import { useProfileRepository } from '../profile/profileContext';
+import { TrashIcon } from './icons';
 import { useDocumentTitle } from './documentTitle';
 import { dayStamp, downloadText } from './download';
+import { useToast } from './toast';
 
 export function MePage() {
   useDocumentTitle('내 기록');
@@ -36,6 +38,7 @@ export function MePage() {
   const repository = useCheckRepository();
   const ruleSets = useRuleSetRepository();
   const profiles = useProfileRepository();
+  const { notify } = useToast();
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<CheckSort>('newest');
   const [genreFilter, setGenreFilter] = useState<GenreFilter>('전체');
@@ -44,7 +47,6 @@ export function MePage() {
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [removeError, setRemoveError] = useState<string | null>(null);
-  const [listStatus, setListStatus] = useState<{ tone: 'good' | 'warn'; text: string } | null>(null);
   const [currentPassword, setCurrentPassword] = useState('');
   const [nextPassword, setNextPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -82,9 +84,9 @@ export function MePage() {
     try {
       const criteria = listCriteria({ query, genre: genreFilter, grade: gradeFilter, sort });
       downloadText(`ai-ti-records-${dayStamp()}.md`, markdownList(visible, Date.now(), criteria), 'text/markdown;charset=utf-8');
-      setListStatus({ tone: 'good', text: '기록 목록을 내려받았습니다.' });
+      notify('기록 목록을 내려받았습니다.');
     } catch {
-      setListStatus({ tone: 'warn', text: '기록 목록을 만들지 못했습니다. 잠시 후 다시 시도해 주세요.' });
+      notify('기록 목록을 만들지 못했습니다. 잠시 후 다시 시도해 주세요.', 'warn');
     }
   };
 
@@ -145,6 +147,7 @@ export function MePage() {
       await repository.remove(user.uid, record.id);
       change((list) => list.filter((item) => item.id !== record.id));
       setConfirmId(null);
+      notify('기록을 삭제했습니다.');
     } catch (caught) {
       setRemoveError(describeCheckError(caught));
     } finally {
@@ -153,8 +156,10 @@ export function MePage() {
   };
 
   return (
-    <section className="card">
-      <h2>내 기록</h2>
+    <section className="panel panel--flat">
+      <div className="panel-head">
+        <h2>내 기록</h2>
+      </div>
       {state.status === 'loading' && <p className="muted">기록을 불러오는 중…</p>}
       {state.status === 'error' && <LoadFailure message={state.message} code={state.code} onRetry={retry} />}
       {state.status === 'ready' && records.length === 0 && (
@@ -184,7 +189,7 @@ export function MePage() {
               {stats.genres.map((tally) => `${tally.genre} ${tally.count}개 ${tally.averageScore}점`).join(' · ')}
             </p>
           )}
-          <div className="row">
+          <div className="row record-filters">
             <label htmlFor="record-search">기록 찾기</label>
             <input
               id="record-search"
@@ -237,15 +242,10 @@ export function MePage() {
                 </option>
               ))}
             </select>
-            <button type="button" onClick={downloadList} disabled={visible.length === 0}>
+            <button type="button" className="btn btn--secondary btn--sm" onClick={downloadList} disabled={visible.length === 0}>
               목록 내려받기
             </button>
           </div>
-          {listStatus && (
-            <p role={listStatus.tone === 'warn' ? 'alert' : 'status'} className={listStatus.tone}>
-              {listStatus.text}
-            </p>
-          )}
           {visible.length === 0 ? (
             <div className="empty-filter" data-testid="record-empty">
               <p className="muted">
@@ -254,7 +254,7 @@ export function MePage() {
                   : '보여 줄 기록이 없습니다.'}
               </p>
               {conditions.length > 0 && (
-                <button type="button" onClick={clearConditions}>
+                <button type="button" className="btn btn--ghost btn--sm" onClick={clearConditions}>
                   조건 지우기
                 </button>
               )}
@@ -280,15 +280,22 @@ export function MePage() {
                     </Link>
                     {confirmId === record.id ? (
                       <div className="row record-actions" role="group" aria-label="기록 삭제 확인">
-                        <button type="button" className="danger" onClick={() => void remove(record)} disabled={removing === record.id}>
+                        <button type="button" className="btn btn--danger-solid btn--sm" onClick={() => void remove(record)} disabled={removing === record.id}>
+                          <TrashIcon size={15} />
                           {removing === record.id ? '삭제 중…' : '삭제'}
                         </button>
-                        <button type="button" onClick={() => setConfirmId(null)} disabled={removing === record.id}>
+                        <button type="button" className="btn btn--secondary btn--sm" onClick={() => setConfirmId(null)} disabled={removing === record.id}>
                           취소
                         </button>
                       </div>
                     ) : (
-                      <button type="button" className="record-actions" onClick={() => setConfirmId(record.id)} aria-label={`${record.title} 삭제`}>
+                      <button
+                        type="button"
+                        className="btn btn--ghost btn--sm record-actions"
+                        onClick={() => setConfirmId(record.id)}
+                        aria-label={`${record.title} 삭제`}
+                      >
+                        <TrashIcon size={15} />
                         삭제
                       </button>
                     )}
@@ -304,13 +311,13 @@ export function MePage() {
           )}
           {shown.pageCount > 1 && (
             <nav className="row pager" aria-label="기록 쪽">
-              <button type="button" onClick={() => setPage(shown.page - 1)} disabled={shown.page === 1}>
+              <button type="button" className="btn btn--secondary btn--sm" onClick={() => setPage(shown.page - 1)} disabled={shown.page === 1}>
                 이전 쪽
               </button>
               <span className="muted" aria-live="polite">
                 {shown.page} / {shown.pageCount}쪽 · {shown.total}건
               </span>
-              <button type="button" onClick={() => setPage(shown.page + 1)} disabled={shown.page === shown.pageCount}>
+              <button type="button" className="btn btn--secondary btn--sm" onClick={() => setPage(shown.page + 1)} disabled={shown.page === shown.pageCount}>
                 다음 쪽
               </button>
             </nav>
@@ -352,7 +359,7 @@ export function MePage() {
           )}
           <button
             type="button"
-            className="primary"
+            className="btn btn--primary"
             onClick={() => void changeOwnPassword()}
             disabled={passwordPending || currentPassword === '' || nextPassword === '' || confirmPassword === ''}
           >
@@ -382,11 +389,13 @@ export function MePage() {
                 </p>
               )}
               <div className="row">
-                <button type="button" className="danger" onClick={() => void removeAccount()} disabled={deleting || deletePassword === ''}>
+                <button type="button" className="btn btn--danger-solid" onClick={() => void removeAccount()} disabled={deleting || deletePassword === ''}>
+                  <TrashIcon size={16} />
                   {deleting ? '지우는 중…' : '계정 영구 삭제'}
                 </button>
                 <button
                   type="button"
+                  className="btn btn--secondary"
                   onClick={() => {
                     setDeleteOpen(false);
                     setDeletePassword('');
@@ -401,7 +410,8 @@ export function MePage() {
           ) : (
             <>
               <p className="muted">계정을 지우면 기록과 내 규칙도 함께 지워지고 되돌릴 수 없습니다.</p>
-              <button type="button" className="danger" onClick={() => setDeleteOpen(true)}>
+              <button type="button" className="btn btn--danger" onClick={() => setDeleteOpen(true)}>
+                <TrashIcon size={16} />
                 계정 삭제
               </button>
             </>

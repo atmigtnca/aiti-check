@@ -25,7 +25,8 @@ test('회차마다 원문에서 달라진 문장을 확인하고 접는다', asy
   await page.getByLabel('저장할 제목').fill(TITLE);
   await page.getByRole('button', { name: '기록 저장' }).click();
   await expect(page.getByText('저장됨')).toBeVisible();
-  await page.getByRole('link', { name: EMAIL }).click();
+  await page.getByRole('button', { name: EMAIL }).click();
+  await page.getByRole('link', { name: '내 기록', exact: true }).click();
   await page.locator('.record').click();
   await expect(page.getByRole('heading', { name: '2차 비교 회차' })).toBeVisible();
 

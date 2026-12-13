@@ -40,7 +40,7 @@ export function TrustPage({ slug }: { slug: TrustSlug }) {
   useDocumentTitle(document.title);
 
   return (
-    <article className="trust">
+    <article className="panel panel--flat trust">
       <h2>{document.title}</h2>
       <p className="trust-lead">{document.lead}</p>
       <p className="trust-updated">고친 날짜: {document.updated}</p>
@@ -49,7 +49,7 @@ export function TrustPage({ slug }: { slug: TrustSlug }) {
         <ol>
           {sections.map((section) => (
             <li key={section.id}>
-              <button type="button" className="link" onClick={() => jumpToSection(section.id)}>
+              <button type="button" className="btn btn--ghost btn--sm" onClick={() => jumpToSection(section.id)}>
                 {section.heading}
               </button>
             </li>
@@ -79,9 +79,15 @@ export function TrustPage({ slug }: { slug: TrustSlug }) {
       })}
       <nav className="trust-next" aria-label="다른 안내 문서">
         {neighbours.previous && (
-          <Link to={`/${neighbours.previous.slug}`}>이전 문서: {neighbours.previous.label}</Link>
+          <Link className="btn btn--secondary btn--sm" to={`/${neighbours.previous.slug}`}>
+            이전 문서: {neighbours.previous.label}
+          </Link>
         )}
-        {neighbours.next && <Link to={`/${neighbours.next.slug}`}>다음 문서: {neighbours.next.label}</Link>}
+        {neighbours.next && (
+          <Link className="btn btn--secondary btn--sm" to={`/${neighbours.next.slug}`}>
+            다음 문서: {neighbours.next.label}
+          </Link>
+        )}
       </nav>
     </article>
   );

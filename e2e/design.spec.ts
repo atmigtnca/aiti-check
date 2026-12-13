@@ -35,7 +35,8 @@ test('1280px 화면에서 검사·결과·비교·목록·상세·규칙을 살�
   await page.getByLabel('저장할 제목').fill('화면 점검 기록');
   await page.getByRole('button', { name: '기록 저장' }).click();
   await expect(page.getByText('저장됨')).toBeVisible();
-  await page.getByRole('link', { name: EMAIL }).click();
+  await page.getByRole('button', { name: EMAIL }).click();
+  await page.getByRole('link', { name: '내 기록', exact: true }).click();
   await expect(page).toHaveURL(/\/me$/);
   await expect(page.locator('.record-title')).toHaveText('화면 점검 기록');
   await page.screenshot({ path: `${SHOTS}/16-design-03-list.png`, fullPage: true });

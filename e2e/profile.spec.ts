@@ -11,7 +11,8 @@ test('프로필에서 표시 이름과 검사 기본값을 저장하면 다음 �
   await page.getByRole('button', { name: '가입하기' }).click();
   await expect(page).toHaveURL(/\/$/);
 
-  await page.getByRole('link', { name: '프로필' }).click();
+  await page.getByRole('button', { name: EMAIL }).click();
+  await page.getByRole('link', { name: '설정' }).click();
   await expect(page).toHaveURL(/\/settings$/);
   await expect(page.getByRole('heading', { name: '프로필' })).toBeVisible();
   await expect(page).toHaveTitle('프로필 · AI 티 검사기');

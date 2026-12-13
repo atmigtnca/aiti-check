@@ -19,7 +19,7 @@ export class CrashBoundary extends Component<CrashBoundaryProps, CrashBoundarySt
   render(): ReactNode {
     if (!this.state.failed) return this.props.children;
     return (
-      <section className="card crash-card" role="alert" data-testid="crash-card">
+      <section className="panel crash-card" role="alert" data-testid="crash-card">
         <h2>화면을 그리지 못했습니다</h2>
         <p className="muted">
           잠시 뒤 다시 불러오면 대부분 이어서 쓸 수 있습니다. 저장한 기록과 쓰던 글은 그대로 있습니다.
@@ -29,13 +29,13 @@ export class CrashBoundary extends Component<CrashBoundaryProps, CrashBoundarySt
           않습니다.
         </p>
         <div className="row">
-          <button type="button" onClick={() => window.location.reload()}>
+          <button type="button" className="btn btn--primary" onClick={() => window.location.reload()}>
             다시 불러오기
           </button>
-          <a className="button" href="/">
+          <a className="btn btn--secondary" href="/">
             글 검사로 돌아가기
           </a>
-          <button type="button" onClick={clearDraftAndRestart}>
+          <button type="button" className="btn btn--secondary" onClick={clearDraftAndRestart}>
             초안 지우고 새로 시작
           </button>
         </div>

@@ -64,7 +64,7 @@ test('360px 화면에서 검사·비교·목록·상세·규칙이 가로로 넘
   await page.getByLabel('고친 글').fill('이 문제에 있어 중요하다. 설계에 있어서 핵심이다. 운영에 있어 필요하다.');
   await page.getByRole('button', { name: '비교', exact: true }).click();
   await expect(page.getByTestId('compare-result')).toBeVisible();
-  await page.locator('.compare-highlight summary').click();
+  await page.locator('.compare-highlight button.disclosure-trigger').click();
   await expect(page.locator('.compare-highlight mark').first()).toBeVisible();
   await expectNoSideScroll(page);
   await page.screenshot({ path: `${SHOTS}/12-narrow-01b-compared.png`, fullPage: true });
@@ -73,7 +73,8 @@ test('360px 화면에서 검사·비교·목록·상세·규칙이 가로로 넘
   await page.getByLabel('저장할 메모').fill('긴 주소가 든 기록');
   await page.getByRole('button', { name: '기록 저장' }).click();
   await expect(page.getByText('저장됨')).toBeVisible();
-  await page.getByRole('link', { name: EMAIL }).click();
+  await page.getByRole('button', { name: '메뉴 열기' }).click();
+  await page.getByRole('link', { name: '내 기록', exact: true }).click();
   await expect(page).toHaveURL(/\/me$/);
   await expect(page.locator('.record-title')).toHaveText('좁은 화면 기록');
   await expectNoSideScroll(page);
@@ -115,7 +116,7 @@ test.describe('390px 화면', () => {
     await expect(page.getByTestId('score')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await expectTouchTargets(page);
-    await page.getByRole('button', { name: '복사', exact: true }).click();
+    await page.getByRole('button', { name: '프롬프트 복사', exact: true }).click();
     await expect(page.getByRole('button', { name: '복사됨' })).toBeVisible();
     await expect(page.getByText('프롬프트를 복사했습니다.')).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/12-narrow-05-390.png`, fullPage: true });
