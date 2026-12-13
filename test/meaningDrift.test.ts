@@ -76,6 +76,32 @@ describe('의미 변경 의심: 부정 표현', () => {
     expect(NEGATION_RUDE_FLIPS.filter((pair) => polarityChanges(pair).length > 0)).toHaveLength(5);
     expect(polarityChanges(NEGATION_RUDE_FLIPS[0])).toEqual([{ kind: '부정', original: '1곳 → 2곳' }]);
   });
+
+  it('없어지다·못된 말·못할 짓처럼 뜻이 같은 꼴은 부정으로 오탐하지 않는다', () => {
+    expect(detectMeaningLoss('회의 자료가 없어졌다.', '회의 자료가 사라졌다.')).toEqual([]);
+    expect(detectMeaningLoss('그는 회의에서 못된 말을 했다.', '그는 회의에서 거친 말을 했다.')).toEqual([]);
+    expect(detectMeaningLoss('그는 못된 짓을 저질렀다.', '그는 거친 짓을 저질렀다.')).toEqual([]);
+    expect(detectMeaningLoss('그는 못할 짓을 저질렀다.', '그는 나쁜 짓을 저질렀다.')).toEqual([]);
+    expect(detectMeaningLoss('그는 못지않게 열심히 준비했다.', '그는 열심히 준비했다.')).toEqual([]);
+  });
+
+  it('쓰지 못했다·없애지 않았다처럼 어미가 통째로 바뀐 부정 뒤집힘도 짚는다', () => {
+    expect(detectMeaningLoss('그녀는 글을 쓰지 못했다.', '그녀는 글을 썼다.')).toEqual([
+      { kind: '부정', original: '1곳 → 0곳' },
+    ]);
+    expect(detectMeaningLoss('그녀는 글을 쓰지 않았다.', '그녀는 글을 썼다.')).toEqual([
+      { kind: '부정', original: '1곳 → 0곳' },
+    ]);
+    expect(detectMeaningLoss('그는 자료를 없앴다.', '그는 자료를 없애지 않았다.')).toEqual([
+      { kind: '부정', original: '0곳 → 1곳' },
+    ]);
+    expect(detectMeaningLoss('그는 자료를 없애지 않았다.', '그는 자료를 없앴다.')).toEqual([
+      { kind: '부정', original: '1곳 → 0곳' },
+    ]);
+    expect(detectMeaningLoss('그는 기회를 잃지 않았다.', '그는 기회를 잃었다.')).toEqual([
+      { kind: '부정', original: '1곳 → 0곳' },
+    ]);
+  });
 });
 
 describe('의미 변경 의심: 반대말', () => {
@@ -166,6 +192,30 @@ describe('의미 변경 의심: 반대말', () => {
     expect(detectMeaningLoss('지난해 판매는 12% 늘었다.', '올해 재고는 12% 줄었다.')).toEqual([]);
     expect(detectMeaningLoss('비용은 크게 줄었다. 품질은 좋아졌다.', '비용은 크게 줄었다. 품질은 나빠졌다.')).toEqual([
       { kind: '부정', original: '좋아졌다 → 나빠졌다' },
+    ]);
+  });
+
+  it('남았다가 사라진 표본을 짚고 같은 방향 표본은 짚지 않는다', () => {
+    expect(antonymChanges({ before: '자료가 남았다.', after: '자료가 사라졌다.' })).toEqual([
+      { kind: '부정', original: '남았다 → 사라졌다' },
+    ]);
+    expect(antonymChanges({ before: '불이 켜져 남았다.', after: '불이 꺼져 사라졌다.' })).toEqual([
+      { kind: '부정', original: '남았다 → 사라졌다' },
+    ]);
+    expect(antonymChanges({ before: '회의 자료가 없어졌다.', after: '회의 자료가 사라졌다.' })).toEqual([]);
+    expect(detectMeaningLoss('자료는 그대로 남아 있다.', '자료는 그대로 남아 있다.')).toEqual([]);
+  });
+
+  it('잃었다가 얻은 표본을 짚고 남았다→잃었다 표기는 그대로 둔다', () => {
+    expect(antonymChanges({ before: '그는 기회를 잃었다.', after: '그는 기회를 얻었다.' })).toEqual([
+      { kind: '부정', original: '잃었다 → 얻었다' },
+    ]);
+    expect(antonymChanges({ before: '그는 기회를 얻었다.', after: '그는 기회를 잃었다.' })).toEqual([
+      { kind: '부정', original: '얻었다 → 잃었다' },
+    ]);
+    expect(antonymChanges({ before: '그는 기회를 잃었다.', after: '그는 기회를 잃었다.' })).toEqual([]);
+    expect(antonymChanges({ before: '자료가 남았다.', after: '자료가 잃었다.' })).toEqual([
+      { kind: '부정', original: '남았다 → 사라졌다' },
     ]);
   });
 });
