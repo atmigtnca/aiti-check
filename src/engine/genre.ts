@@ -84,7 +84,7 @@ export class PaperKit implements GenreKit {
   createThresholds(): Thresholds {
     return {
       ...BASE_THRESHOLDS,
-      patternMinCount: { 'A-3': 4, 'I-3': 4, 'D-1': 2, 'E-4': 3 },
+      patternMinCount: { 'A-3': 4, 'I-3': 4, 'D-1': 2, 'D-2': 2, 'E-4': 3 },
       patternFirstHitSkip: { 'C-11': 1 },
       patternSeverityStepDown: { 'C-11': 2 },
       sameEndingRun: 8,
