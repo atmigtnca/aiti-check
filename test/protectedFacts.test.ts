@@ -53,6 +53,20 @@ describe('프롬프트가 지킬 사실 뽑기', () => {
     expect(facts.numbers).toEqual(['12%']);
   });
 
+  it('한글로 쓴 곱과 비율과 돈과 인원을 수치 하나로 묶는다', () => {
+    expect(protectedFacts('직원 수가 두 배로 늘었고 매출은 절반으로 줄었다.').numbers).toEqual(['두 배', '절반']);
+    expect(protectedFacts('예산은 삼백만 원이고 점수는 십 퍼센트 올랐다.').numbers).toEqual(['삼백만 원', '십 퍼센트']);
+    expect(protectedFacts('두 사람이 한 번 더 왔고 백만 명이 시청했다.').numbers).toEqual(['두 사람', '한 번', '백만 명']);
+  });
+
+  it('범위와 분수는 조각내지 않고 수치 하나로 남긴다', () => {
+    expect(protectedFacts('범위는 3~5개이고 비율은 1/2이며 3분의 1이 남았다.').numbers).toEqual(['3~5개', '1/2', '3분의 1']);
+  });
+
+  it('이번 주와 일주일과 일상은 한글 수치로 세지 않는다', () => {
+    expect(protectedFacts('이번 주 일상 이야기다. 일주일 뒤에 본다.').numbers).toEqual([]);
+  });
+
   it('지킬 사실이 없는 글에는 빈 줄을 만들지 않는다', () => {
     expect(protectedFacts('오늘은 비가 온다.')).toEqual({ numbers: [], quotes: [], terms: [] });
     expect(protectedFactLines('오늘은 비가 온다.')).toEqual([]);
@@ -70,6 +84,12 @@ describe('프롬프트에 지킬 사실 넣기', () => {
 
   it('출력 전 확인에 적어 둔 표기를 남겼는지 묻는다', () => {
     expect(prompt).toContain('- 위에 적은 수치·날짜·인용·영문 표기를 원문 그대로 남겼는가');
+  });
+
+  it('한글로 쓴 수치도 지킬 것 목록과 출력 전 확인에 들어간다', () => {
+    const spelled = rewritePrompt(analyze('지난해 매출은 삼백만 원이었고 직원 수는 두 배로 늘었다. 결론적으로 효과적입니다.', '보고서'));
+    expect(spelled).toContain('- 원문의 수치·날짜: 삼백만 원, 두 배');
+    expect(spelled).toContain('- 위에 적은 수치·날짜·인용·영문 표기를 원문 그대로 남겼는가');
   });
 
   it('지킬 사실이 없는 글에는 수치·인용 줄과 확인 줄을 넣지 않는다', () => {
