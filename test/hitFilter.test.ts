@@ -25,7 +25,7 @@ function entry(ruleId: string, level: 'priority' | 'conditional', ignored = fals
     prescription: '고친다.',
     ...(level === 'priority' ? { tier: 'change' as const } : { tier: 'conditional' as const }),
   };
-  return { sentence, span, key: `${ruleId}:${span.start}:${span.end}`, ignored };
+  return { sentence, sentenceText: `${sentence}번째 문장이다.`, span, key: `${ruleId}:${span.start}:${span.end}`, ignored };
 }
 
 const MIXED = '이 문제에 있어 중요하다. 기업은 인력 부족이라는 도전을 해결해야 한다.';
@@ -40,6 +40,8 @@ describe('걸린 항목 거르개', () => {
     );
     expect(entries[0].ignored).toBe(true);
     expect(entries[1].ignored).toBe(false);
+    expect(entries[0].sentenceText).toBe('이 문제에 있어 중요하다.');
+    expect(entries[1].sentenceText).toBe('기업은 인력 부족이라는 도전을 해결해야 한다.');
   });
 
   it('어휘 조건부와 가벼운 패턴은 조건부, 우선 어휘와 무거운 패턴은 우선으로 나눈다', () => {

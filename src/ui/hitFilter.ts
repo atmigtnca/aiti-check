@@ -7,6 +7,7 @@ export type LevelChoice = 'all' | HitLevel;
 
 export interface HitEntry {
   readonly sentence: number;
+  readonly sentenceText: string;
   readonly span: Span;
   readonly key: string;
   readonly ignored: boolean;
@@ -31,7 +32,7 @@ export function collectHits(result: AnalysisResult, ignored: ReadonlySet<string>
   return result.doc.sentences().flatMap((sentence) =>
     sentence.spans().map((span) => {
       const key = spanKey(span);
-      return { sentence: sentence.index, span, key, ignored: ignored.has(key) };
+      return { sentence: sentence.index, sentenceText: sentence.text, span, key, ignored: ignored.has(key) };
     }),
   );
 }
