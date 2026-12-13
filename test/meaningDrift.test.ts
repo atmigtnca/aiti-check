@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { compare, detectMeaningLoss } from '../src/compare/compare';
-import { ANTONYM_FAR_SHIFTED, ANTONYM_FLIPS, ANTONYM_KEPT, ANTONYM_SHADOWED, ANTONYM_SHIFTED, ANTONYM_SIZE_FLIPS, ANTONYM_SIZE_KEPT, FAR_SHIFTED_KEPT, MEANING_KEPT, MULTI_POLARITY_FLIPS, MULTI_POLARITY_KEPT, POLARITY_FLIPS, POLARITY_SHIFTED, SHIFTED_KEPT } from './meaningCorpus';
+import { ANTONYM_FARTHER_SHIFTED, ANTONYM_FAR_SHIFTED, ANTONYM_FLIPS, ANTONYM_KEPT, ANTONYM_SHADOWED, ANTONYM_SHIFTED, ANTONYM_SIZE_FLIPS, ANTONYM_SIZE_KEPT, FARTHER_SHIFTED_KEPT, FAR_SHIFTED_KEPT, MEANING_KEPT, MULTI_POLARITY_FLIPS, MULTI_POLARITY_KEPT, POLARITY_FLIPS, POLARITY_SHIFTED, SHIFTED_KEPT } from './meaningCorpus';
 
 function polarityChanges(pair: { before: string; after: string }) {
   return detectMeaningLoss(pair.before, pair.after).filter((change) => change.kind === '부정');
@@ -125,6 +125,12 @@ describe('의미 변경 의심: 자리가 밀린 문장', () => {
   it('자리가 열 문장 밀려도 반대말 뒤집힘을 짚는다', () => {
     expect(ANTONYM_FAR_SHIFTED.filter((pair) => antonymChanges(pair).length > 0)).toHaveLength(6);
     expect(antonymChanges(ANTONYM_FAR_SHIFTED[0])).toEqual([{ kind: '부정', original: '늘었다 → 줄었다' }]);
+  });
+
+  it('자리가 스물네 문장 밀려도 반대말 뒤집힘을 짚고 뜻이 같은 표본은 짚지 않는다', () => {
+    expect(ANTONYM_FARTHER_SHIFTED.filter((pair) => antonymChanges(pair).length > 0)).toHaveLength(6);
+    expect(antonymChanges(ANTONYM_FARTHER_SHIFTED[0])).toEqual([{ kind: '부정', original: '늘었다 → 줄었다' }]);
+    expect(FARTHER_SHIFTED_KEPT.filter((pair) => polarityChanges(pair).length > 0)).toHaveLength(0);
   });
 
   it('멀리 밀린 자리에서 뜻이 그대로인 표본 6쌍은 짚지 않는다', () => {

@@ -166,6 +166,19 @@ describe('숫자·인용 문장 짝은 닮은 문장에만 붙인다', () => {
     }
   });
 
+  it('긴 글에서 문장이 멀리 옮겨져도 숫자 변경의 짝을 찾는다', () => {
+    const filler = Array.from({ length: 60 }, (_, i) => `안건 ${i + 1}번 자료를 검토했다.`);
+    const head = '매출은 30% 늘었다.';
+    const tail = '매출은 40% 늘었다.';
+    const changes = compare([head, ...filler].join(' '), [...filler, tail].join(' ')).meaningChanges;
+    expect(changes).toContainEqual({
+      kind: '숫자',
+      original: '30',
+      sentence: { index: 1, before: head, after: tail },
+    });
+    expect(changes.filter((change) => change.kind === '부정')).toEqual([]);
+  });
+
   it('숫자만 바뀐 짧은 문장도 제 짝을 그대로 보여 준다', () => {
     const c = compare('값은 3개다.', '값은 5개다.');
     expect(c.meaningChanges).toEqual([

@@ -117,6 +117,26 @@ export const FAR_SHIFTED_KEPT: MeaningPair[] = [
   { before: '직원 만족도가 눈에 띄게 향상됐다.', after: `${FAR_FILLERS} 직원 만족도는 눈에 띄게 향상됐다.` },
 ];
 
+const FARTHER_FILLERS = Array.from({ length: 24 }, (_, i) => `안건 ${i + 1}번 자료를 검토했다.`).join(' ');
+
+export const ANTONYM_FARTHER_SHIFTED: MeaningPair[] = [
+  { before: '판매량은 크게 늘었다.', after: `${FARTHER_FILLERS} 판매량은 크게 줄었다.` },
+  { before: '이 시스템의 처리 속도는 빠르다.', after: `${FARTHER_FILLERS} 이 시스템의 처리 속도는 느리다.` },
+  { before: '신제품의 가격은 예상보다 높았다.', after: `${FARTHER_FILLERS} 신제품의 가격은 예상보다 낮았다.` },
+  { before: '시간이 지나면서 상황은 좋아졌다.', after: `${FARTHER_FILLERS} 시간이 지나면서 상황은 나빠졌다.` },
+  { before: '시장 규모는 꾸준히 커졌다.', after: `${FARTHER_FILLERS} 시장 규모는 꾸준히 작아졌다.` },
+  { before: '직원 만족도가 눈에 띄게 향상됐다.', after: `${FARTHER_FILLERS} 직원 만족도가 눈에 띄게 악화됐다.` },
+];
+
+export const FARTHER_SHIFTED_KEPT: MeaningPair[] = [
+  { before: '판매량은 크게 늘었다.', after: `${FARTHER_FILLERS} 매출은 크게 늘었다.` },
+  { before: '이 시스템의 처리 속도는 빠르다.', after: `${FARTHER_FILLERS} 이 도구의 처리 속도는 빠르다.` },
+  { before: '신제품의 가격은 예상보다 높았다.', after: `${FARTHER_FILLERS} 신제품 가격은 예상보다 높다.` },
+  { before: '시간이 지나면서 상황은 좋아졌다.', after: `${FARTHER_FILLERS} 시간이 흐르면서 상황은 좋아졌다.` },
+  { before: '시장 규모는 꾸준히 커졌다.', after: `${FARTHER_FILLERS} 시장 크기는 꾸준히 커졌다.` },
+  { before: '직원 만족도가 눈에 띄게 향상됐다.', after: `${FARTHER_FILLERS} 직원 만족도는 눈에 띄게 향상됐다.` },
+];
+
 export const ANTONYM_SHADOWED: MeaningPair[] = [
   { before: '매출이 30% 늘었다.', after: '매출이 30% 줄었다. 매출이 30% 늘었다.' },
   { before: '이 시스템의 처리 속도는 빠르다.', after: '이 시스템은 느리다. 이 시스템의 처리 속도는 빠르다.' },
