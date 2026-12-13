@@ -76,12 +76,12 @@ describe('인용과 목록 표시를 오해하지 않는다', () => {
 });
 
 describe('짧은 AI 상투 문장 표본', () => {
-  it('여섯 편 가운데 다섯 편을 짚는다', () => {
+  it('여섯 편을 모두 짚는다', () => {
     const found = AI_FORMULA_PROSE.filter((text) => {
       const result = analyze(text);
       return result.spans.length > 0 || result.warnings.length > 0;
     });
-    expect(found).toHaveLength(5);
+    expect(found).toHaveLength(6);
   });
 
   it('본 글 예고와 영향 전망 상투어를 각각 짚는다', () => {
