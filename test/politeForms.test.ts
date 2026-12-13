@@ -69,7 +69,7 @@ describe('합니다체 활용형 검사', () => {
 
   it('원문과 접힌 글에서 같은 구간이 걸려도 한 번만 센다', () => {
     const text = '이룰 수 있습니다. 가질 수 있습니다. 줄 수 있습니다. 볼 수 있습니다.';
-    const spans = analyze(text).spans.filter((span) => span.ruleId === 'A-10');
+    const spans = analyze(text, '보고서').spans.filter((span) => span.ruleId === 'A-10');
     expect(spans).toHaveLength(4);
   });
 
@@ -110,7 +110,7 @@ describe('합니다체 활용형 검사', () => {
 
   it('할 수 있어요가 네 번이면 가능형 남발로 짚는다', () => {
     const text = '시간을 줄일 수 있어요. 볼 수 있어요. 갈 수 있어요. 남을 수 있어요.';
-    const spans = analyze(text).spans.filter((span) => span.ruleId === 'A-10');
+    const spans = analyze(text, '보고서').spans.filter((span) => span.ruleId === 'A-10');
     expect(spans).toHaveLength(4);
     expect(spans[0]?.text).toBe('줄일 수 있어요');
   });
@@ -136,7 +136,7 @@ describe('합니다체 활용형 검사', () => {
 
   it('할 수 있네요와 있죠가 네 번이면 가능형 남발로 짚는다', () => {
     const text = '시간을 줄일 수 있네요. 볼 수 있죠. 갈 수 있네요. 남을 수 있죠.';
-    const spans = analyze(text).spans.filter((span) => span.ruleId === 'A-10');
+    const spans = analyze(text, '보고서').spans.filter((span) => span.ruleId === 'A-10');
     expect(spans).toHaveLength(4);
     expect(spans[0]?.text).toBe('줄일 수 있네요');
   });
