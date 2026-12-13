@@ -1,20 +1,26 @@
 import { describe, expect, it } from 'vitest';
+import { distinctSpans } from '../src/engine/overlaps';
 import { computeScore } from '../src/engine/score';
 import { IMPACT_LIMIT, PLAN_RULE_LIMIT, nextGradePlan, ruleScoreImpacts, scoreAfterFixing } from '../src/engine/scoreImpact';
 import type { Span } from '../src/engine/types';
 
 const bodyChars = 10;
 
-const span = (ruleId: string, weight: number): Span => ({
-  ruleId,
-  source: 'pattern',
-  name: `${ruleId} 이름`,
-  text: '가',
-  weight,
-  prescription: '',
-  start: 0,
-  end: 1,
-});
+let rangeStart = 0;
+
+const span = (ruleId: string, weight: number): Span => {
+  const start = (rangeStart += 2);
+  return {
+    ruleId,
+    source: 'pattern',
+    name: `${ruleId} 이름`,
+    text: '가',
+    weight,
+    prescription: '',
+    start,
+    end: start + 1,
+  };
+};
 
 describe('규칙별 감점 기여', () => {
   it('규칙마다 걸린 횟수와 감점을 합하고 그 규칙만 고친 점수를 낸다', () => {
@@ -68,7 +74,7 @@ describe('규칙별 감점 기여', () => {
 });
 
 describe('다음 등급까지 고칠 곳', () => {
-  const planOf = (spans: Span[], chars = 100) => nextGradePlan({ spans, bodyChars: chars, score: computeScore(spans, chars) });
+  const planOf = (spans: Span[], chars = 100) => nextGradePlan({ spans, bodyChars: chars, score: computeScore(distinctSpans(spans), chars) });
 
   it('가중치가 큰 지적부터 세어 가장 적은 수로 다음 등급에 닿는 조합을 낸다', () => {
     const spans = [span('A-1', 3), span('B-2', 3), span('C-3', 1)];

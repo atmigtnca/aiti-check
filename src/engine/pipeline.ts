@@ -8,6 +8,7 @@ import { RuleDetector } from './detectors/ruleDetector';
 import { type GenreKit, genreKit } from './genre';
 import { sanitize } from './hygiene';
 import { intersectHidden } from './markdown';
+import { distinctSpans } from './overlaps';
 import { ALL_PATTERNS } from './rules/allPatterns';
 import { loadLexiconRules } from './rules/lexiconAdapter';
 import { type Score, computeScore } from './score';
@@ -183,7 +184,7 @@ export function analyze(
     doc,
     spans: ctx.spans,
     warnings: ctx.warnings,
-    score: computeScore(ctx.spans, bodyChars),
+    score: computeScore(distinctSpans(ctx.spans), bodyChars),
     bodyChars,
     hasMarkup: doc.hasMarkup,
   };
