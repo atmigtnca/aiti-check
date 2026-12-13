@@ -152,17 +152,29 @@ export function describeRoundTrend(trend: RoundTrend): string {
 export interface RoundRemaining {
   hitCount: number;
   ruleIds: string[];
+  warningCount: number;
+  warningIds: string[];
 }
 
-export function roundRemaining(text: string, genre: Genre, rules: readonly Rule[] = [], limit = 3): RoundRemaining {
-  const spans = analyze(text, genre, undefined, rules).spans;
-  const counts = new Map<string, number>();
-  for (const span of spans) counts.set(span.ruleId, (counts.get(span.ruleId) ?? 0) + 1);
-  const ruleIds = [...counts.entries()]
+function topIds(counts: ReadonlyMap<string, number>, limit: number): string[] {
+  return [...counts.entries()]
     .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))
     .slice(0, limit)
     .map(([id]) => id);
-  return { hitCount: spans.length, ruleIds };
+}
+
+export function roundRemaining(text: string, genre: Genre, rules: readonly Rule[] = [], limit = 3): RoundRemaining {
+  const result = analyze(text, genre, undefined, rules);
+  const counts = new Map<string, number>();
+  for (const span of result.spans) counts.set(span.ruleId, (counts.get(span.ruleId) ?? 0) + 1);
+  const warningCounts = new Map<string, number>();
+  for (const warning of result.warnings) warningCounts.set(warning.id, (warningCounts.get(warning.id) ?? 0) + 1);
+  return {
+    hitCount: result.spans.length + result.warnings.length,
+    ruleIds: topIds(counts, limit),
+    warningCount: result.warnings.length,
+    warningIds: topIds(warningCounts, limit),
+  };
 }
 
 export function formatRate(rate: number, estimated: boolean): string {
