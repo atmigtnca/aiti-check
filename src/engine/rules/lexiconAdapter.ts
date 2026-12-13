@@ -1,5 +1,5 @@
 import lexicon from '../../../third_party/im-not-ai/lexicon.json';
-import type { Genre, LexiconTier, MatchRange, Rule } from '../types';
+import { GENRES, type Genre, type LexiconTier, type MatchRange, type Rule } from '../types';
 import { literalFilter, mayMatch } from './literalPrefilter';
 import { compileRegexWithUnicodeFallback } from './regex';
 
@@ -97,8 +97,68 @@ function findRangesAcrossChunks(rx: RegExp, text: string): MatchRange[] {
   return [...found.values()].sort((a, b) => a.start - b.start || b.end - a.end);
 }
 
-export const lexiconEntries = (lexicon as { entries: LexiconEntry[] }).entries;
+const LEXICON_TIERS: readonly string[] = ['change', 'conditional'];
 
-export function loadLexiconRules(entries: LexiconEntry[] = lexiconEntries): Rule[] {
-  return entries.map((e) => new LexiconRuleAdapter(e).toRule());
+function isStringRecord(value: unknown): value is Record<string, string> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.values(value).every((item) => typeof item === 'string')
+  );
+}
+
+function compileChecked(id: string, field: string, source: string): void {
+  try {
+    compileRegexWithUnicodeFallback(source, 'g');
+  } catch {
+    throw new Error(`lexicon 항목 ${id}의 ${field} 정규식이 잘못됐다`);
+  }
+}
+
+export function validateLexiconEntry(raw: unknown): LexiconEntry {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    throw new Error('lexicon 항목이 객체가 아니다');
+  }
+  const entry = raw as Record<string, unknown>;
+  const id = typeof entry.id === 'string' && entry.id !== '' ? entry.id : '(id 없음)';
+  const fail = (field: string): never => {
+    throw new Error(`lexicon 항목 ${id}의 ${field}가 잘못됐다`);
+  };
+  if (typeof entry.id !== 'string' || entry.id === '') fail('id');
+  if (typeof entry.headword !== 'string' || entry.headword === '') fail('headword');
+  if (typeof entry.tier !== 'string' || !LEXICON_TIERS.includes(entry.tier)) fail('tier');
+  if (typeof entry.regex !== 'string' || entry.regex === '') fail('regex');
+  compileChecked(id, 'regex', entry.regex as string);
+  if (entry.regex_exclude !== null && typeof entry.regex_exclude !== 'string') fail('regex_exclude');
+  if (typeof entry.regex_exclude === 'string') {
+    if (entry.regex_exclude === '') fail('regex_exclude');
+    compileChecked(id, 'regex_exclude', entry.regex_exclude);
+  }
+  if (!isStringRecord(entry.change_when)) fail('change_when');
+  if (!isStringRecord(entry.keep_when)) fail('keep_when');
+  if (!isStringRecord(entry.how)) fail('how');
+  if (
+    !Array.isArray(entry.skip_genres) ||
+    entry.skip_genres.some((genre) => typeof genre !== 'string' || !(GENRES as readonly string[]).includes(genre))
+  ) {
+    fail('skip_genres');
+  }
+  if (typeof entry.restore !== 'boolean') fail('restore');
+  if (typeof entry.test_positive !== 'string' || entry.test_positive === '') fail('test_positive');
+  if (entry.test_negative !== null && typeof entry.test_negative !== 'string') fail('test_negative');
+  return entry as unknown as LexiconEntry;
+}
+
+export function parseLexiconEntries(raw: unknown): LexiconEntry[] {
+  if (typeof raw !== 'object' || raw === null || !('entries' in raw) || !Array.isArray(raw.entries)) {
+    throw new Error('lexicon entries가 배열이 아니다');
+  }
+  return raw.entries.map((entry: unknown) => validateLexiconEntry(entry));
+}
+
+export const lexiconEntries: LexiconEntry[] = parseLexiconEntries(lexicon);
+
+export function loadLexiconRules(entries: readonly unknown[] = lexiconEntries): Rule[] {
+  return entries.map((e) => new LexiconRuleAdapter(validateLexiconEntry(e)).toRule());
 }
