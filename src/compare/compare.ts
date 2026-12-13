@@ -158,12 +158,12 @@ function speechLevelOf(text: string): '존댓말' | '반말' | '섞임' {
     if (HONORIFIC_ENDING.test(body)) honorific++;
     else if (PLAIN_ENDING.test(body)) plain++;
   }
-  if (honorific >= 2 && plain === 0) return '존댓말';
-  if (plain >= 2 && honorific === 0) return '반말';
+  if (honorific >= 1 && plain === 0) return '존댓말';
+  if (plain >= 1 && honorific === 0) return '반말';
   return '섞임';
 }
 
-const NEGATION_CUE = /않|못|아니|없/g;
+const NEGATION_CUE = /않|못(?!\s*지\s*않|생)|아니|없(?!애|앴|앤)/g;
 
 function negationCueCount(text: string): number {
   return (text.replace(QUOTED, ' ').match(NEGATION_CUE) ?? []).length;
