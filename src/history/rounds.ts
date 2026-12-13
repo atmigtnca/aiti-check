@@ -46,7 +46,16 @@ export function normalizeRoundDraft(draft: RoundDraft): RoundDraft {
     throw new RoundValidationError(`고친 글은 ${ROUND_TEXT_LABEL}자까지 저장할 수 있습니다.`);
   }
   if (!CHANGE_LEVELS.includes(draft.changeLevel)) throw new RoundValidationError('판정이 올바르지 않습니다.');
-  return { ...draft, text };
+  return {
+    text,
+    beforeScore: asNumber(draft.beforeScore),
+    afterScore: asNumber(draft.afterScore),
+    scoreDelta: asNumber(draft.scoreDelta),
+    changeRate: Math.min(1, Math.max(0, asNumber(draft.changeRate))),
+    changeRateEstimated: draft.changeRateEstimated === true,
+    changeLevel: draft.changeLevel,
+    improved: draft.improved === true,
+  };
 }
 
 export function roundImproved(comparison: Comparison): boolean {
@@ -158,9 +167,10 @@ export interface RoundRemaining {
 }
 
 function topIds(counts: ReadonlyMap<string, number>, limit: number): string[] {
+  const bounded = Number.isNaN(limit) ? 0 : Math.max(0, Math.floor(limit));
   return [...counts.entries()]
     .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))
-    .slice(0, limit)
+    .slice(0, bounded)
     .map(([id]) => id);
 }
 
