@@ -16,9 +16,13 @@ const CLOSER_FORMULAS: readonly RegExp[] = [
   /도움이\s?되셨다면[^.!?\n]{0,30}?(?:공감|댓글|구독|좋아요)/,
   /이상으로[^.!?\n]{0,40}?(?:마치겠|마무리하겠|마무리짓겠|끝내겠|마칩니다)/,
   /(?:다음|내일)\s?(?:글|포스팅|시간|편)에서\s?(?:만나요|만나겠|뵙겠|뵐게|이어가겠|이어가요)/,
+  /(?:독자|여러분)(?:의|에게)?\s?몫/,
+  /(?:선택|결정|답)(?:은|이|을)\s?(?:독자|여러분|읽는\s?이)[^.!?\n]{0,24}?(?:몫|맡|달려)/,
 ];
 
 const ROADMAP_FORMULA = /먼저[^.!?\n]{0,80}?(?:다음으로|다음은)[^.!?\n]{0,80}?(?:마지막으로|마지막은)[^.!?\n]{0,40}?(?:하겠습니다|하고자\s?합니다|드리겠습니다)/;
+const INTEREST_OPENER = /^흥미로운\s?(?:점|것)은/;
+const IMPLICATION_TAIL = /(?:이는|이것은|이\s?결과는|이\s?점에서)[^.!?\n]{0,60}?(?:시사|보여주|보여줍|말해주|말해줍|드러내)/;
 const QUESTION_WORD = /(?:무엇|어떻게|어떤|어떨|왜|무슨)/;
 const QUESTION_TAIL = /(?:까요|가요|나요|일지\s?알아보)/;
 const STRATEGY_WORD = /(?:방법|기준|원칙|전략|습관|방식|차이|핵심|자세|점검|요소|역할|의미|실천|활용|접근|해법|비결|선택|중요|과제|문제|방향|목표|메시지)/;
@@ -39,20 +43,25 @@ export class MetaDiscourseDetector implements Detector {
     const proseIndex = new Map(prose.map((sentence, index) => [sentence, index] as const));
     const first = paragraphs.find((paragraph) => paragraph.sentences.some((sentence) => sentence.visible !== ''));
     const last = [...paragraphs].reverse().find((paragraph) => paragraph.sentences.some((sentence) => sentence.visible !== ''));
-    const openerSentences = first
-      ? first.sentences.filter(
-          (sentence) =>
-            OPENER_FORMULAS.some((formula) => formula.test(sentence.visible)) ||
-            (ctx.genre === '일반' && ROADMAP_FORMULA.test(sentence.visible)),
-        )
-      : [];
+    const firstSentences = first ? first.sentences.filter((sentence) => sentence.visible !== '') : [];
+    const isInterestImplication = (index: number): boolean =>
+      ctx.genre === '일반' &&
+      INTEREST_OPENER.test(firstSentences[index].visible) &&
+      (IMPLICATION_TAIL.test(firstSentences[index].visible) ||
+        firstSentences.slice(index + 1, index + 3).some((sentence) => IMPLICATION_TAIL.test(sentence.visible)));
+    const openerSentences = firstSentences.filter(
+      (sentence, index) =>
+        OPENER_FORMULAS.some((formula) => formula.test(sentence.visible)) ||
+        (ctx.genre === '일반' && ROADMAP_FORMULA.test(sentence.visible)) ||
+        isInterestImplication(index),
+    );
     if (openerSentences.length > 0) {
       const openers = openerSentences.map((sentence) => proseIndex.get(sentence)! + 1);
       warnings.push({
         id: 'M-META-OPEN',
         name: '글 도입 인사말·예고',
         value: openers.length,
-        message: `도입 인사말이나 예고가 ${openers.length}문장 있습니다. 걸린 문장: ${describeSentenceNumbers(openers)}. "오늘은 ~ 알아보겠습니다" 같은 문장을 지우고 첫 내용부터 시작합니다.`,
+        message: `도입 인사말이나 예고가 ${openers.length}문장 있습니다. 걸린 문장: ${describeSentenceNumbers(openers)}. "오늘은 ~ 알아보겠습니다", "흥미로운 점은 ~ 입니다. 이는 ~ 시사합니다" 같은 문장을 지우고 첫 내용부터 시작합니다.`,
         sentenceRange: sentenceRangeOf(openers),
       });
     }
@@ -65,7 +74,7 @@ export class MetaDiscourseDetector implements Detector {
         id: 'M-META-CLOSE',
         name: '글 마무리 인사·댓글 부탁',
         value: closers.length,
-        message: `마무리 인사나 댓글 부탁이 ${closers.length}문장 있습니다. 걸린 문장: ${describeSentenceNumbers(closers)}. "지금까지 ~ 알아보았습니다" 같은 문장을 지우고 마지막 내용 문장으로 끝냅니다.`,
+        message: `마무리 인사나 댓글 부탁이 ${closers.length}문장 있습니다. 걸린 문장: ${describeSentenceNumbers(closers)}. "지금까지 ~ 알아보았습니다", "선택은 독자의 몫으로 남습니다" 같은 문장을 지우고 마지막 내용 문장으로 끝냅니다.`,
         sentenceRange: sentenceRangeOf(closers),
       });
     }
