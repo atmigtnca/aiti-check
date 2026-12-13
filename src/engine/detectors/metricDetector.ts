@@ -1,5 +1,6 @@
 import type { ParagraphNode, SentenceNode } from '../document';
 import { sameEndingRunFor } from '../genre';
+import { WEIGHTS } from '../score';
 import { describeSentenceNumbers, sentenceRangeOf } from '../sentenceRange';
 import type { DocumentWarning, Span } from '../types';
 import type { DetectContext, Detector, DetectorOutput } from './detector';
@@ -23,8 +24,7 @@ const SHORT_PARAGRAPH_MIN_PARAGRAPHS = 4;
 const UNIFORM_SCORE_MIN_SENTENCES = 5;
 const UNIFORM_SCORE_MAX_CV = 0.4;
 const UNIFORM_SCORE_MIN_TYPE_TOKEN_RATIO = 0.85;
-const UNIFORM_SCORE_SEVERITY = 'S2' as const;
-const UNIFORM_SCORE_WEIGHT = 2;
+const UNIFORM_SCORE_HIGH_TYPE_TOKEN_RATIO = 0.9;
 const UNIFORM_SCORE_PRESCRIPTION = '문장 길이를 섞습니다. 짧게 끊을 문장과 정보를 붙여 늘릴 문장을 고릅니다.';
 
 export class MetricDetector implements Detector {
@@ -95,6 +95,7 @@ export class MetricDetector implements Detector {
       const words = text.match(/[가-힣]+/g) ?? [];
       const typeTokenRatio = words.length === 0 ? 0 : new Set(words).size / words.length;
       if (cv < UNIFORM_SCORE_MAX_CV && typeTokenRatio > UNIFORM_SCORE_MIN_TYPE_TOKEN_RATIO) {
+        const highTier = typeTokenRatio > UNIFORM_SCORE_HIGH_TYPE_TOKEN_RATIO;
         const representative = prose[lens.reduce((best, len, index) => (Math.abs(len - mean) < Math.abs(lens[best] - mean) ? index : best), 0)];
         let start = representative.start;
         let end = representative.end;
@@ -108,8 +109,8 @@ export class MetricDetector implements Detector {
             start,
             end,
             text: ctx.doc.text.slice(start, end),
-            severity: UNIFORM_SCORE_SEVERITY,
-            weight: UNIFORM_SCORE_WEIGHT,
+            severity: highTier ? 'S2' : 'S3',
+            weight: highTier ? WEIGHTS.S2 : WEIGHTS.S3,
             prescription: UNIFORM_SCORE_PRESCRIPTION,
           });
         }
