@@ -231,7 +231,7 @@ const ANTONYM_SIMILARITY = 0.5;
 const ANTONYM_MIN_GRAMS = 4;
 const SHIFT_SIMILARITY = 0.7;
 const SHIFT_EVIDENCE_SIMILARITY = 0.4;
-const SHIFT_WINDOW = 8;
+const SHIFT_WINDOW = 16;
 
 function containmentOf(left: Set<string>, right: Set<string>): number {
   const shorter = Math.min(left.size, right.size);
