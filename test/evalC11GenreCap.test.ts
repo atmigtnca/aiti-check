@@ -17,17 +17,21 @@ describe('일반·메일 연결어미 쉼표 심각도 상한', () => {
     expect(hits.every((s) => s.weight === 2)).toBe(true);
   });
 
-  it('메일에서는 여덟 번이어도 첫 적중을 빼고 일곱 번을 S2로 센다', () => {
+  it('메일에서는 여덟 번이어도 첫 세 적중을 빼고 다섯 번을 S2로 센다', () => {
     const hits = c11('메일', EIGHT);
-    expect(hits).toHaveLength(7);
+    expect(hits).toHaveLength(5);
     expect(hits.every((s) => s.severity === 'S2')).toBe(true);
     expect(hits.every((s) => s.weight === 2)).toBe(true);
   });
 
-  it('일반과 메일에서는 세 번이면 종전대로 S2로 센다', () => {
-    for (const genre of ['일반', '메일'] as const) {
-      expect(c11(genre, THREE).every((s) => s.severity === 'S2')).toBe(true);
-    }
+  it('일반에서는 세 번이면 종전대로 S2로 센다', () => {
+    expect(c11('일반', THREE).every((s) => s.severity === 'S2')).toBe(true);
+  });
+
+  it('메일에서는 여섯 번이면 첫 세 적중을 빼고 세 번을 S2로 센다', () => {
+    const hits = c11('메일', SIX);
+    expect(hits).toHaveLength(3);
+    expect(hits.every((s) => s.severity === 'S2')).toBe(true);
   });
 
   it('보고서에서는 여섯 번이면 S1으로 센다', () => {
