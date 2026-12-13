@@ -1,3 +1,4 @@
+import { distinctSpans } from './overlaps';
 import type { AnalysisResult } from './pipeline';
 import { spanKey } from '../prompt/promptBuilder';
 import type { Span } from './types';
@@ -28,30 +29,26 @@ export function prioritySentences(
   const bySentence = new Map<number, PrioritySentence>();
   const seenItems = new Set<string>();
   for (const sentence of result.doc.sentences()) {
-    for (const span of sentence.spans()) {
-      if (ignored.has(spanKey(span))) continue;
+    const live = sentence.spans().filter((span) => !ignored.has(spanKey(span)));
+    const places = distinctSpans(live);
+    if (places.length === 0) continue;
+    const rules: string[] = [];
+    for (const span of live) if (!rules.includes(span.ruleId)) rules.push(span.ruleId);
+    const items: PriorityItem[] = [];
+    for (const span of places) {
       const itemKey = `${sentence.index}:${span.ruleId}:${span.text}`;
-      const item = seenItems.has(itemKey)
-        ? null
-        : { expression: span.text, ruleId: span.ruleId, ruleName: span.name, prescription: span.prescription };
-      if (item) seenItems.add(itemKey);
-      const current = bySentence.get(sentence.index);
-      if (current) {
-        current.weight += span.weight;
-        current.hits += 1;
-        if (!current.rules.includes(span.ruleId)) current.rules.push(span.ruleId);
-        if (item) current.items.push(item);
-      } else {
-        bySentence.set(sentence.index, {
-          number: sentence.index,
-          weight: span.weight,
-          rules: [span.ruleId],
-          hits: 1,
-          text: sentence.text,
-          items: item ? [item] : [],
-        });
-      }
+      if (seenItems.has(itemKey)) continue;
+      seenItems.add(itemKey);
+      items.push({ expression: span.text, ruleId: span.ruleId, ruleName: span.name, prescription: span.prescription });
     }
+    bySentence.set(sentence.index, {
+      number: sentence.index,
+      weight: places.reduce((total, span) => total + span.weight, 0),
+      rules,
+      hits: places.length,
+      text: sentence.text,
+      items,
+    });
   }
   return [...bySentence.values()]
     .filter((sentence) => sentence.weight > 0)
