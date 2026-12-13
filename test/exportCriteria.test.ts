@@ -33,6 +33,39 @@ describe('내려받는 목록의 조건 줄', () => {
     expect(listCriteria({ query: '\n\t ', genre: '전체', grade: '전체', sort: 'newest' })).toBe('조건 없음 · 정렬 최신순');
   });
 
+  it('찾기에 든 큰따옴표는 조건 줄의 닫는 따옴표로 읽히지 않게 적는다', () => {
+    expect(listCriteria({ query: '가”나 “다', genre: '전체', grade: '전체', sort: 'newest' })).toBe(
+      '찾기 “가"나 "다” · 정렬 최신순',
+    );
+  });
+
+  it('보이지 않는 제로폭 문자만으로 된 찾기는 조건으로 세지 않고 낀 글자는 바로 잇는다', () => {
+    expect(listCriteria({ query: '\u200b\u00ad', genre: '전체', grade: '전체', sort: 'newest' })).toBe(
+      '조건 없음 · 정렬 최신순',
+    );
+    expect(listCriteria({ query: '가\u200b나', genre: '전체', grade: '전체', sort: 'newest' })).toBe(
+      '찾기 “가나” · 정렬 최신순',
+    );
+  });
+
+  it('긴 찾기를 자를 때 결합 문자와 이모지 묶음의 중간을 끊지 않는다', () => {
+    const combining = listCriteria({
+      query: `가${'é'.repeat(45)}`,
+      genre: '전체',
+      grade: '전체',
+      sort: 'newest',
+    });
+    expect(combining).toBe(`찾기 “가${'é'.repeat(39)}…” · 정렬 최신순`);
+    const family = '👨‍👩‍👧‍👦';
+    const emoji = listCriteria({
+      query: `가${family.repeat(45)}`,
+      genre: '전체',
+      grade: '전체',
+      sort: 'newest',
+    });
+    expect(emoji).toBe(`찾기 “가${family.repeat(39)}…” · 정렬 최신순`);
+  });
+
   it('긴 찾기의 잘린 자리 앞 공백도 접어 조건을 한 줄로 둔다', () => {
     const query = `${'가'.repeat(39)}  ${'나'.repeat(10)}`;
     const criteria = listCriteria({ query, genre: '전체', grade: '전체', sort: 'newest' });
