@@ -36,6 +36,26 @@ describe('기록 정렬', () => {
     expect(sortChecks(titled, 'title').map((r) => r.id)).toEqual(['z', 'y', 'x']);
   });
 
+  it('숫자가 아닌 점수·걸린 곳 수·만든 시각은 0으로 다듬어 끝으로 둔다', () => {
+    const broken = [
+      summary('a', '정상 글', 10, 100, 3),
+      summary('b', '깨진 글', Number.NaN, Number.NaN, Number.NaN),
+      summary('c', '낮은 글', 1, 900, 1),
+      summary('d', '무한 글', Number.POSITIVE_INFINITY, 800, Number.POSITIVE_INFINITY),
+    ];
+    expect(sortChecks(broken, 'score').map((r) => r.id)).toEqual(['a', 'c', 'd', 'b']);
+    expect(sortChecks(broken, 'hits').map((r) => r.id)).toEqual(['a', 'c', 'd', 'b']);
+    expect(sortChecks(broken, 'newest').map((r) => r.id)).toEqual(['c', 'd', 'a', 'b']);
+  });
+
+  it('문자열이 아닌 제목은 빈 제목으로 보고 정렬이 멈추지 않는다', () => {
+    const titled = [
+      { ...summary('a', '가 글', 1, 100), title: undefined as unknown as string },
+      summary('b', '나 글', 1, 200),
+    ];
+    expect(sortChecks(titled, 'title').map((r) => r.id)).toEqual(['a', 'b']);
+  });
+
   it('원래 목록은 바꾸지 않는다', () => {
     const before = records.map((r) => r.id);
     sortChecks(records, 'score');
