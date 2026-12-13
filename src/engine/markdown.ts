@@ -526,8 +526,10 @@ export function scanMarkup(text: string): MarkupScan {
   return { hidden, hasMarkup: markers || hidden.length > 0 };
 }
 
+const ATX_CLOSING = /^([ \t]{0,3}#{1,6}[ \t]+.*?)[ \t]+#+[ \t]*$/gm;
+
 export function stripMarkupMarkers(text: string): string {
-  return MARKERS.reduce((acc, pattern) => acc.replace(pattern, ''), text).replace(ESCAPES, '$1');
+  return MARKERS.reduce((acc, pattern) => acc.replace(pattern, ''), text.replace(ATX_CLOSING, '$1')).replace(ESCAPES, '$1');
 }
 
 export function intersectHidden(hidden: readonly MarkupRange[], start: number, end: number): boolean {
