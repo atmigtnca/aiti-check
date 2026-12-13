@@ -28,6 +28,8 @@ const EXTRA_EXCLUDE_SOURCES: Readonly<Record<string, string>> = {
 
 const MIN_OCCURRENCES: Readonly<Record<string, number>> = {
   'WEB-066': 2,
+  'WEB-078': 2,
+  'INJ-14': 2,
 };
 
 export class LexiconRuleAdapter {
