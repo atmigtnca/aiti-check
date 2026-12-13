@@ -6,6 +6,7 @@ import { MailFormulaDetector } from './detectors/mailFormulaDetector';
 import { MetaDiscourseDetector } from './detectors/metaDetector';
 import { MetricDetector } from './detectors/metricDetector';
 import { PatternDetector } from './detectors/patternDetector';
+import { ReportSecondThisDetector } from './detectors/reportSecondThisDetector';
 import { SequenceMarkerDetector } from './detectors/sequenceMarkerDetector';
 import { RuleDetector } from './detectors/ruleDetector';
 import { type GenreKit, genreKit } from './genre';
@@ -171,6 +172,7 @@ export function defaultDetectors(): Detector[] {
     new MetricDetector(),
     new SequenceMarkerDetector(),
     new MetaDiscourseDetector(),
+    new ReportSecondThisDetector(),
     new AbstractAssertionDetector(),
     new MailFormulaDetector(),
   ];
