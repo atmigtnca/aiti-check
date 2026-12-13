@@ -1,3 +1,4 @@
+import { distinctSpans } from './overlaps';
 import type { Severity, Span } from './types';
 
 export interface RuleFrequency {
@@ -9,7 +10,7 @@ export interface RuleFrequency {
 
 export function repeatedRules(spans: readonly Span[]): RuleFrequency[] {
   const byRule = new Map<string, RuleFrequency>();
-  for (const span of spans) {
+  for (const span of distinctSpans(spans)) {
     const current = byRule.get(span.ruleId);
     if (current) current.count++;
     else byRule.set(span.ruleId, { ruleId: span.ruleId, name: span.name, count: 1, severity: span.severity });
