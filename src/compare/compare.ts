@@ -389,6 +389,18 @@ function sentenceHolding(sentences: readonly string[], needle: string): number |
   return at < 0 ? null : at;
 }
 
+const MEANING_PAIR_SIMILARITY = 0.5;
+
+function pairSimilarity(before: string, after: string): number {
+  const left = bigrams(matchable(before));
+  const right = bigrams(matchable(after));
+  const shorter = Math.min(left.size, right.size);
+  if (shorter === 0) return 0;
+  let shared = 0;
+  for (const gram of left) if (right.has(gram)) shared += 1;
+  return shared / shorter;
+}
+
 function meaningFindings(
   beforeText: string,
   afterText: string,
@@ -397,12 +409,14 @@ function meaningFindings(
 ): MeaningFinding[] {
   const out: MeaningFinding[] = [];
   const matches = matchSentences(left, right);
-  const pairedAfter = new Map<number, number>();
+  const bestPair = new Map<number, SentenceMatch>();
+  for (const match of matches) if (!bestPair.has(match.beforeIndex)) bestPair.set(match.beforeIndex, match);
   const pairAfter = (at: number | null): number | null => {
     if (at === null) return null;
-    return pairedAfter.get(at) ?? at;
+    const pair = bestPair.get(at);
+    if (pair === undefined) return null;
+    return pairSimilarity(pair.before, pair.after) >= MEANING_PAIR_SIMILARITY ? pair.afterIndex : null;
   };
-  for (const match of matches) if (!pairedAfter.has(match.beforeIndex)) pairedAfter.set(match.beforeIndex, match.afterIndex);
   const pool = numbersInProse(afterText).map(canonicalNumber);
   for (const n of numbersInProse(beforeText)) {
     const i = pool.indexOf(canonicalNumber(n));
