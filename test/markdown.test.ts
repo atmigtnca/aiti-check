@@ -225,6 +225,18 @@ describe('마크다운 본문 경계', () => {
     expect(analyze(text).warnings.map((warning) => warning.id)).toContain('M-SAME-ENDING');
   });
 
+  it('괄호가 든 링크 주소와 제목까지 본문에서 뺀다', () => {
+    const withTitle = '본문입니다. [링크입니다](https://example.com/a(b) "제목") 다음 문장입니다.';
+    expect(analyze(withTitle).doc.prose()).toBe('본문입니다.\n링크입니다 다음 문장입니다.');
+    expect(analyze(withTitle).bodyChars).toBe('본문입니다.링크입니다다음문장입니다.'.length);
+    const bareParen = '본문입니다. [링크입니다](https://example.com/a(b)c) 다음입니다.';
+    expect(analyze(bareParen).doc.prose()).toBe('본문입니다.\n링크입니다 다음입니다.');
+    const parenTitle = '본문입니다. [링크입니다](https://example.com/a (제목)) 다음입니다.';
+    expect(analyze(parenTitle).doc.prose()).toBe('본문입니다.\n링크입니다 다음입니다.');
+    const image = '본문입니다. ![대체](https://example.com/a(b).png) 다음입니다.';
+    expect(analyze(image).doc.prose()).toBe('본문입니다.\n다음입니다.');
+  });
+
   it('양쪽 파이프가 없는 표도 머리말·구분선·행까지 본문에서 뺀다', () => {
     const bare = '이름 | 값\n--- | ---\n결론적으로 중요합니다 | 3\n\n본문 문장입니다.';
     const result = analyze(bare);
