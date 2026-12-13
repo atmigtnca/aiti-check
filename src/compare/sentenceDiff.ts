@@ -62,29 +62,31 @@ function commonTable(before: readonly string[], after: readonly string[]): Uint3
   return table;
 }
 
+function pairBlock(steps: Step[], before: readonly string[], after: readonly string[]): void {
+  if (before.length > 1 && after.length === 1 && mergedAtLeast(before, after[0])) {
+    steps.push({ before: before.join(' '), after: after[0], fold: { kind: '합침', count: before.length } });
+    return;
+  }
+  if (before.length === 1 && after.length > 1 && splitAtLeast(before[0], after)) {
+    steps.push({ before: before[0], after: after.join(' '), fold: { kind: '나눔', count: after.length } });
+    return;
+  }
+  const count = Math.max(before.length, after.length);
+  for (let k = 0; k < count; k++) steps.push({ before: before[k], after: after[k] });
+}
+
 function align(before: readonly string[], after: readonly string[]): Step[] {
   if (before.length === 0 || after.length === 0) return byPosition(before, after);
-  if ((before.length + 1) * (after.length + 1) > MAX_ALIGN_CELLS) return byPosition(before, after);
+  if ((before.length + 1) * (after.length + 1) > MAX_ALIGN_CELLS) return alignByAnchors(before, after);
   const table = commonTable(before, after);
   const width = after.length + 1;
   const steps: Step[] = [];
   let pendingBefore: string[] = [];
   let pendingAfter: string[] = [];
   const flush = (): void => {
-    const before = pendingBefore;
-    const after = pendingAfter;
+    pairBlock(steps, pendingBefore, pendingAfter);
     pendingBefore = [];
     pendingAfter = [];
-    if (before.length > 1 && after.length === 1 && mergedAtLeast(before, after[0])) {
-      steps.push({ before: before.join(' '), after: after[0], fold: { kind: '합침', count: before.length } });
-      return;
-    }
-    if (before.length === 1 && after.length > 1 && splitAtLeast(before[0], after)) {
-      steps.push({ before: before[0], after: after.join(' '), fold: { kind: '나눔', count: after.length } });
-      return;
-    }
-    const count = Math.max(before.length, after.length);
-    for (let k = 0; k < count; k++) steps.push({ before: before[k], after: after[k] });
   };
   let i = 0;
   let j = 0;
@@ -105,6 +107,58 @@ function align(before: readonly string[], after: readonly string[]): Step[] {
   while (i < before.length) pendingBefore.push(before[i++]);
   while (j < after.length) pendingAfter.push(after[j++]);
   flush();
+  return steps;
+}
+
+function uniquePositions(sentences: readonly string[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const sentence of sentences) counts.set(sentence, (counts.get(sentence) ?? 0) + 1);
+  const positions = new Map<string, number>();
+  sentences.forEach((sentence, index) => {
+    if (counts.get(sentence) === 1) positions.set(sentence, index);
+  });
+  return positions;
+}
+
+function anchorPairs(before: readonly string[], after: readonly string[]): Array<readonly [number, number]> {
+  const afterPositions = uniquePositions(after);
+  const candidates: Array<readonly [number, number]> = [];
+  before.forEach((sentence, beforeIndex) => {
+    const afterIndex = afterPositions.get(sentence);
+    if (afterIndex !== undefined) candidates.push([beforeIndex, afterIndex]);
+  });
+  const tails: number[] = [];
+  const previous = candidates.map(() => -1);
+  candidates.forEach((candidate, candidateIndex) => {
+    let low = 0;
+    let high = tails.length;
+    while (low < high) {
+      const middle = Math.floor((low + high) / 2);
+      if (candidates[tails[middle]][1] < candidate[1]) low = middle + 1;
+      else high = middle;
+    }
+    if (low > 0) previous[candidateIndex] = tails[low - 1];
+    if (low === tails.length) tails.push(candidateIndex);
+    else tails[low] = candidateIndex;
+  });
+  const anchors: Array<readonly [number, number]> = [];
+  for (let index = tails[tails.length - 1]; index !== undefined && index !== -1; index = previous[index]) {
+    anchors.push(candidates[index]);
+  }
+  return anchors.reverse();
+}
+
+function alignByAnchors(before: readonly string[], after: readonly string[]): Step[] {
+  const steps: Step[] = [];
+  let previousBefore = -1;
+  let previousAfter = -1;
+  const stops: Array<readonly [number, number]> = [...anchorPairs(before, after), [before.length, after.length]];
+  for (const [beforeIndex, afterIndex] of stops) {
+    pairBlock(steps, before.slice(previousBefore + 1, beforeIndex), after.slice(previousAfter + 1, afterIndex));
+    if (beforeIndex < before.length) steps.push({ before: before[beforeIndex], after: after[afterIndex] });
+    previousBefore = beforeIndex;
+    previousAfter = afterIndex;
+  }
   return steps;
 }
 
