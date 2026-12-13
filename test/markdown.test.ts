@@ -286,6 +286,28 @@ describe('마크다운 본문 경계', () => {
     expect(result.bodyChars).toBe('자세한내용은.다음문장입니다.'.length);
   });
 
+  it('맨 주소에 붙은 한글 조사는 본문으로 남기고 주소 뒤 한글 경로는 주소로 둔다', () => {
+    const particle = analyze('자세한 내용은 https://example.com/guide를 참고하십시오. 본문입니다.');
+    expect(particle.doc.proseSentences().map((sentence) => sentence.visible)).toEqual(['자세한 내용은 를 참고하십시오.', '본문입니다.']);
+    expect(particle.bodyChars).toBe('자세한내용은를참고하십시오.본문입니다.'.length);
+    const locative = analyze('자세한 내용은 https://example.com에서 확인하십시오. 본문입니다.');
+    expect(locative.doc.proseSentences()[0].visible).toBe('자세한 내용은 에서 확인하십시오.');
+    const koreanPath = analyze('자세한 내용은 https://example.com/안내를 참고하십시오. 본문입니다.');
+    expect(koreanPath.doc.proseSentences()[0].visible).toBe('자세한 내용은 참고하십시오.');
+  });
+
+  it('맨 이메일 주소는 본문에서 빼고 뒤 조사는 본문으로 두며 도메인 없는 표시는 글자로 둔다', () => {
+    const particle = analyze('문의는 hong@example.com으로 주십시오. 본문입니다.');
+    expect(particle.doc.proseSentences().map((sentence) => sentence.visible)).toEqual(['문의는 으로 주십시오.', '본문입니다.']);
+    expect(particle.bodyChars).toBe('문의는으로주십시오.본문입니다.'.length);
+    const endWithPeriod = analyze('문의는 hong@example.com. 다음 문장입니다.');
+    expect(endWithPeriod.doc.proseSentences().map((sentence) => sentence.visible)).toEqual(['문의는 .', '다음 문장입니다.']);
+    const mailto = analyze('문의는 mailto:hong@example.com으로 주십시오. 본문입니다.');
+    expect(mailto.doc.proseSentences()[0].visible).toBe('문의는 으로 주십시오.');
+    expect(analyze('홍.example 표시는 hong@example만으로는 주소가 아닙니다.').doc.prose()).toContain('hong@example만으로는');
+    expect(analyze('결론적으로 hong@example.com으로 문의하십시오.').spans.map((span) => span.ruleId)).toContain('D-1');
+  });
+
   it('ATX 제목 끝 닫는 표지는 본문에서 빼고 붙은 #는 글자로 둔다', () => {
     const result = analyze('## 제목입니다 ##\n\n본문 문장입니다.');
     expect(result.doc.proseSentences().map((sentence) => sentence.visible)).toEqual(['제목입니다', '본문 문장입니다.']);

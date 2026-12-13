@@ -18,8 +18,11 @@ const CODE_ELEMENT_OPEN = /<(pre|code|script|style|template|textarea)\b[^<>]*>/g
 const IMAGE = /!\[[^\]\n]*\]\([^)\n]*\)/g;
 const LINK_TARGET_FALLBACK = /\]\([^)\n]*\)/g;
 const REFERENCE_TARGET = /\]\[[^\]\n]*\]/g;
-const BARE_URL = /https?:\/\/[^\s<>()[\]\"'`]+/g;
-const BARE_WWW = /www\.(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}[^\s<>()[\]\"'`\u1100-\u11FF\u3130-\u318F\uAC00-\uD7A3]*/gi;
+const BARE_URL = /https?:\/\/[^\s<>()[\]"'`]+/g;
+const BARE_WWW = /www\.(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}[^\s<>()[\]"'`\u1100-\u11FF\u3130-\u318F\uAC00-\uD7A3]*/gi;
+const BARE_EMAIL = /(?:mailto:)?[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/gi;
+const BARE_URL_PARTICLE = /[\uAC00-\uD7A3]{1,3}$/u;
+const ASCII_WORD_END = /[A-Za-z0-9]$/;
 const FOOTNOTE_REF = /\[\^[^\]\n]{1,60}\]/g;
 const REFERENCE_LINE = /^ {0,3}\[[^\]\n]+\]:[ \t]*\S[^\n]*$/;
 const REFERENCE_TITLE_LINE = /^[ \t]*(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\))[ \t]*$/;
@@ -266,13 +269,25 @@ function linkTargetRanges(text: string): MarkupRange[] {
 
 const BARE_URL_TRAILING = /[.,:;!?]+$/;
 
+function bareAddressEnd(address: string): number {
+  const trimmed = address.replace(BARE_URL_TRAILING, '');
+  const particle = BARE_URL_PARTICLE.exec(trimmed);
+  if (particle === null) return trimmed.length;
+  const before = trimmed.slice(0, trimmed.length - particle[0].length);
+  return ASCII_WORD_END.test(before) ? before.length : trimmed.length;
+}
+
 function bareUrlRanges(text: string): MarkupRange[] {
   const out: MarkupRange[] = [];
   for (const match of text.matchAll(BARE_URL)) {
     const start = match.index ?? 0;
-    const trimmed = match[0].replace(BARE_URL_TRAILING, '');
-    if (trimmed.endsWith('://')) continue;
-    out.push({ start, end: start + trimmed.length, kind: 'link' });
+    if (match[0].replace(BARE_URL_TRAILING, '').endsWith('://')) continue;
+    out.push({ start, end: start + bareAddressEnd(match[0]), kind: 'link' });
+  }
+  for (const match of text.matchAll(BARE_EMAIL)) {
+    const start = match.index ?? 0;
+    if (start > 0 && /[A-Za-z0-9._%+\-@:]/.test(text[start - 1])) continue;
+    out.push({ start, end: start + bareAddressEnd(match[0]), kind: 'link' });
   }
   for (const match of text.matchAll(BARE_WWW)) {
     const start = match.index ?? 0;
