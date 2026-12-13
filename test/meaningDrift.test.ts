@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { compare, detectMeaningLoss } from '../src/compare/compare';
-import { ANTONYM_AHEAD_FLIPS, ANTONYM_AHEAD_KEPT, ANTONYM_FARTHER_SHIFTED, ANTONYM_FAR_SHIFTED, ANTONYM_FLIPS, ANTONYM_KEPT, ANTONYM_SHADOWED, ANTONYM_SHIFTED, ANTONYM_SHORT_FLIPS, ANTONYM_SHORT_KEPT, ANTONYM_SIZE_FLIPS, ANTONYM_SIZE_KEPT, FARTHER_SHIFTED_KEPT, FAR_SHIFTED_KEPT, MEANING_KEPT, MULTI_POLARITY_FLIPS, MULTI_POLARITY_KEPT, NEGATION_RUDE_FLIPS, NEGATION_RUDE_KEPT, NEGATION_WORD_FLIPS, NEGATION_WORD_KEPT, POLARITY_FLIPS, POLARITY_SHIFTED, SHIFTED_KEPT } from './meaningCorpus';
+import { ANTONYM_AHEAD_FLIPS, ANTONYM_AHEAD_KEPT, ANTONYM_FARTHER_SHIFTED, ANTONYM_FAR_SHIFTED, ANTONYM_FLIPS, ANTONYM_KEPT, ANTONYM_SHADOWED, ANTONYM_SHIFTED, ANTONYM_SHORT_FLIPS, ANTONYM_SHORT_KEPT, ANTONYM_SIZE_FLIPS, ANTONYM_SIZE_KEPT, FARTHER_SHIFTED_KEPT, FAR_SHIFTED_KEPT, KOREAN_NUMBER_FLIPS, KOREAN_NUMBER_KEPT, MEANING_KEPT, MULTI_POLARITY_FLIPS, MULTI_POLARITY_KEPT, NEGATION_RUDE_FLIPS, NEGATION_RUDE_KEPT, NEGATION_WORD_FLIPS, NEGATION_WORD_KEPT, POLARITY_FLIPS, POLARITY_SHIFTED, SHIFTED_KEPT } from './meaningCorpus';
 
 function polarityChanges(pair: { before: string; after: string }) {
   return detectMeaningLoss(pair.before, pair.after).filter((change) => change.kind === '부정');
@@ -231,6 +231,22 @@ describe('의미 변경 의심: 문장마다 뒤집힌 부정', () => {
       },
     ]);
     expect(c.improved).toBe(false);
+  });
+
+  it('한글로 쓴 수치가 바뀌면 숫자 변경으로 짚는다', () => {
+    const numberChanges = (pair: { before: string; after: string }) =>
+      detectMeaningLoss(pair.before, pair.after).filter((change) => change.kind === '숫자');
+    expect(KOREAN_NUMBER_FLIPS.filter((pair) => numberChanges(pair).length > 0)).toHaveLength(7);
+    expect(numberChanges(KOREAN_NUMBER_FLIPS[0])).toEqual([{ kind: '숫자', original: '두' }]);
+    expect(numberChanges(KOREAN_NUMBER_FLIPS[2])).toEqual([{ kind: '숫자', original: '백만' }]);
+    expect(numberChanges(KOREAN_NUMBER_FLIPS[6])).toEqual([{ kind: '숫자', original: '십' }]);
+  });
+
+  it('한글 수치와 아라비아 숫자가 같은 값이면 숫자 변경으로 짚지 않는다', () => {
+    const numberChanges = (pair: { before: string; after: string }) =>
+      detectMeaningLoss(pair.before, pair.after).filter((change) => change.kind === '숫자');
+    expect(KOREAN_NUMBER_KEPT.filter((pair) => numberChanges(pair).length > 0)).toHaveLength(0);
+    expect(detectMeaningLoss('생산량은 2배로 늘었다.', '생산량은 두 배로 늘었다.')).toEqual([]);
   });
 
   it('짚은 문장은 원문과 고친 글의 제 문장을 함께 보여 준다', () => {
