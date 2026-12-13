@@ -114,7 +114,7 @@ const NATIVE_NUMERAL = '(?:한|두|세|네|다섯|여섯|일곱|여덟|아홉|�
 const KOREAN_RUN = `(?:${SINO_NUMERAL}|${NATIVE_NUMERAL}|${SINO_DIGIT})(?:\\s?(?:${SINO_DIGIT}|${SCALE_DIGIT}|[한두세네다섯여섯일곱여덟아홉열]))*`;
 const SPELLED_NUMBER = `(?<![가-힣])(?:${KOREAN_RUN}\\s?(?:${KOREAN_COUNTERS})${FACT_TAIL}|${SINO_NUMERAL}[만억조]?${FACT_TAIL}|절반${FACT_TAIL})`;
 const FRACTION_NUMBER = `(?:\\d+\\s*/\\s*\\d+|\\d+분의\\s?\\d+)(?:\\s?(?:${NUMBER_UNITS}))?`;
-const RANGED_NUMBER = `(?:±\\s?)?\\d+(?:[.,]\\d+)*(?:\\s*[~–]\\s*\\d+(?:[.,]\\d+)*)?(?:\\s?(?:${NUMBER_UNITS}))?`;
+const RANGED_NUMBER = `(?<!\\d)(?:±\\s?|−\\s?)?\\d+(?:[.,]\\d+)*(?:\\s*[~–]\\s?(?:±\\s?|−\\s?)?\\d+(?:[.,]\\d+)*)?(?:\\s?(?:${NUMBER_UNITS}))?`;
 
 const NUMBER = new RegExp(`${FRACTION_NUMBER}|${RANGED_NUMBER}|${SPELLED_NUMBER}`, 'g');
 
@@ -178,6 +178,16 @@ const collectMatches = (text: string, pattern: RegExp, clean: (value: string) =>
   return hits;
 };
 
+const collectOriginalFacts = (text: string, pattern: RegExp): FactHit[] => {
+  const expanded = text.replace(/[０-９％]/g, (char) =>
+    char === '％' ? '%' : String.fromCharCode(char.charCodeAt(0) - 0xfee0),
+  );
+  return collectMatches(expanded, pattern).map((hit) => ({
+    start: hit.start,
+    value: text.slice(hit.start, hit.start + hit.value.length),
+  }));
+};
+
 const uniqueInOrder = (hits: readonly FactHit[]): FactHit[] => {
   const seen = new Set<string>();
   let coveredEnd = -1;
@@ -231,7 +241,7 @@ export function protectedFacts(text: string): ProtectedFacts {
   const afterQuotes = mask(text, quoted.ranges);
   const contactHits = uniqueInOrder(CONTACT_PATTERNS.flatMap((pattern) => collectMatches(afterQuotes, pattern, trimContact)));
   const afterContacts = mask(afterQuotes, hitRanges(contactHits));
-  const dateHits = uniqueInOrder(collectMatches(afterContacts, DATE_TIME));
+  const dateHits = uniqueInOrder(collectOriginalFacts(afterContacts, DATE_TIME));
   const afterDates = mask(afterContacts, hitRanges(dateHits));
   const terms: string[] = [];
   const termRanges: { start: number; end: number }[] = [];
@@ -243,8 +253,8 @@ export function protectedFacts(text: string): ProtectedFacts {
     pushUnique(terms, value);
     termRanges.push({ start, end: start + value.length });
   }
-  const numberHits = collectMatches(mask(afterDates, termRanges), NUMBER).filter(
-    (hit) => !/^\d$/.test(hit.value) && !hit.value.startsWith('이번'),
+  const numberHits = collectOriginalFacts(mask(afterDates, termRanges), NUMBER).filter(
+    (hit) => !/^[0-9０-９]$/.test(hit.value) && !hit.value.startsWith('이번'),
   );
   const numbers = uniqueInOrder([...dateHits, ...numberHits]).map((hit) => hit.value);
   return { numbers, quotes: quoted.values, terms, contacts: contactHits.map((hit) => hit.value) };
