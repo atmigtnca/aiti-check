@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { remainingRules, remainingSpans } from '../src/compare/remaining';
+import { hasRemaining, remainingLine, remainingRules, remainingSpans } from '../src/compare/remaining';
 import { analyze } from '../src/engine/pipeline';
+
+const WARNING_ONLY = '우리는 매일 노력합니다. 우리는 함께 성장합니다. 우리는 꾸준히 기여합니다. 우리는 크게 발전합니다.';
+const SPANS_AND_WARNINGS = `이 문제에 있어 중요하다. ${WARNING_ONLY}`;
 
 describe('비교 뒤 고친 글에 남은 AI 티', () => {
   it('규칙별로 세어 많은 순서로, 같으면 규칙 ID 순서로 늘어놓는다', () => {
@@ -26,5 +29,38 @@ describe('비교 뒤 고친 글에 남은 AI 티', () => {
     const spans = remainingSpans(result);
     expect(spans.length).toBeGreaterThan(1);
     for (let i = 1; i < spans.length; i++) expect(spans[i - 1].start).toBeLessThanOrEqual(spans[i].start);
+  });
+
+  it('문장별 지적은 없고 문서 경고만 남으면 경고 수와 이름을 알린다', () => {
+    const result = analyze(WARNING_ONLY, '일반');
+    expect(result.spans).toEqual([]);
+    expect(result.warnings.length).toBeGreaterThan(0);
+    expect(hasRemaining(result)).toBe(true);
+    const line = remainingLine(result);
+    expect(line).toContain(`문서 경고 ${result.warnings.length}건`);
+    for (const warning of result.warnings) expect(line).toContain(warning.name);
+    expect(line).not.toContain('남은 AI 티가 없습니다');
+  });
+
+  it('모두 무시했어도 문서 경고가 남으면 모두 무시했다고 단정하지 않는다', () => {
+    const line = remainingLine(analyze(WARNING_ONLY, '일반'), 2);
+    expect(line).not.toContain('모두 무시했습니다');
+    expect(line).toContain('문서 경고');
+  });
+
+  it('문장별 지적과 문서 경고가 함께 남으면 둘 다 센다', () => {
+    const result = analyze(SPANS_AND_WARNINGS, '일반');
+    expect(result.spans.length).toBeGreaterThan(0);
+    expect(result.warnings.length).toBeGreaterThan(0);
+    const line = remainingLine(result);
+    expect(line).toContain(`남은 걸린 곳 ${result.spans.length}개`);
+    expect(line).toContain(`문서 경고 ${result.warnings.length}건`);
+  });
+
+  it('아무것도 남지 않았을 때만 남은 AI 티가 없다고 한다', () => {
+    const clean = analyze('오늘은 비가 온다. 바람이 분다.', '일반');
+    expect(hasRemaining(clean)).toBe(false);
+    expect(remainingLine(clean)).toBe('고친 글에 남은 AI 티가 없습니다.');
+    expect(remainingLine(clean, 2)).toContain('남은 AI 티를 모두 무시했습니다');
   });
 });

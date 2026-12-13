@@ -29,10 +29,13 @@ export function compareDigest(comparison: Comparison, ignored: ReadonlySet<strin
   lines.push(`줄어든 항목: ${comparison.reduced.map((delta) => `${delta.ruleId} ${delta.before}→${delta.after}`).join(', ') || '없음'}`);
   lines.push(`새로 생긴 항목: ${comparison.added.map((delta) => `${delta.ruleId} ${delta.before}→${delta.after}`).join(', ') || '없음'}`);
   const remaining = remainingRules(after);
+  const warningNames = after.warnings.map((warning) => warning.name).join(', ');
   lines.push(
-    remaining.length === 0
-      ? '고친 글에 남은 AI 티: 없음'
-      : `고친 글에 남은 AI 티: ${after.spans.length}곳 · ${remaining.map((rule) => `${rule.ruleId} ${rule.count}회`).join(', ')}`,
+    remaining.length > 0
+      ? `고친 글에 남은 AI 티: ${after.spans.length}곳 · ${remaining.map((rule) => `${rule.ruleId} ${rule.count}회`).join(', ')}${after.warnings.length > 0 ? ` · 문서 경고 ${after.warnings.length}건` : ''}`
+      : after.warnings.length > 0
+        ? `고친 글에 남은 AI 티: 문장별 없음 · 문서 경고 ${after.warnings.length}건(${warningNames})`
+        : '고친 글에 남은 AI 티: 없음',
   );
   return lines.join('\n');
 }

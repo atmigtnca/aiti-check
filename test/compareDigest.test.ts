@@ -54,6 +54,17 @@ describe('전후 비교 복사문', () => {
     expect(digest).toContain('고친 글에 남은 AI 티: 없음');
   });
 
+  it('문서 경고만 남으면 남은 티를 없음으로 적지 않고 경고 이름을 적는다', () => {
+    const warningOnly = '우리는 매일 노력합니다. 우리는 함께 성장합니다. 우리는 꾸준히 기여합니다. 우리는 크게 발전합니다.';
+    const comparison = compare(CLEAN, warningOnly, '일반');
+    expect(comparison.after.spans).toEqual([]);
+    expect(comparison.after.warnings.length).toBeGreaterThan(0);
+    const digest = compareDigest(comparison);
+    expect(digest).toContain(`고친 글에 남은 AI 티: 문장별 없음 · 문서 경고 ${comparison.after.warnings.length}건(`);
+    expect(digest).not.toContain('고친 글에 남은 AI 티: 없음');
+    for (const warning of comparison.after.warnings) expect(digest).toContain(warning.name);
+  });
+
   it('줄어든 항목이 없으면 없음으로 적는다', () => {
     const comparison = compare(CLEAN, CLEAN, '일반');
     const digest = compareDigest(comparison);

@@ -4,7 +4,7 @@ import { useAuthState } from '../auth/useAuth';
 import { compareDigest } from '../compare/compareDigest';
 import type { Comparison } from '../compare/compare';
 import { CompareSummary } from './CompareSummary';
-import { remainingRules } from '../compare/remaining';
+import { hasRemaining, remainingLine, remainingRules } from '../compare/remaining';
 import { ignoringRule, visibleResult } from '../engine/ignored';
 import { describeSentenceDiff, sentenceChangeLabel, sentenceDiff } from '../compare/sentenceDiff';
 import { MAX_TEXT_LENGTH } from '../history/checkModel';
@@ -158,7 +158,7 @@ export function ComparePanel({ state }: { state: AnalysisState }) {
             >
               비교 결과 복사
             </button>
-            {visibleAfter && visibleAfter.spans.length > 0 && (
+            {visibleAfter && hasRemaining(visibleAfter) && (
               <button
                 type="button"
                 onClick={() =>
@@ -178,11 +178,7 @@ export function ComparePanel({ state }: { state: AnalysisState }) {
             )}
           </div>
           <p data-testid="compare-remaining">
-            {remaining.length === 0
-              ? visibleAfter && visibleAfter.spans.length === 0 && afterIgnored.size > 0
-                ? '남은 AI 티를 모두 무시했습니다. 무시한 지적은 프롬프트와 복사문에서 빠집니다.'
-                : '고친 글에 남은 AI 티가 없습니다.'
-              : `남은 걸린 곳 ${visibleAfter?.spans.length ?? 0}개 · ${remaining.map((rule) => `${rule.ruleId} ${rule.name} ${rule.count}회`).join(' · ')}`}
+            {visibleAfter ? remainingLine(visibleAfter, afterIgnored.size) : '고친 글에 남은 AI 티가 없습니다.'}
           </p>
           {(remaining.length > 0 || afterIgnored.size > 0) && (
             <div className="row compare-ignore" data-testid="compare-ignore">
