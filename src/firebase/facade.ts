@@ -54,23 +54,42 @@ export class FirebaseFacade {
   }
 
   async database(): Promise<Firestore> {
-    this.databaseInstance ??= import('./firestore').then((module) => module.firestoreOf(this.settings));
+    this.databaseInstance ??= import('./firestore')
+      .then((module) => module.firestoreOf(this.settings))
+      .catch((error: unknown) => {
+        this.databaseInstance = null;
+        throw error;
+      });
     return this.databaseInstance;
   }
 
   onAuthChanged(callback: (user: AuthUser | null) => void): () => void {
     let active = true;
     let stop: (() => void) | null = null;
+    const listener = typeof callback === 'function' ? callback : () => undefined;
+    const notify = (user: AuthUser | null): void => {
+      if (!active) return;
+      try {
+        listener(user);
+      } catch {
+      }
+    };
     void this.services()
       .then((services) => {
-        if (active) stop = services.onAuthChanged(callback);
+        if (!active) return;
+        const unsubscribe = services.onAuthChanged(notify);
+        stop = typeof unsubscribe === 'function' ? unsubscribe : null;
       })
       .catch(() => {
-        if (active) callback(null);
+        notify(null);
       });
     return () => {
       active = false;
-      stop?.();
+      try {
+        stop?.();
+      } catch {
+      }
+      stop = null;
     };
   }
 
@@ -79,7 +98,12 @@ export class FirebaseFacade {
   }
 
   private async services(): Promise<FirebaseServices> {
-    this.instance ??= import('./services').then((module) => new module.FirebaseServices(this.settings));
+    this.instance ??= import('./services')
+      .then((module) => new module.FirebaseServices(this.settings))
+      .catch((error: unknown) => {
+        this.instance = null;
+        throw error;
+      });
     return this.instance;
   }
 }
