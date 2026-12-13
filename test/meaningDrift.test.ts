@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { compare, detectMeaningLoss } from '../src/compare/compare';
-import { MEANING_KEPT, POLARITY_FLIPS } from './meaningCorpus';
+import { ANTONYM_FLIPS, ANTONYM_KEPT, MEANING_KEPT, POLARITY_FLIPS } from './meaningCorpus';
 
 function polarityChanges(pair: { before: string; after: string }) {
   return detectMeaningLoss(pair.before, pair.after).filter((change) => change.kind === '부정');
+}
+
+function antonymChanges(pair: { before: string; after: string }) {
+  return polarityChanges(pair).filter((change) => !change.original.includes('곳'));
 }
 
 describe('의미 변경 의심: 부정 표현', () => {
@@ -56,6 +60,40 @@ describe('의미 변경 의심: 부정 표현', () => {
 
   it('안내·안전처럼 부정 표지가 아닌 낱말은 세지 않는다', () => {
     expect(detectMeaningLoss('안내를 확인하고 안전을 점검한다.', '안내를 확인하고 안전을 점검했다.')).toEqual([]);
+  });
+});
+
+describe('의미 변경 의심: 반대말', () => {
+  it('반대말로 뒤집힌 표본 8쌍을 모두 짚고 방향을 적는다', () => {
+    expect(ANTONYM_FLIPS.filter((pair) => antonymChanges(pair).length > 0)).toHaveLength(8);
+    expect(antonymChanges(ANTONYM_FLIPS[0])).toEqual([{ kind: '부정', original: '늘었다 → 줄었다' }]);
+    expect(antonymChanges({ before: '수출 물량은 두 배로 줄었다.', after: '수출 물량은 두 배로 늘었다.' })).toEqual([
+      { kind: '부정', original: '줄었다 → 늘었다' },
+    ]);
+  });
+
+  it('뜻이 그대로인 반대말 표본 6쌍은 짚지 않는다', () => {
+    expect(ANTONYM_KEPT.filter((pair) => antonymChanges(pair).length > 0)).toHaveLength(0);
+  });
+
+  it('반대말이 뒤집히면 점수가 줄어도 개선으로 치지 않고 그 문장을 짝지어 보여 준다', () => {
+    const c = compare('결론적으로 판매량은 지난해보다 크게 늘었다.', '판매량은 지난해보다 크게 줄었다.');
+    expect(c.scoreDelta).toBeLessThan(0);
+    expect(c.meaningChanges).toEqual([
+      {
+        kind: '부정',
+        original: '늘었다 → 줄었다',
+        sentence: { index: 1, before: '결론적으로 판매량은 지난해보다 크게 늘었다.', after: '판매량은 지난해보다 크게 줄었다.' },
+      },
+    ]);
+    expect(c.improved).toBe(false);
+  });
+
+  it('다른 문장에 반대말이 하나씩 있어도 짚지 않는다', () => {
+    expect(detectMeaningLoss('지난해 판매는 12% 늘었다.', '올해 재고는 12% 줄었다.')).toEqual([]);
+    expect(detectMeaningLoss('비용은 크게 줄었다. 품질은 좋아졌다.', '비용은 크게 줄었다. 품질은 나빠졌다.')).toEqual([
+      { kind: '부정', original: '좋아졌다 → 나빠졌다' },
+    ]);
   });
 });
 
