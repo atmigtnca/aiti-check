@@ -99,11 +99,6 @@ export function LoginPage() {
   return (
     <section className="panel auth-card">
       <h2>{HEADINGS[mode]}</h2>
-      {mode === 'reset' ? (
-        <p className="muted">가입한 이메일을 적으면 새 비밀번호를 정할 수 있는 링크를 보내 드립니다.</p>
-      ) : (
-        <p className="muted">검사는 로그인 없이 쓸 수 있습니다. 기록을 남기려면 로그인하세요.</p>
-      )}
       {notice && (
         <p role="status" className="muted">
           {notice}

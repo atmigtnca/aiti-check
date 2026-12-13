@@ -24,21 +24,24 @@ test('검사, 원문 수정 시 결과 잠금, 다시 검사, 프롬프트 복�
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/');
   await page.getByLabel('검사할 글').fill(TEXT);
-  await expect(page.getByText(`${TEXT.length}자 · 저장 한도 20,000자`)).toBeVisible();
+  await expect(page.locator('.char-count')).toHaveCount(0);
   await page.getByRole('button', { name: '검사', exact: true }).click();
 
   await expect(page.getByTestId('score')).toBeVisible();
   await expect(page.getByLabel('고쳐 쓰기 프롬프트')).toBeVisible();
   await expect(page.getByRole('status')).toContainText('걸린 곳');
-  await expect(page.getByTestId('repeated-rules')).toContainText('A-3');
-  await expect(page.getByTestId('repeated-rules')).toContainText('3회');
+  await expect(page.getByTestId('repeated-rules')).toHaveCount(0);
+  await expect(page.locator('.hits')).toContainText('"~에 있어(서)"');
   await expect(page.getByTestId('priority-sentences')).toContainText('먼저 고칠 문장');
   await page.getByTestId('priority-sentences').locator('button').first().click();
   await expect(page.locator('mark.flash, .sentence.flash')).toHaveCount(1);
   await page.locator('.score-detail button.disclosure-trigger').click();
   await expect(page.locator('.score-detail')).toContainText('등급 경계');
-  await expect(page.locator('.score-detail')).toContainText('가중치');
-  await expect(page.locator('mark .sr-only').first()).toHaveText(/\([A-Z]+-\d+ .+\)/);
+  await expect(page.locator('.score-detail')).toContainText('무거운 지적을 가장 크게 세고');
+  await expect(page.locator('.score-detail')).not.toContainText('가중치');
+  const markLabel = ((await page.locator('mark .sr-only').first().textContent()) ?? '').trim();
+  expect(markLabel).toMatch(/^\(.+\)$/);
+  expect(markLabel).not.toMatch(/\b[A-Z]{1,4}-\d{1,3}\b/);
   await expect(page.getByLabel('형광펜 뜻')).toContainText('무거운 패턴 위반');
   await expect(page.getByLabel('형광펜 뜻')).toContainText('조건부 어휘·가벼운 패턴');
   await page.getByRole('button', { name: '걸린 항목 복사' }).click();
@@ -79,7 +82,8 @@ test('검사, 원문 수정 시 결과 잠금, 다시 검사, 프롬프트 복�
   await expect(page.getByTestId('compare-result')).toBeVisible();
   await expect(page.getByTestId('compare-result').getByText('개선', { exact: true })).toBeVisible();
   await expect(page.getByTestId('compare-result')).toContainText('줄어든 항목');
-  await expect(page.getByTestId('compare-result')).toContainText('A-3');
+  await expect(page.getByTestId('compare-result')).toContainText('"~에 있어(서)"');
+  await expect(page.getByTestId('compare-result')).not.toContainText('A-3');
   const summary = page.getByTestId('compare-summary');
   await expect(summary).toContainText('전후 요약');
   await expect(summary.getByRole('row', { name: /등급/ })).toContainText('높음');
@@ -140,7 +144,8 @@ test('검사 규칙을 종류와 장르로 찾아본다', async ({ page, context
   await page.getByRole('link', { name: '검사 규칙' }).click();
   await expect(page).toHaveURL(/\/rules$/);
   await expect(page).toHaveTitle('검사 규칙 · AI 티 검사기');
-  await expect(page.getByText('보이는 규칙 265개')).toBeVisible();
+  await expect(page.locator('.rule-list li')).toHaveCount(30);
+  await expect(page.getByRole('button', { name: '남은 규칙 235개 더 보기' })).toBeVisible();
   await page.getByRole('button', { name: '처방 복사' }).first().click();
   await expect(page.getByText('규칙 처방을 복사했습니다.')).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('한 문단에 3회 이상');
@@ -150,7 +155,8 @@ test('검사 규칙을 종류와 장르로 찾아본다', async ({ page, context
   await expect(page.locator('.rule-list li')).toContainText('어휘');
   await page.getByLabel('규칙 찾기').fill('');
   await page.getByLabel('종류').selectOption('패턴');
-  await expect(page.getByText('보이는 규칙 68개')).toBeVisible();
+  await expect(page.locator('.rule-list li')).toHaveCount(30);
+  await expect(page.getByRole('button', { name: '남은 규칙 38개 더 보기' })).toBeVisible();
 
   await page.getByLabel('종류').selectOption('전체');
   await page.getByLabel('장르').selectOption('논문');
@@ -167,12 +173,13 @@ test('걸린 규칙 번호로 규칙 설명을 새 탭에서 연다', async ({ p
   await page.getByLabel('검사할 글').fill(TEXT);
   await page.getByRole('button', { name: '검사', exact: true }).click();
   const ruleLink = page.locator('.hits .rule-ref').first();
-  const ruleId = (await ruleLink.textContent())?.split(' ')[0] ?? '';
+  const ruleId = decodeURIComponent((await ruleLink.getAttribute('href'))?.split('rule=')[1] ?? '');
+  expect(ruleId).not.toBe('');
   const [rulesPage] = await Promise.all([context.waitForEvent('page'), ruleLink.click()]);
   await rulesPage.waitForLoadState();
   await expect(rulesPage).toHaveURL(/\/rules\?rule=/);
   await expect(rulesPage.getByLabel('규칙 찾기')).toHaveValue(ruleId);
-  await expect(rulesPage.getByText('보이는 규칙 1개')).toBeVisible();
+  await expect(rulesPage.locator('.rule-list li')).toHaveCount(1);
 });
 
 test('빈 입력창에서 예시 글을 넣고 검사한다', async ({ page }) => {
@@ -272,7 +279,8 @@ test('무시한 지적은 점수·등급·걸린 곳 수에서 빼고, 풀면 �
   await page.locator('.ignored-hits button.disclosure-trigger').click();
   await expect(page.locator('.ignored-hits')).toContainText('무시한 지적 1곳');
   await expect(page.locator('.ignored-hits')).toContainText('결론적으로');
-  await expect(page.locator('.ignored-hits')).toContainText('D-1');
+  await expect(page.locator('.ignored-hits')).toContainText('결산·요약 상투구');
+  await expect(page.locator('.ignored-hits')).not.toContainText('D-1');
   await page.screenshot({ path: `${SHOTS}/11-check-13-ignored-list.png`, fullPage: true });
   await page.locator('.ignored-hits').getByRole('button', { name: '모두 되살리기' }).click();
   await expect(page.locator('.score-line')).toContainText('점수 37.5');
@@ -281,17 +289,22 @@ test('무시한 지적은 점수·등급·걸린 곳 수에서 빼고, 풀면 �
   await expect(page.locator('.ignored-hits')).toHaveCount(0);
 });
 
-test('반복된 규칙을 한 번에 무시하고 반복 목록에서 뺀다', async ({ page }) => {
+test('되풀이되는 규칙의 지적을 걸러 모두 무시한다', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('검사할 글').fill(TEXT);
   await page.getByRole('button', { name: '검사', exact: true }).click();
-  await expect(page.getByTestId('repeated-rules')).toContainText('A-3');
+  await expect(page.getByTestId('repeated-rules')).toHaveCount(0);
   await expect(page.locator('.score-line')).toContainText('걸린 곳 6개');
 
-  await page.getByTestId('repeated-rules').getByRole('button', { name: /A-3 .* 모두 무시/ }).click();
+  await page.getByLabel('규칙').selectOption({ index: 1 });
+  const rows = page.locator('.hits > li');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.first()).toContainText('"~에 있어(서)"');
+  for (let i = 0; i < 3; i += 1) {
+    await page.locator('.hits li').getByRole('button', { name: '무시', exact: true }).first().click();
+  }
   await expect(page.locator('.score-line')).toContainText('무시 3곳 뺌');
   await expect(page.locator('.score-line')).toContainText('걸린 곳 3개');
-  await expect(page.getByTestId('repeated-rules')).not.toContainText('A-3');
   await expect(page.locator('.ignored-hits')).toContainText('무시한 지적 3곳');
   await page.screenshot({ path: `${SHOTS}/11-check-14-rule-ignored.png`, fullPage: true });
 });

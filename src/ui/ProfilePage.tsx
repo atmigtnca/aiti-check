@@ -20,6 +20,7 @@ import { useProfile } from '../profile/useProfile';
 import { historyRuleTally } from '../rules/historyRules';
 import { useDocumentTitle } from './documentTitle';
 import { useToast } from './toast';
+import { scoreText } from './scoreText';
 
 type Notice = { tone: 'good' | 'warn'; text: string };
 
@@ -72,7 +73,6 @@ export function ProfilePage() {
     <section className="panel panel--flat">
       <div className="panel-head">
         <h2>프로필</h2>
-        <p className="panel-note">내 계정 정보와 검사 기본값을 관리합니다. 표시 이름과 설정은 내 계정에만 저장됩니다.</p>
       </div>
 
       <section className="profile-section">
@@ -104,9 +104,11 @@ export function ProfilePage() {
             placeholder="비워 두어도 됩니다"
           />
         </label>
-        <p className="muted char-count">
-          {current.displayName.length}자 · 한도 {MAX_DISPLAY_NAME_LENGTH}자
-        </p>
+        {current.displayName.length > MAX_DISPLAY_NAME_LENGTH * 0.8 && (
+          <p className="muted char-count">
+            {current.displayName.length}자 / {MAX_DISPLAY_NAME_LENGTH}자
+          </p>
+        )}
         <div className="row">
           <label>
             기본 장르{' '}
@@ -164,7 +166,7 @@ export function ProfilePage() {
         )}
         {stats && (
           <p>
-            저장한 검사 {stats.count}건 · 평균 <strong>{stats.averageScore}</strong>점 · 가장 낮은 점수 <strong>{stats.worstScore}</strong>점 · 걸린 곳 합계 {stats.totalHits}개
+            저장한 검사 {stats.count}건 · 평균 <strong>{scoreText(stats.averageScore)}</strong>점 · 가장 낮은 점수 <strong>{scoreText(stats.worstScore)}</strong>점 · 걸린 곳 합계 {stats.totalHits}개
           </p>
         )}
         {topRules.length > 0 && (

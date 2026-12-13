@@ -10,7 +10,8 @@ test('점수 상세에 다음 등급까지 고칠 지적 수와 규칙을 보여
 
   const plan = page.getByTestId('grade-plan');
   await expect(plan).toBeVisible();
-  await expect(plan).toContainText('다음 등급(보통)까지 가중치가 큰 지적');
+  await expect(plan).toContainText('다음 등급(보통)까지 무거운 지적');
+  await expect(plan).not.toContainText('가중치');
   await expect(plan).toContainText('을 고치면 됩니다 — ');
   await expect(plan).toContainText('곳');
 

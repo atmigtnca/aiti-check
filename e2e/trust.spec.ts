@@ -17,7 +17,8 @@ test('바닥글에서 신뢰 문서로 바로 가고, 주소를 직접 열어도
   await page.goto('/');
   const footer = page.getByRole('contentinfo');
   await expect(footer).toBeVisible();
-  await expect(footer).toContainText('저장을 누른 기록만 서버에 남습니다');
+  await expect(footer).toContainText('개인정보 처리방침');
+  await expect(footer).not.toContainText('서버에 남습니다');
 
   for (const { path, title } of PAGES) {
     const response = await request.get(path);

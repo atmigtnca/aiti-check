@@ -13,8 +13,15 @@ import { useAnalysisState } from '../state/useAnalysisStore';
 import { useDocumentTitle } from './documentTitle';
 import { UserRulesPanel } from './UserRulesPanel';
 import { useClipboard } from './useClipboard';
+import { plainPrescription } from './spanLevel';
 
 const KIND_FILTERS: RuleKindFilter[] = ['전체', '패턴', '어휘'];
+
+const LEVEL_LABELS: Readonly<Record<string, string>> = {
+  S1: '무거운 패턴',
+  S2: '보통 패턴',
+  S3: '가벼운 패턴',
+};
 
 export function RulesPage() {
   useDocumentTitle('검사 규칙');
@@ -36,8 +43,6 @@ export function RulesPage() {
   const shown = useMemo(() => searchRules(rules, query, kind), [rules, query, kind]);
   const scoped = onlyHits ? rulesWithHits(shown, counts) : shown;
   const { visible, remaining } = ruleWindow(scoped, limit);
-  const patternCount = rules.filter((rule) => rule.kind === '패턴').length;
-
   const narrow = (change: () => void): void => {
     change();
     setLimit(RULE_WINDOW_SIZE);
@@ -49,9 +54,6 @@ export function RulesPage() {
       <section className="panel panel--flat" aria-labelledby="rules-title">
         <div className="panel-head">
           <h2 id="rules-title">검사 규칙</h2>
-          <p className="panel-note">
-            패턴 {patternCount}개와 어휘 {rules.length - patternCount}개로 글을 검사합니다. 처방은 장르에 따라 달라지며, 장르를 고르면 그 장르의 처방을 보여 줍니다.
-          </p>
         </div>
         <div className="rule-filters">
           <label htmlFor="rule-search">규칙 찾기</label>
@@ -96,9 +98,6 @@ export function RulesPage() {
             </div>
           </div>
         )}
-        <p className="muted rule-count" aria-live="polite">
-          보이는 규칙 {scoped.length}개{remaining > 0 ? ` 중 ${visible.length}개 표시` : ''}
-        </p>
         {scoped.length === 0 ? (
           <p className="muted">
             {shown.length === 0 ? '맞는 규칙이 없습니다. 다른 말로 찾아보세요.' : '지금 글에 걸린 규칙이 고른 조건에 없습니다. 종류나 장르를 바꿔 보세요.'}
@@ -109,14 +108,14 @@ export function RulesPage() {
               <li key={rule.id}>
                 <div className="rule-head">
                   <p>
-                    <strong>{rule.id}</strong> {rule.name} <span className="rule-meta">{rule.kind} · {rule.level}</span>
+                    <strong>{rule.id}</strong> {rule.name} <span className="rule-meta">{rule.kind} · {LEVEL_LABELS[rule.level] ?? rule.level}</span>
                   </p>
                   <div className="rule-badges">
                     {(counts.get(rule.id) ?? 0) > 0 && <span className="badge">내 글 {counts.get(rule.id)}회</span>}
                     {history && (history.counts.get(rule.id) ?? 0) > 0 && <span className="badge">기록 {history.counts.get(rule.id)}회</span>}
                   </div>
                 </div>
-                <p className="rule-prescription">{rule.prescription}</p>
+                <p className="rule-prescription">{plainPrescription(rule.prescription)}</p>
                 {rule.skipGenres.length > 0 && <p className="muted rule-meta">건너뛰는 장르: {rule.skipGenres.join(', ')}</p>}
                 <button
                   type="button"

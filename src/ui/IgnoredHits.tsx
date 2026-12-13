@@ -14,7 +14,7 @@ export function IgnoredHits({ hidden }: { hidden: readonly Span[] }) {
         {hidden.map((span) => (
           <li key={spanKey(span)}>
             <span>
-              {span.text} · {span.source === 'custom' ? `내 규칙 ${span.name}` : `${span.ruleId} ${span.name}`}
+              {span.text} · {span.source === 'custom' ? `내 규칙 ${span.name}` : span.name}
             </span>{' '}
             <button
               type="button"

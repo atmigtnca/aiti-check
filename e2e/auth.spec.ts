@@ -116,7 +116,7 @@ test('가입 직후 인증 안내를 보내고 인증을 확인한다', async ({
   await expect(page.getByRole('alert')).toHaveText('아직 인증되지 않았습니다. 메일의 링크를 누른 뒤 다시 확인해 주세요.');
 
   await page.getByRole('button', { name: '인증 메일 받기' }).click();
-  await expect(page.getByRole('status')).toHaveText('인증 메일을 보냈습니다. 받은 편지함에서 링크를 눌러 주세요.');
+  await expect(page.getByRole('status')).toHaveText('인증 메일을 보냈습니다. 받은 편지함이나 스팸함에서 링크를 눌러 주세요.');
 
   const codes = await request.get('http://127.0.0.1:19099/emulator/v1/projects/demo-aiti/oobCodes');
   expect(codes.ok()).toBe(true);

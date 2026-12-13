@@ -3,10 +3,11 @@ import { Link } from 'react-router-dom';
 import type { Span } from '../engine/types';
 import { markId } from './markAnchor';
 import { SentenceCopyButton } from './SentenceCopyButton';
+import { LEVEL_LABELS, highlightLevel, plainPrescription } from './spanLevel';
 
 export function levelTag(span: Span): string {
-  if (span.severity) return `[${span.severity}]`;
-  return span.tier === 'change' ? '[우선]' : '[조건부]';
+  const level = highlightLevel(span);
+  return LEVEL_LABELS.find((entry) => entry.level === level)?.label ?? '';
 }
 
 export function HitRow({
@@ -42,12 +43,12 @@ export function HitRow({
           <span className="rule-ref">내 규칙 {span.name}</span>
         ) : (
           <Link className="rule-ref" to={`/rules?rule=${encodeURIComponent(span.ruleId)}`} target="_blank" rel="noreferrer">
-            {span.ruleId} {span.name}
+            {span.name}
           </Link>
         )}
         <span className="hit-level">{levelTag(span)}</span>
       </p>
-      <div className="rx">{span.prescription}</div>
+      <div className="rx">{plainPrescription(span.prescription)}</div>
       {span.keepWhen && <div className="keep">둘 때: {span.keepWhen}</div>}
       <div className="hit-actions">
         {sentenceText !== undefined && <SentenceCopyButton text={sentenceText} />}
