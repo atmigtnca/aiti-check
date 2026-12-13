@@ -29,26 +29,30 @@ export function HitRow({
   return (
     <li id={anchorId} tabIndex={anchorId ? -1 : undefined} className={ignored ? 'ignored' : ''}>
       {onJump ? (
-        <button type="button" className="link" aria-controls={markId(span)} onClick={onJump}>
-          문장 {sentence} · <b>{span.text}</b>
+        <button type="button" className="hit-jump" aria-controls={markId(span)} onClick={onJump}>
+          문장 {sentence} · {span.text}
         </button>
       ) : (
-        <span>
-          문장 {sentence} · <b>{span.text}</b>
-        </span>
-      )}{' '}
-      {span.source === 'custom' ? (
-        <span className="rule-link">내 규칙 {span.name}</span>
-      ) : (
-        <Link className="rule-link" to={`/rules?rule=${encodeURIComponent(span.ruleId)}`} target="_blank" rel="noreferrer">
-          {span.ruleId} {span.name}
-        </Link>
-      )}{' '}
-      {levelTag(span)}
+        <p className="hit-jump">
+          문장 {sentence} · {span.text}
+        </p>
+      )}
+      <p className="hit-meta">
+        {span.source === 'custom' ? (
+          <span className="rule-ref">내 규칙 {span.name}</span>
+        ) : (
+          <Link className="rule-ref" to={`/rules?rule=${encodeURIComponent(span.ruleId)}`} target="_blank" rel="noreferrer">
+            {span.ruleId} {span.name}
+          </Link>
+        )}
+        <span className="hit-level">{levelTag(span)}</span>
+      </p>
       <div className="rx">{span.prescription}</div>
       {span.keepWhen && <div className="keep">둘 때: {span.keepWhen}</div>}
-      {sentenceText !== undefined && <SentenceCopyButton text={sentenceText} />}{' '}
-      {action}
+      <div className="hit-actions">
+        {sentenceText !== undefined && <SentenceCopyButton text={sentenceText} />}
+        {action}
+      </div>
     </li>
   );
 }

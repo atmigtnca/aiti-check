@@ -11,12 +11,12 @@ test('먼저 고칠 문장이 세 곳을 넘으면 나머지를 펼쳐 그 문�
   const priority = page.getByTestId('priority-sentences');
   await expect(priority).toContainText('걸린 문장 5곳 중 가중치 큰 3곳');
   await expect(priority.locator('.priority-entry')).toHaveCount(5);
-  const more = priority.locator('details.priority-more');
+  const more = priority.locator('.priority-more');
   const later = more.locator('.priority-entry');
   await expect(later).toHaveCount(2);
   await expect(later.first()).toBeHidden();
 
-  await more.locator(':scope > summary').click();
+  await more.locator(':scope > button').click();
   await expect(later.first()).toBeVisible();
 
   const last = later.last();

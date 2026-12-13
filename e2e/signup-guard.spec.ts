@@ -35,6 +35,7 @@ test('이미 가입된 이메일로 가입하면 로그인으로 가는 단추�
   await openSignup(page, email, PASSWORD);
   await page.getByRole('button', { name: '가입하기' }).click();
   await expect(page).toHaveURL(/\/$/);
+  await page.getByRole('button', { name: email }).click();
   await page.getByRole('button', { name: '로그아웃' }).click();
 
   await openSignup(page, email, PASSWORD);

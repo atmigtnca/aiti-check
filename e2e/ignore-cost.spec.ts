@@ -12,7 +12,7 @@ async function checkIgnoredSentence(page: Page) {
   await page.goto('/');
   await page.getByLabel('검사할 글').fill(TEXT);
   await page.getByRole('button', { name: '검사', exact: true }).click();
-  await page.locator('.score-detail summary').click();
+  await page.locator('.score-detail button.disclosure-trigger').click();
   await expect(page.getByTestId('ignored-score')).toHaveCount(0);
   await page.locator('.hits li').first().getByRole('button', { name: '무시' }).click();
   const ignored = page.getByTestId('ignored-score');
@@ -26,7 +26,7 @@ test('점수 상세에 무시한 지적을 모두 되살릴 때의 점수와 걸
   await checkIgnoredSentence(page);
   await page.screenshot({ path: `${SHOTS}/25-ignore-cost-1280.png`, fullPage: true });
 
-  await page.locator('.ignored-hits summary').click();
+  await page.locator('.ignored-hits button.disclosure-trigger').click();
   await page.locator('.ignored-hits').getByRole('button', { name: '모두 되살리기' }).click();
   await expect(page.getByTestId('ignored-score')).toHaveCount(0);
   await expect(page.locator('.score-line')).toContainText('점수 37.5');

@@ -21,5 +21,5 @@ test('같은 문장이 두 번 있어도 무시한 곳 하나만 다시 검사 �
   await expect(rows).toHaveCount(3);
   await expect(page.locator('.hits li.ignored')).toHaveCount(1);
   await expect(page.locator('.score-line')).toContainText('무시 1곳 뺌');
-  await expect(page.locator('.ignored-hits summary')).toHaveText('무시한 지적 1곳');
+  await expect(page.locator('.ignored-hits button.disclosure-trigger')).toHaveText('무시한 지적 1곳');
 });

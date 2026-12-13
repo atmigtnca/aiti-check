@@ -6,7 +6,7 @@ test('점수 상세에 다음 등급까지 고칠 지적 수와 규칙을 보여
   await page.goto('/');
   await page.getByLabel('검사할 글').fill(TEXT);
   await page.getByRole('button', { name: '검사', exact: true }).click();
-  await page.locator('.score-detail summary').click();
+  await page.locator('.score-detail button.disclosure-trigger').click();
 
   const plan = page.getByTestId('grade-plan');
   await expect(plan).toBeVisible();

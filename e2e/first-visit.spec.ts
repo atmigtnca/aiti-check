@@ -36,7 +36,7 @@ test('첫 방문 화면이 세 단계와 개인정보 안내를 보이고 예시
   await expect(intro).toHaveCount(0);
   await page.getByRole('button', { name: '검사', exact: true }).click();
   await expect(page.getByTestId('score')).toBeVisible();
-  await page.getByRole('button', { name: '복사', exact: true }).click();
+  await page.getByRole('button', { name: '프롬프트 복사', exact: true }).click();
   await expect(page.getByRole('button', { name: '복사됨' })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('편집자');
   await page.screenshot({ path: `${SHOTS}/20-first-example.png`, fullPage: true });

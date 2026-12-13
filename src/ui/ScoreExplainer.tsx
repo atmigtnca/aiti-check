@@ -3,6 +3,7 @@ import type { AnalysisResult } from '../engine/pipeline';
 import { ignoreCost } from '../engine/ignoreCost';
 import { GRADE_LIMITS, WEIGHTS, gradeGap } from '../engine/score';
 import { type GradePlan, nextGradePlan, ruleScoreImpacts, scoreAfterFixing } from '../engine/scoreImpact';
+import { Disclosure } from './Disclosure';
 
 function gradePlanLine(plan: GradePlan): string {
   const shown = plan.rules.reduce((sum, rule) => sum + rule.hits, 0);
@@ -23,8 +24,7 @@ export function ScoreExplainer({ result, all }: { result: AnalysisResult; all: A
   );
   const cost = useMemo(() => ignoreCost(result, all), [result, all]);
   return (
-    <details className="score-detail">
-      <summary>점수 계산과 다음 등급</summary>
+    <Disclosure className="score-detail" label="점수 계산과 다음 등급">
       <ul>
         {cost && (
           <li data-testid="ignored-score">
@@ -71,6 +71,6 @@ export function ScoreExplainer({ result, all }: { result: AnalysisResult; all: A
           )}
         </>
       )}
-    </details>
+    </Disclosure>
   );
 }

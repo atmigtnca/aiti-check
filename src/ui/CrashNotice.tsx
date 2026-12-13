@@ -19,10 +19,10 @@ export function CrashNotice() {
     <div className="crash-band" role="alert" data-testid="crash-notice">
       <p>예상하지 못한 오류가 났습니다. 쓰던 글은 이 화면에 남아 있습니다. 다시 불러오면 이어 갈 수 있습니다.</p>
       <div className="crash-band-actions">
-        <button type="button" onClick={() => window.location.reload()}>
+        <button type="button" className="btn btn--primary" onClick={() => window.location.reload()}>
           다시 불러오기
         </button>
-        <button type="button" onClick={() => setFailed(false)}>
+        <button type="button" className="btn btn--secondary" onClick={() => setFailed(false)}>
           닫기
         </button>
       </div>
