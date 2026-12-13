@@ -1,3 +1,4 @@
+import { spanGroups } from '../engine/overlaps';
 import type { AnalysisResult } from '../engine/pipeline';
 import type { DocumentWarning, Genre, Span } from '../engine/types';
 
@@ -12,7 +13,7 @@ export interface FixItem {
   sentenceText: string;
   expression: string;
   ruleName: string;
-  prescription: string;
+  prescriptions: readonly string[];
   points: number;
 }
 
@@ -114,29 +115,30 @@ export class PromptBuilder {
 }
 
 export function fixItemsFrom(result: AnalysisResult, ignored: ReadonlySet<string> = new Set()): FixItem[] {
-  const items = new Map<string, FixItem>();
+  const items: FixItem[] = [];
   for (const sentence of result.doc.sentences()) {
-    for (const span of sentence.spans()) {
-      if (ignored.has(spanKey(span))) continue;
-      const key = `${sentence.index}:${span.ruleId}`;
-      const prev = items.get(key);
-      if (prev) {
-        prev.points += span.weight;
-        if (!prev.expression.split(' / ').includes(span.text)) prev.expression += ` / ${span.text}`;
-      } else {
-        items.set(key, {
-          sentence: sentence.index,
-          sentenceText: sentence.text,
-          expression: span.text,
-          ruleId: span.ruleId,
-          ruleName: `${span.ruleId} ${span.name}`,
-          prescription: span.prescription,
-          points: span.weight,
-        });
+    const spans = sentence.spans().filter((span) => !ignored.has(spanKey(span)));
+    for (const group of spanGroups(spans)) {
+      const labels: string[] = [];
+      const prescriptions: string[] = [];
+      for (const span of group.members) {
+        const label = `${span.ruleId} ${span.name}`;
+        if (!labels.includes(label)) labels.push(label);
+        const prescription = span.prescription.trim();
+        if (prescription !== '' && !prescriptions.includes(prescription)) prescriptions.push(prescription);
       }
+      items.push({
+        sentence: sentence.index,
+        sentenceText: sentence.text,
+        expression: group.leader.text,
+        ruleId: group.leader.ruleId,
+        ruleName: labels.join(' · '),
+        prescriptions,
+        points: group.leader.weight,
+      });
     }
   }
-  return [...items.values()];
+  return items;
 }
 
 export function fixGroups(items: FixItem[]): FixGroup[] {
