@@ -2,7 +2,8 @@ import type { DocumentWarning } from '../types';
 import type { DetectContext, Detector, DetectorOutput } from './detector';
 
 const FIRST_MARKER = /^(?:먼저|우선|첫째(?:로)?|처음에)(?:은|는|도)?(?:\s|[,.:)]|$)/;
-const NEXT_MARKER = /^(?:다음으로|그다음으로|이어서|다음은|두\s?번째로|둘째(?:로)?)(?:은|는|도)?(?:\s|[,.:)]|$)/;
+const NEXT_MARKER =
+  /^(?:다음으로|그\s?다음으로|이어서|다음은|다음(?=,)|두\s?번째로|세\s?번째로|네\s?번째로|둘째(?:로)?|셋째(?:로)?|넷째(?:로)?)(?:은|는|도)?(?:\s|[,.:)]|$)/;
 const LAST_MARKER = /^(?:마지막으로|끝으로|마지막은|마지막에)(?:은|는|도)?(?:\s|[,.:)]|$)/;
 const MARKER_GROUPS = [FIRST_MARKER, NEXT_MARKER, LAST_MARKER] as const;
 
