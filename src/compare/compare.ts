@@ -223,15 +223,78 @@ const ANTONYM_SETS: readonly AntonymSet[] = [
 
 const ANTONYM_SIMILARITY = 0.5;
 const ANTONYM_MIN_GRAMS = 4;
+const SHIFT_SIMILARITY = 0.7;
+const SHIFT_EVIDENCE_SIMILARITY = 0.4;
+const SHIFT_WINDOW = 8;
 
-function containmentSimilarity(a: string, b: string): number {
-  const left = bigrams(a);
-  const right = bigrams(b);
+function containmentOf(left: Set<string>, right: Set<string>): number {
   const shorter = Math.min(left.size, right.size);
   if (shorter < ANTONYM_MIN_GRAMS) return 0;
   let shared = 0;
   for (const gram of left) if (right.has(gram)) shared += 1;
   return shared / shorter;
+}
+
+function containmentSimilarity(a: string, b: string): number {
+  return containmentOf(bigrams(a), bigrams(b));
+}
+
+interface SentenceMatch {
+  beforeIndex: number;
+  afterIndex: number;
+  before: string;
+  after: string;
+  score: number;
+}
+
+function carriesPolarityChange(before: string, after: string): boolean {
+  return antonymDirection(before, after) !== null || negationCueCount(before) !== negationCueCount(after);
+}
+
+function matchSentences(left: readonly string[], right: readonly string[]): SentenceMatch[] {
+  const leftGrams = left.map(bigrams);
+  const rightGrams = right.map(bigrams);
+  const matches: SentenceMatch[] = [];
+  const settledLeft = new Uint8Array(left.length);
+  const settledRight = new Uint8Array(right.length);
+  for (let i = 0; i < left.length && i < right.length; i++) {
+    const score = containmentOf(leftGrams[i], rightGrams[i]);
+    matches.push({ beforeIndex: i, afterIndex: i, before: left[i], after: right[i], score });
+    if (score >= ANTONYM_SIMILARITY) {
+      settledLeft[i] = 1;
+      settledRight[i] = 1;
+    }
+  }
+  const candidates: { i: number; j: number; score: number; distance: number }[] = [];
+  for (let i = 0; i < left.length; i++) {
+    if (settledLeft[i]) continue;
+    const from = Math.max(0, i - SHIFT_WINDOW);
+    const to = Math.min(right.length - 1, i + SHIFT_WINDOW);
+    for (let j = from; j <= to; j++) {
+      if (j === i || settledRight[j]) continue;
+      const score = containmentOf(leftGrams[i], rightGrams[j]);
+      if (score >= SHIFT_SIMILARITY || (score >= SHIFT_EVIDENCE_SIMILARITY && carriesPolarityChange(left[i], right[j]))) {
+        candidates.push({ i, j, score, distance: Math.abs(i - j) });
+      }
+    }
+  }
+  candidates.sort((a, b) => b.score - a.score || a.distance - b.distance || a.i - b.i || a.j - b.j);
+  const shiftedLeft = new Uint8Array(left.length);
+  const shiftedRight = new Uint8Array(right.length);
+  for (const candidate of candidates) {
+    if (shiftedLeft[candidate.i] || shiftedRight[candidate.j]) continue;
+    shiftedLeft[candidate.i] = 1;
+    shiftedRight[candidate.j] = 1;
+    matches.push({
+      beforeIndex: candidate.i,
+      afterIndex: candidate.j,
+      before: left[candidate.i],
+      after: right[candidate.j],
+      score: candidate.score,
+    });
+  }
+  matches.sort((a, b) => b.score - a.score || a.beforeIndex - b.beforeIndex || a.afterIndex - b.afterIndex);
+  return matches;
 }
 
 function antonymDirection(before: string, after: string): string | null {
@@ -246,17 +309,14 @@ function antonymDirection(before: string, after: string): string | null {
   return null;
 }
 
-function antonymFlip(before: string, after: string): { label: string; index: number } | null {
-  const left = before.split(SENTENCE_SPLIT);
-  const right = after.split(SENTENCE_SPLIT);
-  for (let index = 0; index < left.length; index += 1) {
-    const other = right[index];
-    if (other === undefined) break;
-    if (containmentSimilarity(left[index], other) < ANTONYM_SIMILARITY) continue;
-    const label = antonymDirection(left[index], other);
-    if (label) return { label, index };
+function antonymFlips(matches: readonly SentenceMatch[]): { label: string; match: SentenceMatch }[] {
+  const best = new Map<number, { label: string; match: SentenceMatch }>();
+  for (const match of matches) {
+    if (match.score < ANTONYM_SIMILARITY || best.has(match.beforeIndex)) continue;
+    const label = antonymDirection(match.before, match.after);
+    if (label) best.set(match.beforeIndex, { label, match });
   }
-  return null;
+  return [...best.values()].sort((a, b) => a.match.beforeIndex - b.match.beforeIndex || a.match.afterIndex - b.match.afterIndex);
 }
 
 const TRAILING_PARTICLES = /[지하가이를도은는들을에로]$/;
@@ -272,19 +332,17 @@ function cueStems(text: string): string[] {
 
 const INVERTED_PAIR_SIMILARITY = 0.6;
 
-function hasInvertedPair(before: string, after: string): boolean {
-  const left = before.split(SENTENCE_SPLIT);
-  const right = after.split(SENTENCE_SPLIT);
-  return left.some((sentence, index) => {
-    const other = right[index];
-    if (other === undefined) return false;
-    if (negationCueCount(sentence) === negationCueCount(other)) return false;
-    if (textSimilarity(sentence, other) >= INVERTED_PAIR_SIMILARITY) return true;
-    const leftStems = cueStems(sentence);
-    const rightStems = cueStems(other);
-    return leftStems.some((stem) => stem.length === 2 && other.includes(stem)) ||
-      rightStems.some((stem) => stem.length === 2 && sentence.includes(stem));
-  });
+function invertedPair(matches: readonly SentenceMatch[]): SentenceMatch | null {
+  for (const match of matches) {
+    if (negationCueCount(match.before) === negationCueCount(match.after)) continue;
+    if (textSimilarity(match.before, match.after) >= INVERTED_PAIR_SIMILARITY) return match;
+    const leftStems = cueStems(match.before);
+    const rightStems = cueStems(match.after);
+    const sharesCue = leftStems.some((stem) => stem.length === 2 && match.after.includes(stem)) ||
+      rightStems.some((stem) => stem.length === 2 && match.before.includes(stem));
+    if (sharesCue) return match;
+  }
+  return null;
 }
 
 function numbersInProse(text: string): string[] {
@@ -295,31 +353,99 @@ function numbersInProse(text: string): string[] {
     .map((match) => match[0]);
 }
 
-export function detectMeaningLoss(before: string, after: string): MeaningChange[] {
-  const out: MeaningChange[] = [];
-  const pool = numbersInProse(after).map(canonicalNumber);
-  for (const n of numbersInProse(before)) {
+interface MeaningFinding {
+  kind: MeaningChange['kind'];
+  original: string;
+  beforeIndex: number | null;
+  afterIndex: number | null;
+}
+
+function splitSentences(text: string): string[] {
+  return text.split(SENTENCE_SPLIT).filter((sentence) => sentence !== '');
+}
+
+function sentenceHolding(sentences: readonly string[], needle: string): number | null {
+  const at = sentences.findIndex((sentence) => sentence.includes(needle));
+  return at < 0 ? null : at;
+}
+
+function meaningFindings(
+  beforeText: string,
+  afterText: string,
+  left: readonly string[],
+  right: readonly string[],
+): MeaningFinding[] {
+  const out: MeaningFinding[] = [];
+  const pool = numbersInProse(afterText).map(canonicalNumber);
+  for (const n of numbersInProse(beforeText)) {
     const i = pool.indexOf(canonicalNumber(n));
-    if (i >= 0) pool.splice(i, 1);
-    else out.push({ kind: '숫자', original: n });
+    if (i >= 0) {
+      pool.splice(i, 1);
+      continue;
+    }
+    const at = sentenceHolding(left, n);
+    out.push({ kind: '숫자', original: n, beforeIndex: at, afterIndex: at });
   }
-  for (const m of before.matchAll(QUOTED)) {
+  for (const m of beforeText.matchAll(QUOTED)) {
     const inner = m.slice(1).find((g) => g !== undefined)!;
-    if (!after.includes(inner)) out.push({ kind: '인용', original: inner });
+    if (afterText.includes(inner)) continue;
+    const at = sentenceHolding(left, inner);
+    out.push({ kind: '인용', original: inner, beforeIndex: at, afterIndex: at });
   }
-  const beforeLevel = speechLevelOf(before);
-  const afterLevel = speechLevelOf(after);
+  const beforeLevel = speechLevelOf(beforeText);
+  const afterLevel = speechLevelOf(afterText);
   if (beforeLevel !== '섞임' && afterLevel !== '섞임' && beforeLevel !== afterLevel) {
-    out.push({ kind: '말투', original: `${beforeLevel} → ${afterLevel}` });
+    out.push({ kind: '말투', original: `${beforeLevel} → ${afterLevel}`, beforeIndex: null, afterIndex: null });
   }
-  const beforeCues = negationCueCount(before);
-  const afterCues = negationCueCount(after);
-  if (beforeCues !== afterCues && hasInvertedPair(before, after)) {
-    out.push({ kind: '부정', original: `${beforeCues}곳 → ${afterCues}곳` });
+  const beforeCues = negationCueCount(beforeText);
+  const afterCues = negationCueCount(afterText);
+  const matches = matchSentences(left, right);
+  if (beforeCues !== afterCues) {
+    const pair = invertedPair(matches);
+    if (pair) {
+      out.push({
+        kind: '부정',
+        original: `${beforeCues}곳 → ${afterCues}곳`,
+        beforeIndex: pair.beforeIndex,
+        afterIndex: pair.afterIndex,
+      });
+    }
   }
-  const flip = antonymFlip(before, after);
-  if (flip) out.push({ kind: '부정', original: flip.label });
+  for (const flip of antonymFlips(matches)) {
+    out.push({
+      kind: '부정',
+      original: flip.label,
+      beforeIndex: flip.match.beforeIndex,
+      afterIndex: flip.match.afterIndex,
+    });
+  }
   return out;
+}
+
+function meaningChangeOf(
+  finding: MeaningFinding,
+  left: readonly { index: number; text: string }[],
+  right: readonly { index: number; text: string }[],
+): MeaningChange {
+  if (finding.beforeIndex === null) return { kind: finding.kind, original: finding.original };
+  const target = left[finding.beforeIndex];
+  if (target === undefined) return { kind: finding.kind, original: finding.original };
+  return {
+    kind: finding.kind,
+    original: finding.original,
+    sentence: {
+      index: target.index,
+      before: target.text,
+      after: finding.afterIndex === null ? null : (right[finding.afterIndex]?.text ?? null),
+    },
+  };
+}
+
+export function detectMeaningLoss(before: string, after: string): MeaningChange[] {
+  return meaningFindings(before, after, splitSentences(before), splitSentences(after)).map(({ kind, original }) => ({
+    kind,
+    original,
+  }));
 }
 
 const restoreRules: Rule[] = lexiconEntries.filter((e) => e.restore).map((e) => new LexiconRuleAdapter(e).toRule());
@@ -329,22 +455,6 @@ export function newRestoreTells(before: string, after: string): Comparison['newR
     if (rule.find(before).length) return [];
     return rule.find(after).map((m) => ({ ruleId: rule.id, name: rule.name, text: after.slice(m.start, m.end) }));
   });
-}
-
-function locateSentence(before: AnalysisResult, after: AnalysisResult, change: MeaningChange): MeaningChange {
-  if (change.kind === '말투') return change;
-  const sentences = before.doc.sentences();
-  const afterSentences = after.doc.sentences();
-  const position =
-    change.kind === '부정'
-      ? sentences.findIndex((sentence, index) => {
-          const other = afterSentences[index]?.text ?? '';
-          return negationCueCount(sentence.text) !== negationCueCount(other) || antonymDirection(sentence.text, other) !== null;
-        })
-      : sentences.findIndex((sentence) => sentence.text.includes(change.original));
-  if (position < 0) return change;
-  const target = sentences[position];
-  return { ...change, sentence: { index: target.index, before: target.text, after: afterSentences[position]?.text ?? null } };
 }
 
 export function warningDeltas(before: DocumentWarning[], after: DocumentWarning[]): WarningDelta[] {
@@ -383,7 +493,15 @@ export function compare(
   }));
   const rateInfo = measureChangeRate(before.text, after.text);
   const rate = rateInfo.rate;
-  const changes = detectMeaningLoss(before.text, after.text).map((change) => locateSentence(before, after, change));
+  const leftSentences = before.doc.sentences();
+  const rightSentences = after.doc.sentences();
+  const findings = meaningFindings(
+    before.text,
+    after.text,
+    leftSentences.map((sentence) => sentence.text),
+    rightSentences.map((sentence) => sentence.text),
+  );
+  const changes = findings.map((finding) => meaningChangeOf(finding, leftSentences, rightSentences));
   const tells = newRestoreTells(before.text, after.text);
   const scoreDelta = Math.round((after.score.per100 - before.score.per100) * 100) / 100;
   return {
