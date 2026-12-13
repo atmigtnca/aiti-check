@@ -32,6 +32,27 @@ describe('검사 정확도 표본', () => {
     expect(long.warnings.map((warning) => warning.id)).toContain('M-SAME-ENDING');
   });
 
+  it('인사나 요청으로 끝나는 메일 모양 글은 장르를 고르지 않아도 같은 종결어미를 경고하지 않는다', () => {
+    const mail = HUMAN_MAIL_PROSE.flatMap((text) => analyze(text).warnings);
+    expect(mail.filter((warning) => warning.id === 'M-SAME-ENDING')).toEqual([]);
+    const fourPolite = analyze('보고서를 보냅니다. 일정을 확인합니다. 예산을 검토합니다. 인력을 배정합니다.');
+    expect(fourPolite.warnings.map((warning) => warning.id)).toContain('M-SAME-ENDING');
+  });
+
+  it('확인해 주시기 바랍니다로 끝나는 메일 모양 글도 장르를 고르지 않아 같은 종결어미를 경고하지 않는다', () => {
+    const requestClosings = [
+      '견적서 보내 주셨습니다. 수량은 20개로 맞습니다. 납기는 12월 20일이면 됩니다. 확인해 주시기 바랍니다.',
+      '자료를 첨부해 드렸습니다. 표지는 붉은색으로 맞습니다. 용량은 3메가입니다. 검토해 주시기 바랍니다.',
+      '일정을 조율해 두었습니다. 장소는 5층 회의실입니다. 참석자는 네 명입니다. 회신해 주시면 감사하겠습니다.',
+      '일정을 조율해 두었습니다. 장소는 5층 회의실입니다. 참석자는 네 명입니다. 보내 주시길 바랍니다.',
+    ];
+    for (const text of requestClosings) {
+      expect(analyze(text).warnings.map((warning) => warning.id), text).not.toContain('M-SAME-ENDING');
+    }
+    const longMail = analyze('보고서를 보냅니다. 일정을 확인합니다. 예산을 검토합니다. 인력을 배정합니다. 회의를 잡습니다. 결과를 공유합니다. 확인해 주시기 바랍니다.');
+    expect(longMail.warnings.map((warning) => warning.id)).toContain('M-SAME-ENDING');
+  });
+
   it('AI가 쓴 글 열일곱 편 모두에서 걸린 곳을 찾는다', () => {
     expect(AI_PROSE.filter((text) => analyze(text).spans.length > 0)).toHaveLength(17);
   });
