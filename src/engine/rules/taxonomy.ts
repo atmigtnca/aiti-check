@@ -53,7 +53,7 @@ export const TAXONOMY_PATTERNS: TaxonomyPattern[] = [
   },
   {
     id: 'A-19',
-    name: '이중 조사 결합(-에서의·-으로의·-에의 등)',
+    name: '이중 조사 결합',
     severity: 'S2',
     prescription: '조사를 하나로 줄이거나 절로 풀어 쓴다. 예) "학교에서의 생활" → "학교 생활", "학교에서 지내는 일".',
     regex: '[가-힣](?:으로부터|로부터|에서|에로|으로|에)의(?![가-힣])',
@@ -111,7 +111,7 @@ export const TAXONOMY_PATTERNS: TaxonomyPattern[] = [
   },
   {
     id: 'I-3',
-    name: '형식명사 결산 "~다는 것이다/뜻이다/점이다"',
+    name: '형식명사 결산 "~다는 것이다"',
     severity: 'S2',
     prescription: '종결어미로 직결한다. 예) "변화가 크다는 것이다" → "변화가 크다". 한 문서에 2회 이하.',
     regex: '[다라]는\\s?(?:것|뜻|점)이다',
