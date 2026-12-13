@@ -225,6 +225,12 @@ const ANTONYM_SETS: readonly AntonymSet[] = [
     upLabel: '커졌다',
     downLabel: '작아졌다',
   },
+  {
+    up: /앞섰|앞서|앞선/,
+    down: /뒤처|뒤떨어/,
+    upLabel: '앞서다',
+    downLabel: '뒤처지다',
+  },
 ];
 
 const ANTONYM_SIMILARITY = 0.5;

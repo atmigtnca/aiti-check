@@ -137,6 +137,24 @@ export const FARTHER_SHIFTED_KEPT: MeaningPair[] = [
   { before: '직원 만족도가 눈에 띄게 향상됐다.', after: `${FARTHER_FILLERS} 직원 만족도는 눈에 띄게 향상됐다.` },
 ];
 
+export const ANTONYM_AHEAD_FLIPS: MeaningPair[] = [
+  { before: 'A사는 경쟁사를 앞서 있다.', after: 'A사는 경쟁사에 뒤처져 있다.' },
+  { before: '지난해 시장점유율에서 B사가 앞섰다.', after: '지난해 시장점유율에서 B사가 뒤처졌다.' },
+  { before: '우리 팀이 상대 팀을 앞섰다.', after: '우리 팀이 상대 팀에 뒤처졌다.' },
+  { before: '점유율은 경쟁사를 앞서는 수준이었다.', after: '점유율은 경쟁사에 뒤처지는 수준이었다.' },
+  { before: '선두를 달리며 경쟁사를 앞서 갔다.', after: '선두를 달리며 경쟁사에 뒤처져 갔다.' },
+  { before: '두 회사 중 B사가 앞섰다.', after: '두 회사 중 B사가 뒤처졌다.' },
+];
+
+export const ANTONYM_AHEAD_KEPT: MeaningPair[] = [
+  { before: '그는 경쟁사를 앞서 있다.', after: '그는 경쟁사보다 앞서 있다.' },
+  { before: '회의 앞에서 발표했다.', after: '회의장에서 발표했다.' },
+  { before: '앞선 회의를 마치고 자료를 정리했다.', after: '지난 회의를 마치고 자료를 정리했다.' },
+  { before: 'A사는 B사를 앞섰고 C사는 D사에 뒤처졌다.', after: 'A사는 B사보다 앞섰고 C사는 D사보다 뒤처졌다.' },
+  { before: '그는 출발에서 뒤처졌지만 끝까지 달렸다.', after: '그는 출발에서 밀렸지만 끝까지 달렸다.' },
+  { before: '격차를 좁히며 경쟁사를 따라잡았다.', after: '격차를 벌리며 경쟁사를 앞섰다.' },
+];
+
 export const ANTONYM_SHADOWED: MeaningPair[] = [
   { before: '매출이 30% 늘었다.', after: '매출이 30% 줄었다. 매출이 30% 늘었다.' },
   { before: '이 시스템의 처리 속도는 빠르다.', after: '이 시스템은 느리다. 이 시스템의 처리 속도는 빠르다.' },

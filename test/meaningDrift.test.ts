@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { compare, detectMeaningLoss } from '../src/compare/compare';
-import { ANTONYM_FARTHER_SHIFTED, ANTONYM_FAR_SHIFTED, ANTONYM_FLIPS, ANTONYM_KEPT, ANTONYM_SHADOWED, ANTONYM_SHIFTED, ANTONYM_SIZE_FLIPS, ANTONYM_SIZE_KEPT, FARTHER_SHIFTED_KEPT, FAR_SHIFTED_KEPT, MEANING_KEPT, MULTI_POLARITY_FLIPS, MULTI_POLARITY_KEPT, POLARITY_FLIPS, POLARITY_SHIFTED, SHIFTED_KEPT } from './meaningCorpus';
+import { ANTONYM_AHEAD_FLIPS, ANTONYM_AHEAD_KEPT, ANTONYM_FARTHER_SHIFTED, ANTONYM_FAR_SHIFTED, ANTONYM_FLIPS, ANTONYM_KEPT, ANTONYM_SHADOWED, ANTONYM_SHIFTED, ANTONYM_SIZE_FLIPS, ANTONYM_SIZE_KEPT, FARTHER_SHIFTED_KEPT, FAR_SHIFTED_KEPT, MEANING_KEPT, MULTI_POLARITY_FLIPS, MULTI_POLARITY_KEPT, POLARITY_FLIPS, POLARITY_SHIFTED, SHIFTED_KEPT } from './meaningCorpus';
 
 function polarityChanges(pair: { before: string; after: string }) {
   return detectMeaningLoss(pair.before, pair.after).filter((change) => change.kind === '부정');
@@ -84,6 +84,12 @@ describe('의미 변경 의심: 반대말', () => {
 
   it('크기 변화가 같은 방향인 표본 5쌍은 짚지 않는다', () => {
     expect(ANTONYM_SIZE_KEPT.filter((pair) => antonymChanges(pair).length > 0)).toHaveLength(0);
+  });
+
+  it('앞서다/뒤처지다로 뒤집힌 표본 6쌍을 모두 짚고 조사·관형사 표본은 짚지 않는다', () => {
+    expect(ANTONYM_AHEAD_FLIPS.filter((pair) => antonymChanges(pair).length > 0)).toHaveLength(6);
+    expect(antonymChanges(ANTONYM_AHEAD_FLIPS[0])).toEqual([{ kind: '부정', original: '앞서다 → 뒤처지다' }]);
+    expect(ANTONYM_AHEAD_KEPT.filter((pair) => antonymChanges(pair).length > 0)).toHaveLength(0);
   });
 
   it('반대말이 뒤집히면 점수가 줄어도 개선으로 치지 않고 그 문장을 짝지어 보여 준다', () => {
