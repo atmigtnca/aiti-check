@@ -22,5 +22,5 @@ test('문장 지적은 없고 문서 경고만 남아도 경고를 알리고 그
   const prompt = await page.evaluate(() => navigator.clipboard.readText());
   expect(prompt).toContain('[문서 전체]');
   expect(prompt).toContain('같은 종결어미 연속');
-  expect(prompt).toContain('문장별로 고칠 곳은 없습니다');
+  expect(prompt).toContain('위 [문서 전체] 지시만 반영해 고쳐 주세요');
 });
