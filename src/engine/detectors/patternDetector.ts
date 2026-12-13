@@ -37,6 +37,7 @@ export class PatternDetector implements Detector {
 }
 
 const EXCLUDE_CONTEXT_CHARS = 12;
+const SENTENCE_LEADING_MARKS = /[\s([{\u201c\u201d\u2018\u2019\u300c\u300d\u300e\u300f\u3010\u3011\u3008\u3009\u300a\u300b\uff08\uff09\uff3b\uff3d\uff5b\uff5d"'’)\]}\u2014\u2013\u2015]/;
 const excludeContexts = new Map<string, RegExp>();
 
 function compiledExclude(source: string): RegExp {
@@ -63,6 +64,6 @@ function withinPatternScope(pattern: PatternSpec, ctx: DetectContext, start: num
   }
   if (!pattern.requiresSentenceStart) return true;
   let before = start - 1;
-  while (before >= 0 && (ctx.doc.text[before] === ' ' || ctx.doc.text[before] === '\t')) before--;
-  return before < 0 || /[.!?\n]/.test(ctx.doc.text[before]);
+  while (before >= 0 && SENTENCE_LEADING_MARKS.test(ctx.doc.text[before] ?? '')) before--;
+  return before < 0 || /[.!?]/.test(ctx.doc.text[before] ?? '');
 }
