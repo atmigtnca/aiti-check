@@ -9,6 +9,29 @@ describe('전후 비교', () => {
     expect(c.improved).toBe(true);
   });
 
+  it('문서 경고만 줄면 점수가 같아도 개선으로 친다', () => {
+    const pairs: [string, string][] = [
+      [
+        '이 태도는 중요하다. 이 습관은 결과를 바꾼다. 이 방식은 삶을 만들다.',
+        '2023년 조사에서 응답자 61%가 이 방식을 쓴다고 답했다. 같은 기간 비용은 12% 줄었다. 다음 달에도 이 조사를 이어간다.',
+      ],
+      [
+        '노력은 중요하다. 습관은 결과를 바꾼다. 태도는 삶을 만들다.',
+        '지난해 방문객은 1,204명이었다. 안내 창구는 오전 9시부터 오후 5시까지 열었다. 새 표지판은 214곳에 붙였다.',
+      ],
+    ];
+    for (const [before, after] of pairs) {
+      const c = compare(before, after, '일반');
+      expect(c.scoreDelta, before).toBe(0);
+      expect(c.after.warnings.length, before).toBeLessThan(c.before.warnings.length);
+      expect(c.after.spans.length, before).toBeLessThanOrEqual(c.before.spans.length);
+      expect(c.meaningChanges, before).toEqual([]);
+      expect(c.improved, before).toBe(true);
+    }
+    const same = '이 태도는 중요하다. 이 습관은 결과를 바꾼다. 이 방식은 삶을 만들다.';
+    expect(compare(same, same, '일반').improved).toBe(false);
+  });
+
   it('숫자가 바뀌면 의미 변경 의심이고 개선으로 치지 않는다', () => {
     const c = compare('결론적으로 매출이 30% 늘었다.', '매출이 40% 늘었다.');
     expect(c.meaningChanges).toEqual([

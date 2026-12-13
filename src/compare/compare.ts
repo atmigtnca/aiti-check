@@ -872,6 +872,8 @@ export function compare(
   const changes = findings.map((finding) => meaningChangeOf(finding, leftSentences, rightSentences));
   const tells = newRestoreTells(before.text, after.text);
   const scoreDelta = Math.round((after.score.per100 - before.score.per100) * 100) / 100;
+  const warningDelta = after.warnings.length - before.warnings.length;
+  const hitsDelta = after.spans.length - before.spans.length;
   return {
     before,
     after,
@@ -884,6 +886,8 @@ export function compare(
     meaningChanges: changes,
     warningDeltas: warningDeltas(before.warnings, after.warnings),
     newRestoreTells: tells,
-    improved: scoreDelta < 0 && changes.length === 0,
+    improved:
+      changes.length === 0 &&
+      (scoreDelta < 0 || (scoreDelta === 0 && warningDelta < 0 && hitsDelta <= 0)),
   };
 }
