@@ -121,7 +121,7 @@ describe('문장별 비교', () => {
     expect(describeSentenceDiff(sentenceDiff([], ['하나다.']))).toBe('바뀐 문장 0개 · 새 문장 1개 · 그대로 0개');
   });
 
-  it('문장이 아주 많은 글은 자리 순서로 짝지어도 빠짐없이 세고 빠르게 끝난다', () => {
+  it('문장이 아주 많은 글에서 모든 문장을 고쳐도 빠짐없이 세고 빠르게 끝난다', () => {
     const before = Array.from({ length: 1200 }, (_, i) => `문장 ${i + 1}번이다.`);
     const after = before.map((text) => text.replace('이다', '입니다'));
     const started = Date.now();
@@ -129,6 +129,31 @@ describe('문장별 비교', () => {
     expect(diff.pairs).toHaveLength(1200);
     expect(diff.changedCount).toBe(1200);
     expect(Date.now() - started).toBeLessThan(500);
+  });
+
+  it('문장이 아주 많은 글 맨 앞에 문장이 늘어도 나머지는 그대로로 센다', () => {
+    const before = Array.from({ length: 1200 }, (_, i) => `문장 ${i + 1}번이다.`);
+    const added = Array.from({ length: 30 }, (_, i) => `새 문장 ${i + 1}번이다.`);
+    const after = [...added, ...before];
+    const started = Date.now();
+    const diff = sentenceDiff(before, after);
+    expect(diff.sameCount).toBe(1200);
+    expect(diff.addedCount).toBe(30);
+    expect(diff.changedCount).toBe(0);
+    expect(diff.removedCount).toBe(0);
+    expect(Date.now() - started).toBeLessThan(500);
+  });
+
+  it('문장이 아주 많은 글 중간이 지워지고 한 문장이 고쳐져도 나머지는 그대로로 센다', () => {
+    const before = Array.from({ length: 1200 }, (_, i) => `문장 ${i + 1}번이다.`);
+    const after = before
+      .filter((_, i) => i < 500 || i >= 525)
+      .map((text, i) => (i === 10 ? text.replace('이다', '입니다') : text));
+    const diff = sentenceDiff(before, after);
+    expect(diff.sameCount).toBe(1174);
+    expect(diff.removedCount).toBe(25);
+    expect(diff.changedCount).toBe(1);
+    expect(diff.addedCount).toBe(0);
   });
 
   it('엔진이 나눈 문장 텍스트를 그대로 짝지어 넘긴다', () => {
