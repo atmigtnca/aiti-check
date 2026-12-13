@@ -28,7 +28,7 @@ const IMAGINE_OPENER = /상상해\s?(?:보세요|봅시다|보자|보십시오|�
 const READER_THANKS = /(?:읽어|봐|방문해|찾아)\s?주셔서\s?감사/;
 const QUESTION_WORD = /(?:무엇|어떻게|어떤|어떨|왜|무슨)/;
 const QUESTION_TAIL = /(?:까요|인가요|가요|나요|일지\s?알아보)/;
-const ANSWER_LEAD = /^(?:바로\s|그것은\s|그게\s?바로\s|답은\s|정답은\s|그\s?이유는\s|그\s?답은\s)/;
+const ANSWER_LEAD = /^(?:바로\s|그것은\s|그게\s?바로\s|답은\s|정답은\s|그\s?이유는\s|이유는\s|비결은\s|핵심은\s|그\s?답은\s)/;
 const STRATEGY_WORD = /(?:방법|기준|원칙|전략|습관|방식|차이|핵심|자세|점검|요소|역할|의미|실천|활용|접근|해법|비결|선택|중요|과제|문제|방향|목표|메시지)/;
 const DISCOURSE_LEAD = /^(?:그렇다면|그러면|그런데|그래서)/;
 
