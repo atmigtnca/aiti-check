@@ -13,7 +13,43 @@ describe('프롬프트가 지킬 사실 뽑기', () => {
 
   it('시간·거리·개수 단위와 한 자리 수의 단위를 그대로 남긴다', () => {
     const facts = protectedFacts('0시 10분에 출발해 5킬로를 걸었고, 3가지 안을 비교했다.');
-    expect(facts.numbers).toEqual(['0시', '10분', '5킬로', '3가지']);
+    expect(facts.numbers).toEqual(['0시 10분', '5킬로', '3가지']);
+  });
+
+  it('오전 오후가 없는 시각도 분·초·반까지 통째로 남긴다', () => {
+    expect(protectedFacts('12시 30분에 점심을 먹었다.').numbers).toEqual(['12시 30분']);
+    expect(protectedFacts('9시 5분 30초에 문이 열렸다.').numbers).toEqual(['9시 5분 30초']);
+    expect(protectedFacts('3시 반에 만나기로 했다.').numbers).toEqual(['3시 반']);
+    expect(protectedFacts('오후 3시 반에 만난다.').numbers).toEqual(['오후 3시 반']);
+  });
+
+  it('날짜 뒤에 붙은 오전 오후 없는 시각도 통째로 남긴다', () => {
+    expect(protectedFacts('행사는 2024년 3월 15일 3시 30분에 열린다.').numbers).toEqual(['2024년 3월 15일 3시 30분']);
+    expect(protectedFacts('접수는 3월 15일 3시 30분에 끝난다.').numbers).toEqual(['3월 15일 3시 30분']);
+    expect(protectedFacts('마감은 2024-03-15 3시 30분이다.').numbers).toEqual(['2024-03-15 3시 30분']);
+  });
+
+  it('단위가 이어진 기간과 반을 통째로 남긴다', () => {
+    expect(protectedFacts('소요 시간은 1시간 30분이다.').numbers).toEqual(['1시간 30분']);
+    expect(protectedFacts('2시간 30분 동안 논의했다.').numbers).toEqual(['2시간 30분']);
+    expect(protectedFacts('1시간 반이 걸렸다.').numbers).toEqual(['1시간 반']);
+    expect(protectedFacts('3시간 반 동안 준비했다.').numbers).toEqual(['3시간 반']);
+    expect(protectedFacts('기간은 2일 3시간이다.').numbers).toEqual(['2일 3시간']);
+    expect(protectedFacts('1년 3개월이 지났다.').numbers).toEqual(['1년 3개월']);
+    expect(protectedFacts('30분간 쉬었다.').numbers).toEqual(['30분간']);
+  });
+
+  it('한글로 쓴 시각과 기간의 반도 떼지 않고 남긴다', () => {
+    expect(protectedFacts('세 시 반에 만나자.').numbers).toEqual(['세 시 반']);
+    expect(protectedFacts('한 시간 반이 걸렸다.').numbers).toEqual(['한 시간 반']);
+    expect(protectedFacts('두 시간 반이 걸렸다.').numbers).toEqual(['두 시간 반']);
+    expect(protectedFacts('한 시간 30분이 걸렸다.').numbers).toEqual(['한 시간 30분']);
+  });
+
+  it('오후를 붙인 시간 길이와 반복 표현을 시각으로 세지 않는다', () => {
+    expect(protectedFacts('오후 3시간 동안 진행했다.').numbers).toEqual(['3시간']);
+    expect(protectedFacts('같은 동작을 3시간 반복했다.').numbers).toEqual(['3시간']);
+    expect(protectedFacts('소요 시간은 3시간이었다.').numbers).toEqual(['3시간']);
   });
 
   it('따옴표 모양과 상관없이 인용한 말을 그대로 뽑는다', () => {
@@ -148,6 +184,11 @@ describe('프롬프트에 지킬 사실 넣기', () => {
     expect(plain).not.toContain('원문의 수치·날짜');
     expect(plain).not.toContain('원문의 인용');
     expect(plain).not.toContain('위에 적은 수치');
+  });
+
+  it('오전 오후 없는 시각과 이어진 기간도 지킬 것 목록에 통째로 들어간다', () => {
+    const withClock = rewritePrompt(analyze('회의는 0시 10분에 시작해 1시간 30분이 걸렸다. 결론적으로 효과적입니다.', '보고서'));
+    expect(withClock).toContain('- 원문의 수치·날짜: 0시 10분, 1시간 30분');
   });
 
   it('한 문장 프롬프트에도 그 문장의 수치와 인용을 적는다', () => {
