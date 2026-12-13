@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { scanMarkup } from '../src/engine/markdown';
 import { type PriorityItem } from '../src/engine/priority';
 import { focusPrompt, focusPrompts } from '../src/prompt/focusPrompt';
 
@@ -97,6 +98,37 @@ describe('문장 하나 고치기 프롬프트', () => {
     expect(code).toContain('- 코드 블록·표·링크 주소·HTML 태그는 손대지 않고 그대로 둡니다.');
     const plain = focusPrompt({ sentence: '이 문제에 있어 중요하다.', items: ITEMS.slice(0, 1) });
     expect(plain).not.toContain('코드 블록');
+  });
+
+  it('맨주소·닫는 태그·굵은 표시·각주가 든 문장에도 손대지 말라는 보존 규칙을 더한다', () => {
+    const sentences = [
+      '자세한 내용은 https://example.com/guide 에서 확인하실 수 있습니다.',
+      '자세한 내용은 www.example.com/guide 에서 확인하실 수 있습니다.',
+      '본문은 여기까지입니다.</p>',
+      '**중요하다**는 말을 이 문장은 합니다.',
+      '이 주장에는 근거가 있다[^1].',
+      '자세한 내용은 [안내 문서][guide]를 참고하세요.',
+      '> 이 말은 중요합니다.',
+    ];
+    for (const sentence of sentences) {
+      expect(focusPrompt({ sentence, items: ITEMS.slice(0, 1) }), sentence).toContain(
+        '- 코드 블록·표·링크 주소·HTML 태그는 손대지 않고 그대로 둡니다.',
+      );
+    }
+  });
+
+  it('문장 프롬프트의 마크업 판정은 검사 엔진의 판정과 같다', () => {
+    const sentences = [
+      '결론적으로 [공식 안내](https://example.com/guide)를 확인하세요.',
+      '문의는 help@example.com 으로 보내 주세요.',
+      '이 문장은 중요합니다.',
+      '이 방식[표 1]은 중요합니다.',
+      '| 항목 | 값 | 중요하다 |',
+    ];
+    for (const sentence of sentences) {
+      const hasRule = focusPrompt({ sentence, items: ITEMS.slice(0, 1) }).includes('코드 블록');
+      expect(hasRule, sentence).toBe(scanMarkup(sentence).hasMarkup);
+    }
   });
 
   it('Claude 문장 프롬프트는 문장을 original 태그로 감싸고 고친 문장을 revised 태그로 받는다', () => {

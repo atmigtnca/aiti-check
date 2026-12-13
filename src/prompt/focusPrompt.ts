@@ -1,3 +1,4 @@
+import { scanMarkup } from '../engine/markdown';
 import type { PriorityItem, PrioritySentence } from '../engine/priority';
 import { INTENSITY_LINE, TARGET_FRAMES } from './exportTemplate';
 import type { Intensity, Target } from './promptBuilder';
@@ -20,10 +21,6 @@ const KEEP_RULES = [
 
 const MARKUP_KEEP_RULE = '코드 블록·표·링크 주소·HTML 태그는 손대지 않고 그대로 둡니다.';
 
-function sentenceHasMarkup(sentence: string): boolean {
-  return /`[^`\n]+`|!?\[[^\]\n]*\]\([^)\n]*\)|<[A-Za-z][^>\n]*>|(?:^|\n)\s*\|[^|\n]+\|/.test(sentence);
-}
-
 export function focusPrompt({ sentence, items, ignoredCount = 0, target = 'ChatGPT', intensity = '보통' }: FocusPromptInput): string {
   const frame = TARGET_FRAMES[target];
   return [
@@ -32,7 +29,7 @@ export function focusPrompt({ sentence, items, ignoredCount = 0, target = 'ChatG
     '아래 한 문장만 고칩니다. 다른 문장과 문단은 다루지 않습니다.',
     '[지킬 것]',
     ...KEEP_RULES.map((rule) => `- ${rule}`),
-    ...(sentenceHasMarkup(sentence) ? [`- ${MARKUP_KEEP_RULE}`] : []),
+    ...(scanMarkup(sentence).hasMarkup ? [`- ${MARKUP_KEEP_RULE}`] : []),
     ...protectedFactLines(sentence, '이 문장의'),
     '[고칠 곳]',
     ...(items.length === 0
