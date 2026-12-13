@@ -32,7 +32,7 @@ describe('메일 인사말 마무리(A-37)의 예식 갈래', () => {
   it('인사말 마무리가 두 번이면 둘 다 S1으로 셈', () => {
     const spans = spansOf('새해 복 많이 받으십시오. 가정에 건강과 평안이 함께하기를 진심으로 기원합니다.', '메일', 'A-37');
     expect(spans.map((span) => span.severity)).toEqual(['S1', 'S1']);
-    expect(spans.map((span) => span.weight)).toEqual([3, 3]);
+    expect(spans.map((span) => span.weight)).toEqual([5, 5]);
   });
 
   it('받으시고·기원합니다 단독·감사드립니다 단독은 세지 않음', () => {

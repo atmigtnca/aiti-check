@@ -21,7 +21,7 @@ describe('구호·예식 마무리(A-37)의 횟수 조건 무게', () => {
   it('구호·예식 마무리가 두 번이면 둘 다 S1으로 셈', () => {
     const spans = spansOf('말씀을 드리고자 합니다. 간곡히 당부드립니다.', '메일', 'A-37');
     expect(spans.map((span) => span.severity)).toEqual(['S1', 'S1']);
-    expect(spans.map((span) => span.weight)).toEqual([3, 3]);
+    expect(spans.map((span) => span.weight)).toEqual([5, 5]);
   });
 
   it('구호 마무리가 세 번이면 S1으로 셈', () => {
