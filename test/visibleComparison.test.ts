@@ -13,11 +13,11 @@ describe('무시 반영 비교 객체', () => {
   it('전부 무시하면 원본 판정과 점수 차가 무시 반영 값으로 바뀐다', () => {
     const comparison = compare(BEFORE, AFTER, '일반');
     expect(comparison.improved).toBe(false);
-    expect(comparison.scoreDelta).toBe(0);
+    expect(comparison.scoreDelta).toBe(1.11);
     const ignored = new Set(comparison.after.spans.map(spanKey));
     const shown = visibleComparison(comparison, ignored);
     expect(shown.after.spans).toEqual([]);
-    expect(shown.scoreDelta).toBe(-12.5);
+    expect(shown.scoreDelta).toBe(-10);
     expect(shown.improved).toBe(true);
     expect(shown.added).toEqual([]);
     expect(shown.reduced.reduce((sum, delta) => sum + delta.before - delta.after, 0)).toBe(

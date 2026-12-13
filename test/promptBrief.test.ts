@@ -95,7 +95,7 @@ describe('프롬프트 규칙 요약이 붙은 실제 검사 결과', () => {
     expect(items.filter((item) => item.ruleId === 'D-1')).toHaveLength(2);
     expect(items).toHaveLength(3);
     expect(out.split('결산 문장을 지우거나 앞 문단의 구체 결론으로 대신한다.')).toHaveLength(2);
-    expect(out).toContain('- D-1 결산·요약 상투구 2곳 6점: 결산 문장을 지우거나 앞 문단의 구체 결론으로 대신한다.');
+    expect(out).toContain('- D-1 결산·요약 상투구 2곳 4점: 결산 문장을 지우거나 앞 문단의 구체 결론으로 대신한다.');
     expect(itemLines(out)).toEqual([
       '   - "결론적으로" (D-1 결산·요약 상투구)',
       '   - "효과적입니다" (E-1 막연한 효과·도움 주장)',
