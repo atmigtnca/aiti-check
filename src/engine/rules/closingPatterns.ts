@@ -79,4 +79,15 @@ export const CLOSING_PATTERNS: PatternSpec[] = [
     minCount: 1,
     skipGenres: ['일반', '보고서', '메일'],
   },
+  {
+    id: 'A-40',
+    name: '"높은 완성도" 성과 호평',
+    severity: 'S2',
+    prescription:
+      '"높은 완성도", "쾌거를 이루었다" 같은 호평 대신 무엇이 얼마나 좋아졌는지 수치와 사례로 적는다.',
+    regex: '(?:높은\\s?완성도|큰\\s?호평|호평을\\s?받았다|쾌거를\\s?이루었다|역대\\s?최고\\s?실적)',
+    scope: 'each',
+    minCount: 1,
+    skipGenres: [],
+  },
 ];

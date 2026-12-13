@@ -10,11 +10,11 @@ test.beforeAll(() => {
 test('규칙 목록을 30개씩 나눠 보여 주고 더 보기로 펼친다', async ({ page }) => {
   await page.goto('/rules');
   await expect(page.locator('.rule-list li')).toHaveCount(30);
-  await expect(page.getByRole('button', { name: '남은 규칙 236개 더 보기' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '남은 규칙 237개 더 보기' })).toBeVisible();
 
-  await page.getByRole('button', { name: '남은 규칙 236개 더 보기' }).click();
+  await page.getByRole('button', { name: '남은 규칙 237개 더 보기' }).click();
   await expect(page.locator('.rule-list li')).toHaveCount(60);
-  await expect(page.getByRole('button', { name: '남은 규칙 206개 더 보기' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '남은 규칙 207개 더 보기' })).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/19-rules-01-more.png`, fullPage: true });
 
   await page.getByLabel('규칙 찾기').fill('잠재력');
@@ -23,7 +23,7 @@ test('규칙 목록을 30개씩 나눠 보여 주고 더 보기로 펼친다', a
 
   await page.getByLabel('규칙 찾기').fill('');
   await expect(page.locator('.rule-list li')).toHaveCount(30);
-  await expect(page.getByRole('button', { name: '남은 규칙 236개 더 보기' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '남은 규칙 237개 더 보기' })).toBeVisible();
 });
 
 test('검사한 글에서 걸린 규칙을 규칙 화면에서 바로 찾는다', async ({ page }) => {
