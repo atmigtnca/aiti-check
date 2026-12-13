@@ -151,7 +151,9 @@ test('계정을 지우면 기록과 로그인 자격이 함께 사라진다', as
 
   await page.goto('/me');
   await expect(page.locator('.record-title')).toHaveText('지울 기록');
+  await page.goto('/settings');
   await page.getByRole('button', { name: '계정 삭제' }).click();
+  await expect(page.getByText('기록 1개와 내가 만든 규칙이 함께 지워지고', { exact: false })).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/13-delete-account.png`, fullPage: true });
   await page.getByLabel('계정 비밀번호').fill('wrong-password');
   await page.getByRole('button', { name: '계정 영구 삭제' }).click();
@@ -180,7 +182,7 @@ test('비밀번호를 바꾸고 새 비밀번호로 로그인한다', async ({ p
   await page.getByRole('button', { name: '가입하기' }).click();
   await expect(page).toHaveURL(/\/$/);
 
-  await page.goto('/me');
+  await page.goto('/settings');
   await page.getByLabel('지금 비밀번호').fill('wrong-password');
   await page.getByLabel('새 비밀번호', { exact: true }).fill(next);
   await page.getByLabel('새 비밀번호 확인').fill(next);
@@ -202,6 +204,6 @@ test('비밀번호를 바꾸고 새 비밀번호로 로그인한다', async ({ p
 
   await page.getByLabel('비밀번호').fill(next);
   await page.getByRole('button', { name: '로그인' }).click();
-  await expect(page).toHaveURL(/\/me$/);
+  await expect(page).toHaveURL(/\/settings$/);
   await expect(page.getByRole('button', { name: email })).toBeVisible();
 });

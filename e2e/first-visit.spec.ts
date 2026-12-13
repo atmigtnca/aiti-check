@@ -7,17 +7,13 @@ test.beforeAll(() => {
   mkdirSync(SHOTS, { recursive: true });
 });
 
-test('첫 방문 화면이 소개 한 문단을 보이고 예시에서 프롬프트까지 세 동작이면 끝난다', async ({ page, context }) => {
+test('첫 방문 화면에 소개 제목이 없고 예시에서 프롬프트까지 세 동작이면 끝난다', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto('/');
 
-  const intro = page.locator('.intro');
-  await expect(intro.getByRole('heading', { name: /고칠 프롬프트/ })).toBeVisible();
-  await expect(intro.locator('li')).toHaveCount(0);
-  await expect(intro).toContainText('한국어 글을 붙여 넣으면');
-  await expect(intro).not.toContainText('브라우저 안에서만');
-  await expect(intro).not.toContainText('서버로 보내지 않습니다');
+  await expect(page.locator('body')).not.toContainText('AI 티가 나는 곳을 짚고');
+  await expect(page.locator('.intro')).toHaveCount(0);
   await expect(page.locator('h1')).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   await page.screenshot({ path: `${SHOTS}/20-first-360.png`, fullPage: true });
@@ -26,12 +22,11 @@ test('첫 방문 화면이 소개 한 문단을 보이고 예시에서 프롬프
   await page.screenshot({ path: `${SHOTS}/20-first-1280.png`, fullPage: true });
 
   await page.getByLabel('검사할 글').fill('이 문제에 있어 중요하다.');
-  await expect(intro).toHaveCount(0);
+  await expect(page.getByLabel('검사할 글')).toHaveValue('이 문제에 있어 중요하다.');
   await page.getByLabel('검사할 글').fill('');
-  await expect(intro).toBeVisible();
+  await expect(page.getByLabel('검사할 글')).toHaveValue('');
 
   await page.getByRole('button', { name: '예시 글 넣기' }).click();
-  await expect(intro).toHaveCount(0);
   await page.getByRole('button', { name: '검사', exact: true }).click();
   await expect(page.getByTestId('score')).toBeVisible();
   await page.getByRole('button', { name: '프롬프트 복사', exact: true }).click();

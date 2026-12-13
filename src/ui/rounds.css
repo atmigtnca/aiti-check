@@ -11,7 +11,7 @@
 .round-changes-list li { margin-bottom: 10px; }
 .round-changes-list p {
   margin: 0 0 3px;
-  font-family: var(--font-prose);
+  font-family: var(--font-ui);
   line-height: 1.75;
   overflow-wrap: anywhere;
 }

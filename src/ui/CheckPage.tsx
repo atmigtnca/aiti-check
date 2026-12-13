@@ -17,10 +17,8 @@ import { ReportDownload } from './ReportDownload';
 import { SavePanel } from './SavePanel';
 import { ScoreExplainer } from './ScoreExplainer';
 import { useUserRules } from '../rules/useUserRules';
-import { FirstVisitIntro } from './FirstVisitIntro';
 import { useDocumentTitle } from './documentTitle';
 import { scoreText } from './scoreText';
-import './first-visit.css';
 import { useProfile } from '../profile/useProfile';
 
 const EXAMPLE_TEXT = '이 문제에 있어 가장 중요한 것은 효율성이다. 또한, 이를 통해 우리는 결론적으로 더 나은 결과를 얻을 수 있다.';
@@ -56,10 +54,8 @@ export function CheckPage() {
     setClearing(false);
   };
   const hasWork = state.text.trim() !== '' || state.result !== null || state.revised.trim() !== '';
-  const firstVisit = !hasWork && !state.restoredDraft;
   return (
     <>
-      {firstVisit && <FirstVisitIntro />}
       {state.restoredDraft && (
         <section className="panel restored" role="status">
           <p>이전에 쓰던 글을 이어서 불러왔습니다.</p>

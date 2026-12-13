@@ -24,8 +24,7 @@ export const RUNTIME_ATTRIBUTIONS: readonly PackagedAttribution[] = [
 ];
 
 export const FONT_ATTRIBUTIONS: readonly Attribution[] = [
-  { name: '나눔스퀘어라운드', license: 'SIL OFL 1.1', url: 'http://hangeul.naver.com/' },
-  { name: '나눔명조', license: 'SIL OFL 1.1', url: 'http://hangeul.naver.com/' },
+  { name: 'Pretendard', license: 'SIL OFL 1.1', url: 'https://github.com/orioncactus/pretendard' },
 ];
 
 export const BUILD_ATTRIBUTIONS: readonly PackagedAttribution[] = [
