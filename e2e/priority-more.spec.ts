@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 const LONG = '이 문제에 있어 중요하다. 설계에 있어서 핵심이다. 운영에 있어 필요하다. 품질에 있어 결정적이다. 일정에 있어 중요하다.';
 
 test('먼저 고칠 문장이 세 곳을 넘으면 나머지를 펼쳐 그 문장 프롬프트를 복사한다', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://127.0.0.1:4179' });
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/');
   await page.getByLabel('검사할 글').fill(LONG);
   await page.getByRole('button', { name: '검사', exact: true }).click();

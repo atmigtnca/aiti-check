@@ -2,7 +2,6 @@ import { mkdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
 const SHOTS = 'e2e-artifacts';
-const ORIGIN = 'http://127.0.0.1:4179';
 const TEXT = '이 문제에 있어 중요하다. 기업은 인력 부족이라는 도전을 해결해야 한다.';
 
 test.beforeAll(() => {
@@ -10,7 +9,7 @@ test.beforeAll(() => {
 });
 
 test('걸린 지적에서 그 문장을 클립보드로 복사한다', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: ORIGIN });
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/');
   await page.getByLabel('검사할 글').fill(TEXT);
   await page.getByRole('button', { name: '검사', exact: true }).click();
