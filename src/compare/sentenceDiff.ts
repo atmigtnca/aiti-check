@@ -110,23 +110,32 @@ function align(before: readonly string[], after: readonly string[]): Step[] {
   return steps;
 }
 
-function uniquePositions(sentences: readonly string[]): Map<string, number> {
-  const counts = new Map<string, number>();
-  for (const sentence of sentences) counts.set(sentence, (counts.get(sentence) ?? 0) + 1);
-  const positions = new Map<string, number>();
-  sentences.forEach((sentence, index) => {
-    if (counts.get(sentence) === 1) positions.set(sentence, index);
-  });
-  return positions;
-}
-
 function anchorPairs(before: readonly string[], after: readonly string[]): Array<readonly [number, number]> {
-  const afterPositions = uniquePositions(after);
-  const candidates: Array<readonly [number, number]> = [];
-  before.forEach((sentence, beforeIndex) => {
-    const afterIndex = afterPositions.get(sentence);
-    if (afterIndex !== undefined) candidates.push([beforeIndex, afterIndex]);
+  const afterPositions = new Map<string, number[]>();
+  after.forEach((sentence, index) => {
+    const positions = afterPositions.get(sentence);
+    if (positions) positions.push(index);
+    else afterPositions.set(sentence, [index]);
   });
+  const beforeCounts = new Map<string, number>();
+  before.forEach((sentence) => beforeCounts.set(sentence, (beforeCounts.get(sentence) ?? 0) + 1));
+  const candidates: Array<readonly [number, number]> = [];
+  const offered = new Set<string>();
+  const offer = (beforeIndex: number, afterIndex: number): void => {
+    const key = `${beforeIndex}:${afterIndex}`;
+    if (offered.has(key)) return;
+    offered.add(key);
+    candidates.push([beforeIndex, afterIndex]);
+  };
+  const ranks = new Map<string, number>();
+  before.forEach((sentence, beforeIndex) => {
+    const positions = afterPositions.get(sentence);
+    if (positions?.length === 1) offer(beforeIndex, positions[0]);
+    const rank = ranks.get(sentence) ?? 0;
+    ranks.set(sentence, rank + 1);
+    if (positions && positions.length === beforeCounts.get(sentence)) offer(beforeIndex, positions[rank]);
+  });
+  candidates.sort((left, right) => left[0] - right[0] || left[1] - right[1]);
   const tails: number[] = [];
   const previous = candidates.map(() => -1);
   candidates.forEach((candidate, candidateIndex) => {
