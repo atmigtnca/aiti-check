@@ -24,6 +24,7 @@ const ROADMAP_FORMULA = /먼저[^.!?\n]{0,80}?(?:다음으로|다음은)[^.!?\n]
 const INTEREST_OPENER = /^흥미로운\s?(?:점|것)은/;
 const IMPLICATION_TAIL = /(?:이는|이것은|이\s?결과는|이\s?점에서)[^.!?\n]{0,60}?(?:시사|보여주|보여줍|말해주|말해줍|드러내)/;
 const CONCLUSION_OPENER = /^(?:결론부터|핵심만|간단히)\s?(?:말하면|말씀드리면|말해드리면|정리하면)/;
+const IMAGINE_OPENER = /상상해\s?(?:보세요|봅시다|보자|보십시오|보시겠어요|보시렵니까)/;
 const READER_THANKS = /(?:읽어|봐|방문해|찾아)\s?주셔서\s?감사/;
 const QUESTION_WORD = /(?:무엇|어떻게|어떤|어떨|왜|무슨)/;
 const QUESTION_TAIL = /(?:까요|가요|나요|일지\s?알아보)/;
@@ -55,6 +56,7 @@ export class MetaDiscourseDetector implements Detector {
       (sentence, index) =>
         OPENER_FORMULAS.some((formula) => formula.test(sentence.visible)) ||
         (ctx.genre === '일반' && ROADMAP_FORMULA.test(sentence.visible)) ||
+        (ctx.genre === '일반' && IMAGINE_OPENER.test(sentence.visible)) ||
         (ctx.genre === '일반' && CONCLUSION_OPENER.test(sentence.visible)) ||
         isInterestImplication(index),
     );
@@ -64,7 +66,7 @@ export class MetaDiscourseDetector implements Detector {
         id: 'M-META-OPEN',
         name: '글 도입 인사말·예고',
         value: openers.length,
-        message: `도입 인사말이나 예고가 ${openers.length}문장 있습니다. 걸린 문장: ${describeSentenceNumbers(openers)}. "오늘은 ~ 알아보겠습니다", "흥미로운 점은 ~ 입니다. 이는 ~ 시사합니다", "결론부터 말하면 ~" 같은 문장을 지우고 첫 내용부터 시작합니다.`,
+        message: `도입 인사말이나 예고가 ${openers.length}문장 있습니다. 걸린 문장: ${describeSentenceNumbers(openers)}. "오늘은 ~ 알아보겠습니다", "흥미로운 점은 ~ 입니다. 이는 ~ 시사합니다", "결론부터 말하면 ~", "상상해 보세요" 같은 문장을 지우고 첫 내용부터 시작합니다.`,
         sentenceRange: sentenceRangeOf(openers),
       });
     }
