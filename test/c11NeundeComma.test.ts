@@ -15,13 +15,13 @@ describe('C-11 연결어미 쉼표', () => {
     expect(c11('날이 더웠는데, 그늘은 없었는데, 땀이 흘렀는데, 바람이 불었는데, 그제야 숨이 트였다.')).toHaveLength(0);
   });
 
-  it('병렬 연결어미 쉼표는 종전대로 세 번부터 S2, 여섯 번부터 S1이다', () => {
+  it('병렬 연결어미 쉼표는 종전대로 세 번부터 세고 여섯 번이어도 S2이다', () => {
     const three = c11('하고, 먹으며, 자지만, 끝.');
     expect(three).toHaveLength(3);
     expect(three.every((s) => s.severity === 'S2')).toBe(true);
     const six = c11('하고, 먹으며, 자지만, 놀고, 쉬며, 일하지만, 끝.');
     expect(six).toHaveLength(6);
-    expect(six.every((s) => s.severity === 'S1')).toBe(true);
+    expect(six.every((s) => s.severity === 'S2')).toBe(true);
   });
 
   it('섞인 글에서는 병렬 연결어미 쉼표만 세어 문턱을 넘을 때만 건다', () => {
@@ -30,9 +30,9 @@ describe('C-11 연결어미 쉼표', () => {
     expect(c11(text).map((s) => text.slice(s.start, s.end))).toEqual(['풀고,', '으며,', '리고,']);
   });
 
-  it('"는데,"를 뺀 연결어미 쉼표가 여섯 번이면 S1으로 올린다', () => {
+  it('"는데,"를 뺀 연결어미 쉼표가 여섯 번이면 S2로 센다', () => {
     const hits = c11('오랜만에 찾았는데, 짐을 풀고, 씻으며, 저녁을 차리고, 이야기를 나누고, 웃으며, 숨을 돌리고, 해가 졌는데, 헤어졌다.');
     expect(hits).toHaveLength(6);
-    expect(hits.every((s) => s.severity === 'S1')).toBe(true);
+    expect(hits.every((s) => s.severity === 'S2')).toBe(true);
   });
 });

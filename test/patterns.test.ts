@@ -48,12 +48,12 @@ describe('패턴 탐지기', () => {
     expect(ids(miss, genre)).not.toContain(id);
   });
 
-  it('C-11은 3~5회 S2, 6회 이상 S1이다', () => {
+  it('C-11은 일반 글에서 세 번도 여섯 번도 S2로 센다', () => {
     const three = analyze('하고, 먹으며, 자지만, 끝.').spans.filter((s) => s.ruleId === 'C-11');
     expect(three.every((s) => s.severity === 'S2')).toBe(true);
     const six = analyze('하고, 먹으며, 자지만, 놀고, 쉬며, 일하지만, 끝.').spans.filter((s) => s.ruleId === 'C-11');
     expect(six).toHaveLength(6);
-    expect(six.every((s) => s.severity === 'S1')).toBe(true);
+    expect(six.every((s) => s.severity === 'S2')).toBe(true);
   });
 
   it('A-2는 문서 전체가 아니라 한 문단 안 횟수를 센다', () => {

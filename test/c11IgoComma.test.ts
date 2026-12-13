@@ -24,10 +24,10 @@ describe('C-11 연결어미 쉼표에서 이고 쉼표 제외', () => {
     expect(c11(text).map((s) => text.slice(s.start, s.end))).toEqual(['풀고,', '으며,', '리고,']);
   });
 
-  it('"이며,"는 종전대로 세고 "이고,"만 뺀 뒤 여섯 번이면 S1이다', () => {
+  it('"이며,"는 종전대로 세고 "이고,"만 뺀 뒤 여섯 번이면 S2이다', () => {
     const hits = c11('121매이고, 짐을 풀고, 씻으며, 저녁을 차리고, 방식이고, 이야기를 나누고, 웃으며, 숨을 돌리고, 끝났다.');
     expect(hits).toHaveLength(6);
-    expect(hits.every((s) => s.severity === 'S1')).toBe(true);
+    expect(hits.every((s) => s.severity === 'S2')).toBe(true);
     const withCopula = c11('것이며, 짐을 풀고, 씻으며, 해가 졌다.');
     expect(withCopula.map((s) => s.text)).toEqual(['이며,', '풀고,', '으며,']);
   });

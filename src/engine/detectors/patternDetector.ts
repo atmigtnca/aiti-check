@@ -32,7 +32,10 @@ export class PatternDetector implements Detector {
       const escalated: Severity = p.escalatingSeverity?.find((s) => hits.length >= s.atLeast)?.severity ?? p.severity;
       const stepDown = ctx.thresholds.patternSeverityStepDown?.[p.id] ?? 0;
       const steps = Number.isFinite(stepDown) ? Math.max(0, Math.trunc(stepDown)) : 0;
-      const severity: Severity = SEVERITY_ORDER[Math.min(SEVERITY_ORDER.length - 1, SEVERITY_ORDER.indexOf(escalated) + steps)] ?? escalated;
+      const steppedIndex = Math.min(SEVERITY_ORDER.length - 1, SEVERITY_ORDER.indexOf(escalated) + steps);
+      const cap = ctx.thresholds.patternSeverityCap?.[p.id];
+      const capIndex = cap ? SEVERITY_ORDER.indexOf(cap) : -1;
+      const severity: Severity = SEVERITY_ORDER[capIndex >= 0 ? Math.max(steppedIndex, capIndex) : steppedIndex] ?? escalated;
       return hits.map((m) => toSpan(rule, m.start, m.end, ctx, spanWeight({ source: 'pattern', severity }), severity, m.display));
     });
     return { spans, warnings: [] };
