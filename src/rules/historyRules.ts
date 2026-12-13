@@ -13,13 +13,28 @@ export interface HistoryRuleTally {
   readonly counts: ReadonlyMap<string, number>;
 }
 
+function textOf(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function limitOf(limit: number): number {
+  if (!Number.isFinite(limit)) return HISTORY_RULE_LIMIT;
+  return Math.max(0, Math.trunc(limit));
+}
+
 export function historyRuleTally(records: readonly CheckSummary[], limit = HISTORY_RULE_LIMIT): HistoryRuleTally {
   const byRule = new Map<string, { name: string; count: number }>();
   for (const record of records) {
+    if (typeof record !== 'object' || record === null || !Array.isArray(record.topHits)) continue;
     for (const hit of record.topHits) {
-      const current = byRule.get(hit.ruleId) ?? { name: hit.label, count: 0 };
+      if (typeof hit !== 'object' || hit === null) continue;
+      const ruleId = textOf(hit.ruleId);
+      if (ruleId === '') continue;
+      const label = textOf(hit.label);
+      const current = byRule.get(ruleId) ?? { name: label, count: 0 };
+      if (current.name === '' && label !== '') current.name = label;
       current.count += 1;
-      byRule.set(hit.ruleId, current);
+      byRule.set(ruleId, current);
     }
   }
   const counts = new Map<string, number>();
@@ -27,6 +42,6 @@ export function historyRuleTally(records: readonly CheckSummary[], limit = HISTO
   const rules = [...byRule]
     .map(([ruleId, total]) => ({ ruleId, name: total.name, count: total.count }))
     .sort((a, b) => b.count - a.count || a.ruleId.localeCompare(b.ruleId))
-    .slice(0, limit);
+    .slice(0, limitOf(limit));
   return { rules, counts };
 }
