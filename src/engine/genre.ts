@@ -80,13 +80,15 @@ export class PaperKit implements GenreKit {
   }
 }
 
+const GENERAL_CONVENTIONAL_SKIPS = ['A-10'];
+
 export class GeneralKit implements GenreKit {
   readonly genre = '일반' as const;
   createPrescriptionSelector() {
     return new KeyedSelector('일반');
   }
   createExclusionPolicy() {
-    return new SkipListPolicy('일반', []);
+    return new SkipListPolicy('일반', GENERAL_CONVENTIONAL_SKIPS);
   }
   createThresholds(): Thresholds {
     return { ...BASE_THRESHOLDS, patternMinCount: { 'E-4': 3, 'A-26': 2, 'E-9': 2 } };

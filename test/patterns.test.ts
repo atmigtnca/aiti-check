@@ -5,7 +5,7 @@ import { HUMAN_BLOG_PROSE, HUMAN_PROSE } from './qualityCorpus';
 const ids = (text: string, genre: Parameters<typeof analyze>[1] = '일반') =>
   analyze(text, genre).spans.filter((s) => s.source === 'pattern').map((s) => s.ruleId);
 
-const cases: { id: string; hit: string; miss: string }[] = [
+const cases: { id: string; hit: string; miss: string; genre?: '보고서' }[] = [
   { id: 'A-2', hit: '교육을 통해 배우고 실습을 통해 익히며 평가를 통해 확인하고 결과를 통해 검증하며 경험을 통해 확장한다.', miss: '교육을 통해 배우고 실습으로 익힌다.' },
   { id: 'A-3', hit: '이 문제에 있어 중요하다. 설계에 있어서 핵심이다. 운영에 있어 필요하다.', miss: '이 문제에서 중요한 점을 본다.' },
   { id: 'A-8', hit: '그 결과는 타당하다고 판단되어진다.', miss: '그 결과는 타당하다고 판단된다.' },
@@ -31,7 +31,7 @@ const cases: { id: string; hit: string; miss: string }[] = [
   { id: 'C-1', hit: '첫째, 비용이 낮다. 둘째, 속도가 빠르다. 셋째, 안정적이다. 넷째, 확장이 쉽다.', miss: '첫째, 비용이 낮다. 둘째, 속도가 빠르다. 셋째, 안정적이다.' },
   { id: 'C-9', hit: '1) 비용이 낮다. 2) 속도가 빠르다. 3) 안정적이다. 4) 확장이 쉽다.', miss: '1) 비용이 낮다. 2) 속도가 빠르다.' },
   { id: 'D-3', hit: '이번 변화는 크게 세 가지로 나눌 수 있다. 비용, 속도, 안정성이다.', miss: '비용, 속도, 안정성을 본다.' },
-  { id: 'A-10', hit: '비용을 줄일 수 있다. 속도를 높일 수 있다. 정확도를 개선할 수 있다. 확장도 할 수 있다.', miss: '비용을 줄일 수 있다. 속도는 충분하다. 정확도도 높다.' },
+  { id: 'A-10', genre: '보고서', hit: '비용을 줄일 수 있다. 속도를 높일 수 있다. 정확도를 개선할 수 있다. 확장도 할 수 있다.', miss: '비용을 줄일 수 있다. 속도는 충분하다. 정확도도 높다.' },
   { id: 'A-22', hit: '이 정책이 효과적이라는 점은 분명하다.', miss: '한계도 분명하다. 그는 분명히 말했다. 입장을 명확히 했다.' },
   { id: 'D-13', hit: '이 정책은 지역 경제에 긍정적인 영향을 미쳤다.', miss: '이 정책으로 지역 매출이 3억 원 늘었다.' },
   { id: 'D-13', hit: '그는 협상에서 중요한 역할을 했다.', miss: '그는 협상에서 세 시간을 버텼다.' },
@@ -43,9 +43,9 @@ describe('패턴 탐지기', () => {
     expect(new Set(cases.map((c) => c.id)).size).toBeGreaterThanOrEqual(12);
   });
 
-  it.each(cases)('$id: 걸리는 글은 걸리고 안 걸리는 글은 안 걸린다', ({ id, hit, miss }) => {
-    expect(ids(hit)).toContain(id);
-    expect(ids(miss)).not.toContain(id);
+  it.each(cases)('$id: 걸리는 글은 걸리고 안 걸리는 글은 안 걸린다', ({ id, hit, miss, genre }) => {
+    expect(ids(hit, genre)).toContain(id);
+    expect(ids(miss, genre)).not.toContain(id);
   });
 
   it('C-11은 3~5회 S2, 6회 이상 S1이다', () => {
