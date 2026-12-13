@@ -231,12 +231,50 @@ const ANTONYM_SETS: readonly AntonymSet[] = [
     upLabel: '앞서다',
     downLabel: '뒤처지다',
   },
+  {
+    up: /시작했|시작됐|시작된|시작되|시작하|시작한|시작할|시작해/,
+    down: /끝났|끝난|끝나|끝냈|끝낼|끝내/,
+    upLabel: '시작됐다',
+    downLabel: '끝났다',
+  },
+  {
+    up: /성공했|성공하|성공한/,
+    down: /실패했|실패하|실패한/,
+    upLabel: '성공했다',
+    downLabel: '실패했다',
+  },
+  {
+    up: /(?<!불)합격했|(?<!불)합격하|(?<!불)합격한/,
+    down: /탈락했|탈락하|탈락한|불합격/,
+    upLabel: '합격했다',
+    downLabel: '탈락했다',
+  },
+  {
+    up: /이겼|이기(?!(?:적|주의))|승리했|승리하|승리한/,
+    down: /졌|져서|패배했|패배하|패배한/,
+    upLabel: '이겼다',
+    downLabel: '졌다',
+  },
+  {
+    up: /열렸|열리|열어|열린/,
+    down: /닫혔|닫히|닫아|닫힌/,
+    upLabel: '열렸다',
+    downLabel: '닫혔다',
+  },
+  {
+    up: /승인됐|승인되|승인했|승인하|승인된/,
+    down: /거절됐|거절되|거절했|거절하|거절된|반려됐|반려되|반려된|반려했/,
+    upLabel: '승인됐다',
+    downLabel: '거절됐다',
+  },
 ];
 
 const ANTONYM_SIMILARITY = 0.5;
 const ANTONYM_MIN_GRAMS = 4;
+const ANTONYM_SKELETON_SIMILARITY = 0.5;
 const SHIFT_SIMILARITY = 0.7;
 const SHIFT_EVIDENCE_SIMILARITY = 0.4;
+const SHIFT_SKELETON_RAW_MINIMUM = 0.2;
 const SHIFT_WINDOW = 16;
 const PAIR_SEARCH_BUDGET = 60000;
 
@@ -257,7 +295,58 @@ interface SentenceMatch {
 }
 
 function carriesPolarityChange(before: string, after: string): boolean {
-  return antonymDirection(before, after) !== null || negationCueCount(before) !== negationCueCount(after);
+  return antonymFlipOf(before, after) !== null || negationCueCount(before) !== negationCueCount(after);
+}
+
+interface AntonymFlip {
+  readonly set: AntonymSet;
+  readonly label: string;
+}
+
+function antonymFlipOf(before: string, after: string): AntonymFlip | null {
+  for (const set of ANTONYM_SETS) {
+    const beforeUp = set.up.test(before);
+    const beforeDown = set.down.test(before);
+    const afterUp = set.up.test(after);
+    const afterDown = set.down.test(after);
+    if (beforeUp && !beforeDown && afterDown && !afterUp) return { set, label: `${set.upLabel} → ${set.downLabel}` };
+    if (beforeDown && !beforeUp && afterUp && !afterDown) return { set, label: `${set.downLabel} → ${set.upLabel}` };
+  }
+  return null;
+}
+
+function skeletonContainment(before: string, after: string, set: AntonymSet): number {
+  const blank = (text: string): Set<string> =>
+    bigrams(matchable(text.replace(new RegExp(set.up.source, 'g'), '').replace(new RegExp(set.down.source, 'g'), '')));
+  const left = blank(before);
+  const right = blank(after);
+  const shorter = Math.min(left.size, right.size);
+  if (shorter === 0) return 0;
+  let shared = 0;
+  for (const gram of left) if (right.has(gram)) shared += 1;
+  return shared / shorter;
+}
+
+function antonymCueMask(text: string): number {
+  let mask = 0;
+  ANTONYM_SETS.forEach((set, index) => {
+    if (set.up.test(text)) mask |= 1 << index;
+    if (set.down.test(text)) mask |= 1 << (index + ANTONYM_SETS.length);
+  });
+  return mask;
+}
+
+function antonymCueFlipSet(leftMask: number, rightMask: number): AntonymSet | null {
+  for (let index = 0; index < ANTONYM_SETS.length; index++) {
+    const leftUp = (leftMask & (1 << index)) !== 0;
+    const leftDown = (leftMask & (1 << (index + ANTONYM_SETS.length))) !== 0;
+    const rightUp = (rightMask & (1 << index)) !== 0;
+    const rightDown = (rightMask & (1 << (index + ANTONYM_SETS.length))) !== 0;
+    if ((leftUp && !leftDown && rightDown && !rightUp) || (leftDown && !leftUp && rightUp && !rightDown)) {
+      return ANTONYM_SETS[index];
+    }
+  }
+  return null;
 }
 
 const MATCH_NUMBERS = /\d+/g;
@@ -303,6 +392,8 @@ function matchSentences(left: readonly string[], right: readonly string[]): Sent
       settledRight[i] = 1;
     }
   }
+  const leftCueMasks = left.map(antonymCueMask);
+  const rightCueMasks = right.map(antonymCueMask);
   const candidates: { i: number; j: number; score: number; distance: number }[] = [];
   for (let i = 0; i < left.length; i++) {
     if (settledLeft[i]) continue;
@@ -313,6 +404,14 @@ function matchSentences(left: readonly string[], right: readonly string[]): Sent
       const score = containmentOf(leftGrams[i], rightGrams[j]);
       if (score >= SHIFT_SIMILARITY || (score >= SHIFT_EVIDENCE_SIMILARITY && carriesPolarityChange(left[i], right[j]))) {
         candidates.push({ i, j, score, distance: Math.abs(i - j) });
+      } else if (score >= SHIFT_SKELETON_RAW_MINIMUM) {
+        const set = antonymCueFlipSet(leftCueMasks[i], rightCueMasks[j]);
+        if (set !== null) {
+          const skeleton = skeletonContainment(left[i], right[j], set);
+          if (skeleton >= ANTONYM_SKELETON_SIMILARITY) {
+            candidates.push({ i, j, score: skeleton, distance: Math.abs(i - j) });
+          }
+        }
       }
     }
   }
@@ -335,26 +434,19 @@ function matchSentences(left: readonly string[], right: readonly string[]): Sent
   return matches;
 }
 
-function antonymDirection(before: string, after: string): string | null {
-  for (const set of ANTONYM_SETS) {
-    const beforeUp = set.up.test(before);
-    const beforeDown = set.down.test(before);
-    const afterUp = set.up.test(after);
-    const afterDown = set.down.test(after);
-    if (beforeUp && !beforeDown && afterDown && !afterUp) return `${set.upLabel} → ${set.downLabel}`;
-    if (beforeDown && !beforeUp && afterUp && !afterDown) return `${set.downLabel} → ${set.upLabel}`;
-  }
-  return null;
-}
-
 function antonymFlips(matches: readonly SentenceMatch[]): { label: string; match: SentenceMatch }[] {
-  const best = new Map<number, { label: string; match: SentenceMatch }>();
+  const chosen = new Map<number, SentenceMatch>();
   for (const match of matches) {
-    if (match.score < ANTONYM_SIMILARITY || best.has(match.beforeIndex)) continue;
-    const label = antonymDirection(match.before, match.after);
-    if (label) best.set(match.beforeIndex, { label, match });
+    if (!chosen.has(match.beforeIndex)) chosen.set(match.beforeIndex, match);
   }
-  return [...best.values()].sort((a, b) => a.match.beforeIndex - b.match.beforeIndex || a.match.afterIndex - b.match.afterIndex);
+  const found: { label: string; match: SentenceMatch }[] = [];
+  for (const match of chosen.values()) {
+    const flip = antonymFlipOf(match.before, match.after);
+    if (flip === null) continue;
+    if (match.score < ANTONYM_SIMILARITY && skeletonContainment(match.before, match.after, flip.set) < ANTONYM_SKELETON_SIMILARITY) continue;
+    found.push({ label: flip.label, match });
+  }
+  return found.sort((a, b) => a.match.beforeIndex - b.match.beforeIndex || a.match.afterIndex - b.match.afterIndex);
 }
 
 const TRAILING_PARTICLES = /[지하가이를도은는들을에로]$/;

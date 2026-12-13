@@ -181,6 +181,32 @@ export const MULTI_POLARITY_FLIPS: MeaningPair[] = [
   { before: '첫째 안은 받아들이지 않았다. 둘째 안은 받아들였다.', after: '첫째 안은 받아들였다. 둘째 안은 받아들이지 않았다.' },
 ];
 
+export const ANTONYM_SHORT_FLIPS: MeaningPair[] = [
+  { before: '회의가 시작됐다.', after: '회의가 끝났다.' },
+  { before: '수업이 시작된다.', after: '수업이 끝난다.' },
+  { before: '사업은 성공했다.', after: '사업은 실패했다.' },
+  { before: '그는 시험에 합격했다.', after: '그는 시험에 탈락했다.' },
+  { before: '형은 대학에 합격했다.', after: '형은 대학에 불합격했다.' },
+  { before: '우리 팀이 경기에서 이겼다.', after: '우리 팀이 경기에서 졌다.' },
+  { before: '그는 결승에서 승리했다.', after: '그는 결승에서 패배했다.' },
+  { before: '문이 활짝 열렸다.', after: '문이 활짝 닫혔다.' },
+  { before: '계획이 승인됐다.', after: '계획이 거절됐다.' },
+  { before: '예산안이 승인됐다.', after: '예산안이 반려됐다.' },
+  { before: '인구가 늘어났다.', after: '인구가 줄어들었다.' },
+  { before: '보고서가 나왔다. 회의가 시작됐다.', after: '보고서가 나왔다. 회의가 끝났다.' },
+];
+
+export const ANTONYM_SHORT_KEPT: MeaningPair[] = [
+  { before: '회의 시작부터 끝까지 참석했다.', after: '회의 시작부터 끝까지 계속 참석했다.' },
+  { before: '그는 끝까지 노력했다.', after: '그는 끝까지 계속 노력했다.' },
+  { before: '사업이 성공적으로 시작됐다.', after: '사업이 순조롭게 시작됐다.' },
+  { before: '시험에 합격할 때까지 공부했다.', after: '시험에 붙을 때까지 공부했다.' },
+  { before: '문이 열려 있는 동안 기다렸다.', after: '문이 열린 동안 기다렸다.' },
+  { before: '계획이 승인될 때까지 기다렸다.', after: '계획이 확정될 때까지 기다렸다.' },
+  { before: '그는 문을 열었고 그녀는 창문을 닫았다.', after: '그녀는 창문을 닫았고 그는 문을 열었다.' },
+  { before: '우리 팀이 이기고도 겸손했다.', after: '우리 팀이 승리하고도 겸손했다.' },
+];
+
 export const MULTI_POLARITY_KEPT: MeaningPair[] = [
   { before: '이 정책은 실효가 없다. 예산은 아직 확정되지 않았다.', after: '이 정책은 실효가 없다. 예산은 아직 확정되지 않았다.' },
   { before: '그는 가지 못했다. 오늘은 비가 온다.', after: '그는 끝내 가지 못했다. 오늘은 비가 온다.' },

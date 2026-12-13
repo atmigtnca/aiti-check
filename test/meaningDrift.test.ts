@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { compare, detectMeaningLoss } from '../src/compare/compare';
-import { ANTONYM_AHEAD_FLIPS, ANTONYM_AHEAD_KEPT, ANTONYM_FARTHER_SHIFTED, ANTONYM_FAR_SHIFTED, ANTONYM_FLIPS, ANTONYM_KEPT, ANTONYM_SHADOWED, ANTONYM_SHIFTED, ANTONYM_SIZE_FLIPS, ANTONYM_SIZE_KEPT, FARTHER_SHIFTED_KEPT, FAR_SHIFTED_KEPT, MEANING_KEPT, MULTI_POLARITY_FLIPS, MULTI_POLARITY_KEPT, NEGATION_WORD_FLIPS, NEGATION_WORD_KEPT, POLARITY_FLIPS, POLARITY_SHIFTED, SHIFTED_KEPT } from './meaningCorpus';
+import { ANTONYM_AHEAD_FLIPS, ANTONYM_AHEAD_KEPT, ANTONYM_FARTHER_SHIFTED, ANTONYM_FAR_SHIFTED, ANTONYM_FLIPS, ANTONYM_KEPT, ANTONYM_SHADOWED, ANTONYM_SHIFTED, ANTONYM_SHORT_FLIPS, ANTONYM_SHORT_KEPT, ANTONYM_SIZE_FLIPS, ANTONYM_SIZE_KEPT, FARTHER_SHIFTED_KEPT, FAR_SHIFTED_KEPT, MEANING_KEPT, MULTI_POLARITY_FLIPS, MULTI_POLARITY_KEPT, NEGATION_WORD_FLIPS, NEGATION_WORD_KEPT, POLARITY_FLIPS, POLARITY_SHIFTED, SHIFTED_KEPT } from './meaningCorpus';
 
 function polarityChanges(pair: { before: string; after: string }) {
   return detectMeaningLoss(pair.before, pair.after).filter((change) => change.kind === '부정');
@@ -192,6 +192,35 @@ describe('의미 변경 의심: 문장마다 뒤집힌 부정', () => {
 
   it('부정이 그대로인 표본은 짚지 않는다', () => {
     expect(MULTI_POLARITY_KEPT.filter((pair) => polarityChanges(pair).length > 0)).toHaveLength(0);
+  });
+
+  it('짧은 문장에서 시작·끝·성공·합격·승패·열림·승인·늘고 줄음이 뒤집힌 표본 12쌍을 모두 짚는다', () => {
+    expect(ANTONYM_SHORT_FLIPS.filter((pair) => antonymChanges(pair).length > 0)).toHaveLength(12);
+    expect(antonymChanges(ANTONYM_SHORT_FLIPS[0])).toEqual([{ kind: '부정', original: '시작됐다 → 끝났다' }]);
+    expect(antonymChanges(ANTONYM_SHORT_FLIPS[4])).toEqual([{ kind: '부정', original: '합격했다 → 탈락했다' }]);
+    expect(antonymChanges(ANTONYM_SHORT_FLIPS[10])).toEqual([{ kind: '부정', original: '늘었다 → 줄었다' }]);
+  });
+
+  it('짧은 문장에서 뜻이 그대로인 표본 8쌍은 짚지 않는다', () => {
+    expect(ANTONYM_SHORT_KEPT.filter((pair) => polarityChanges(pair).length > 0)).toHaveLength(0);
+  });
+
+  it('앞에 문장이 끼어든 짧은 문장에서도 반대말 뒤집힘을 짚고 제 문장을 보여 준다', () => {
+    expect(antonymChanges({ before: '회의가 시작됐다.', after: '보고서가 나왔다. 회의가 끝났다.' })).toEqual([
+      { kind: '부정', original: '시작됐다 → 끝났다' },
+    ]);
+    expect(antonymChanges({ before: '문이 열렸다.', after: '보고서가 나왔다. 문이 닫혔다.' })).toEqual([
+      { kind: '부정', original: '열렸다 → 닫혔다' },
+    ]);
+    const c = compare('회의가 시작됐다.', '보고서가 나왔다. 회의가 끝났다.');
+    expect(c.meaningChanges).toEqual([
+      {
+        kind: '부정',
+        original: '시작됐다 → 끝났다',
+        sentence: { index: 1, before: '회의가 시작됐다.', after: '회의가 끝났다.' },
+      },
+    ]);
+    expect(c.improved).toBe(false);
   });
 
   it('짚은 문장은 원문과 고친 글의 제 문장을 함께 보여 준다', () => {
