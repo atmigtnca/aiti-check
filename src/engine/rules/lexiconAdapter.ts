@@ -22,13 +22,25 @@ export const EXCLUDE_CONTEXT_CHARS = 12;
 export const SCAN_CORE_CHARS = 1024;
 export const SCAN_OVERLAP_CHARS = 320;
 
+const EXTRA_EXCLUDE_SOURCES: Readonly<Record<string, string>> = {
+  'WEB-007': '깨\\s?닫',
+};
+
+const MIN_OCCURRENCES: Readonly<Record<string, number>> = {
+  'WEB-066': 2,
+};
+
 export class LexiconRuleAdapter {
   constructor(private readonly entry: LexiconEntry) {}
 
   toRule(): Rule {
     const e = this.entry;
     const rx = compileRegexWithUnicodeFallback(e.regex, 'g');
-    const ex = e.regex_exclude ? compileRegexWithUnicodeFallback(e.regex_exclude) : null;
+    const excludeSources = [e.regex_exclude, EXTRA_EXCLUDE_SOURCES[e.id]]
+      .filter((source): source is string => source !== null && source !== undefined)
+      .map((source) => `(?:${source})`)
+      .join('|');
+    const ex = excludeSources ? compileRegexWithUnicodeFallback(excludeSources) : null;
     const filter = literalFilter(e.regex);
     return {
       id: e.id,
@@ -50,7 +62,7 @@ export class LexiconRuleAdapter {
           }
           out.push(range);
         }
-        return out;
+        return out.length >= (MIN_OCCURRENCES[e.id] ?? 1) ? out : [];
       },
     };
   }
