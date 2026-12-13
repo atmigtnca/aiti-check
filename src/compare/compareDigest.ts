@@ -1,17 +1,47 @@
 import { visibleResult } from '../engine/ignored';
-import type { Comparison } from './compare';
+import type { AnalysisResult } from '../engine/pipeline';
+import { spanKey } from '../prompt/promptBuilder';
+import type { Comparison, RuleDelta } from './compare';
 import { remainingRules } from './remaining';
 
 const percent = (rate: number): string => `${Math.round(rate * 100)}%`;
 
+interface RuleCount {
+  name: string;
+  count: number;
+}
+
+function countByRule(spans: AnalysisResult['spans']): Map<string, RuleCount> {
+  const counts = new Map<string, RuleCount>();
+  for (const span of spans) {
+    const current = counts.get(span.ruleId);
+    if (current) current.count += 1;
+    else counts.set(span.ruleId, { name: span.name, count: 1 });
+  }
+  return counts;
+}
+
+function visibleDeltas(comparison: Comparison, after: AnalysisResult): RuleDelta[] {
+  const before = countByRule(comparison.before.spans);
+  const visible = countByRule(after.spans);
+  return [...new Set([...before.keys(), ...visible.keys()])].map((ruleId) => ({
+    ruleId,
+    name: (before.get(ruleId) ?? visible.get(ruleId)!).name,
+    before: before.get(ruleId)?.count ?? 0,
+    after: visible.get(ruleId)?.count ?? 0,
+  }));
+}
+
 export function compareDigest(comparison: Comparison, ignored: ReadonlySet<string> = new Set()): string {
   const after = visibleResult(comparison.after, ignored);
   const scoreDelta = Math.round((after.score.per100 - comparison.before.score.per100) * 100) / 100;
+  const ignoredNow = comparison.after.spans.length - after.spans.length;
+  const deltas = visibleDeltas(comparison, after);
   const lines: string[] = [
     `AI 티 전후 비교: ${comparison.before.score.per100}점 → ${after.score.per100}점 (${scoreDelta > 0 ? '+' : ''}${scoreDelta})`,
     `변경률 ${comparison.changeRateEstimated ? '약 ' : ''}${percent(comparison.changeRate)} (${comparison.changeLevel})`,
     comparison.improved ? '판정: 개선' : '판정: 개선으로 보지 않음',
-    `등급 ${comparison.before.score.grade} → ${after.score.grade} · 걸린 곳 ${comparison.before.spans.length} → ${after.spans.length}개`,
+    `등급 ${comparison.before.score.grade} → ${after.score.grade} · 걸린 곳 ${comparison.before.spans.length} → ${after.spans.length}개${ignoredNow > 0 ? ` · 무시한 지적 ${ignoredNow}곳 뺌` : ''}`,
   ];
   if (comparison.meaningChanges.length > 0) {
     lines.push(
@@ -20,14 +50,18 @@ export function compareDigest(comparison: Comparison, ignored: ReadonlySet<strin
         .join(', ')}`,
     );
   }
-  if (comparison.newRestoreTells.length > 0) {
-    lines.push(`새로 생긴 AI 티: ${comparison.newRestoreTells.map((tell) => `${tell.text}(${tell.ruleId})`).join(', ')}`);
+  const hidden = comparison.after.spans.filter((span) => ignored.has(spanKey(span)));
+  const visibleRuleIds = new Set(after.spans.map((span) => span.ruleId));
+  const ignoredRuleIds = new Set(hidden.filter((span) => !visibleRuleIds.has(span.ruleId)).map((span) => span.ruleId));
+  const tells = comparison.newRestoreTells.filter((tell) => !ignoredRuleIds.has(tell.ruleId));
+  if (tells.length > 0) {
+    lines.push(`새로 생긴 AI 티: ${tells.map((tell) => `${tell.text}(${tell.ruleId})`).join(', ')}`);
   }
   if (comparison.warningDeltas.length > 0) {
     lines.push(`문서 신호: ${comparison.warningDeltas.map((delta) => `${delta.name} ${delta.before}→${delta.after}`).join(', ')}`);
   }
-  lines.push(`줄어든 항목: ${comparison.reduced.map((delta) => `${delta.ruleId} ${delta.before}→${delta.after}`).join(', ') || '없음'}`);
-  lines.push(`새로 생긴 항목: ${comparison.added.map((delta) => `${delta.ruleId} ${delta.before}→${delta.after}`).join(', ') || '없음'}`);
+  lines.push(`줄어든 항목: ${deltas.filter((delta) => delta.after < delta.before).map((delta) => `${delta.ruleId} ${delta.before}→${delta.after}`).join(', ') || '없음'}`);
+  lines.push(`새로 생긴 항목: ${deltas.filter((delta) => delta.after > delta.before).map((delta) => `${delta.ruleId} ${delta.before}→${delta.after}`).join(', ') || '없음'}`);
   const remaining = remainingRules(after);
   const warningNames = after.warnings.map((warning) => warning.name).join(', ');
   lines.push(
