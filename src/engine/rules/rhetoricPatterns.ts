@@ -51,7 +51,7 @@ export const RHETORIC_PATTERNS: PatternSpec[] = [
     name: '"의미를 새긴다" 감상 종결',
     severity: 'S2',
     prescription: '감상 대신 이 일이 다음에 무엇을 바꾸는지 쓴다. 남긴 의미가 있으면 그 내용을 한 문장으로 적는다.',
-    regex: '(?:의미를\\s?새(?:기|겼|긴)|메시지를\\s?던(?:진|졌|지)|깊은\\s?울림을\\s?준)',
+    regex: '(?:의미를\\s?새(?:기|겼|긴)|메시지를\\s?던(?:진|졌|지)|깊은\\s?울림을\\s?(?:준|줍|주었))',
     scope: 'each',
     minCount: 1,
   },
