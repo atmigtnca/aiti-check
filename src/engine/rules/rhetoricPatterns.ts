@@ -24,7 +24,7 @@ export const RHETORIC_PATTERNS: PatternSpec[] = [
     name: '"패러다임 전환/게임 체인저" 유행어',
     severity: 'S2',
     prescription: '유행어 대신 무엇이 어떻게 바뀌는지 쓴다. 바뀌는 대상과 시점이 없으면 그 문장은 지운다.',
-    regex: '(?:패러다임\\s?(?:전환|시프트)|게임\\s?체인저|판을\\s?바꾸)',
+    regex: '(?:패러다임\\s?(?:전환|시프트)|게임\\s?체인저|(?:판을|판도를)\\s?(?:바꾸|바꿀))',
     scope: 'each',
     minCount: 1,
   },
