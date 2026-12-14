@@ -40,7 +40,7 @@ export const PROMO_PROSE_PATTERNS: PatternSpec[] = [
     severity: 'S2',
     prescription:
       '"기회와 도전"처럼 두 낱말을 묶어 뜻을 흐리는 대구 대신 무엇이 기회이고 무엇이 걸림돌인지 나눠 쓴다. 한쪽만 남겨도 뜻이 서면 지운다.',
-    regex: '(?:새로운\\s?)?기회와?\\s?도전|기회이자\\s?도전|위기이자\\s?기회',
+    regex: '(?:새로운\\s?)?기회와?\\s?도전|기회이자\\s?도전|위기이자\\s?기회|도전이자\\s?기회|기회이자\\s?위기|위기이자\\s?도전|도전이자\\s?위기',
     scope: 'each',
     minCount: 1,
     skipGenres: [],
