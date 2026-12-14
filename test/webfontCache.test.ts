@@ -68,7 +68,7 @@ describe('웹폰트 해시 이름과 캐시', () => {
 
   it('nginx는 해시 이름 글꼴만 오래 캐시하고 나머지는 그대로 둔다', () => {
     const conf = readFileSync(resolve(root, 'deploy/nginx/aiti.conf'), 'utf8');
-    expect(conf).toContain('~^/fonts/[^/]+\\.[0-9a-f]{10}\\.woff2$ "public, max-age=31536000, immutable";');
+    expect(conf).toContain('"~^/fonts/[^/]+\\.[0-9a-f]{10}\\.woff2$" "public, max-age=31536000, immutable";');
     expect(conf).toContain('default "no-cache";');
     expect(conf).toContain('~^/assets/ "public, max-age=31536000, immutable";');
     expect(conf).not.toContain('~^/fonts/ "public, max-age=31536000, immutable";');
