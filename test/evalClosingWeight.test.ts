@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest';
+import { analyze } from '../src/engine/pipeline';
+import type { Genre } from '../src/engine/types';
+
+const spansOf = (text: string, genre: Genre, ruleId: string) =>
+  analyze(text, genre).spans.filter((span) => span.ruleId === ruleId);
+
+describe('"그치지 않는다" 범위 확장의 무게', () => {
+  it('범위 확장 마무리를 한 번이면 S1으로 셈', () => {
+    const spans = spansOf('이 제안은 단순한 모방에 그치지 않는다.', '일반', 'A-28');
+    expect(spans.map((span) => span.severity)).toEqual(['S1']);
+    expect(spans.map((span) => span.weight)).toEqual([6]);
+  });
+
+  it('쉼표로 잇는 범위 확장도 한 번이면 S1으로 셈', () => {
+    const spans = spansOf('이론에 그치지 않고, 직접 위성을 만들고 검증했다.', '보고서', 'A-28');
+    expect(spans.map((span) => span.severity)).toEqual(['S1']);
+  });
+
+  it('실제로 멈춤을 적은 문장은 여전히 A-28로 짚지 않음', () => {
+    expect(spansOf('그는 그치지 않고 달렸다. 결승선이 보였다.', '일반', 'A-28')).toHaveLength(0);
+    expect(spansOf('지원에 그치지 않고 자립을 돕는 프로그램을 만들었다.', '일반', 'A-28')).toHaveLength(0);
+    expect(spansOf('이론에 그치지 않고 직접 위성을 만들고 검증했다.', '일반', 'A-28')).toHaveLength(0);
+  });
+
+  it('구호 마무리 A-37은 종전 무게를 유지함', () => {
+    const slogan = spansOf('새로운 시대가 열리고 있습니다.', '일반', 'A-37');
+    expect(slogan.map((span) => span.severity)).toEqual(['S2']);
+  });
+});

@@ -29,14 +29,26 @@ export class PatternDetector implements Detector {
       } else {
         hits = all.length >= min ? all : [];
       }
-      const severity: Severity = p.escalatingSeverity?.find((s) => hits.length >= s.atLeast)?.severity ?? p.severity;
-      return hits.map((m) => toSpan(rule, m.start, m.end, ctx, spanWeight({ source: 'pattern', severity }), severity, m.display));
+      const firstHitSkipRaw = ctx.thresholds.patternFirstHitSkip?.[p.id] ?? 0;
+      const firstHitSkip = Number.isFinite(firstHitSkipRaw) ? Math.min(hits.length, Math.max(0, Math.trunc(firstHitSkipRaw))) : 0;
+      const skippedHits = hits.slice(firstHitSkip);
+      const countedHits = p.maxCount === undefined ? skippedHits : skippedHits.slice(0, Math.max(0, Math.trunc(p.maxCount)));
+      const escalated: Severity = p.escalatingSeverity?.find((s) => countedHits.length >= s.atLeast)?.severity ?? p.severity;
+      const stepDown = ctx.thresholds.patternSeverityStepDown?.[p.id] ?? 0;
+      const steps = Number.isFinite(stepDown) ? Math.max(0, Math.trunc(stepDown)) : 0;
+      const steppedIndex = Math.min(SEVERITY_ORDER.length - 1, SEVERITY_ORDER.indexOf(escalated) + steps);
+      const cap = ctx.thresholds.patternSeverityCap?.[p.id];
+      const capIndex = cap ? SEVERITY_ORDER.indexOf(cap) : -1;
+      const severity: Severity = SEVERITY_ORDER[capIndex >= 0 ? Math.max(steppedIndex, capIndex) : steppedIndex] ?? escalated;
+      return countedHits.map((m) => toSpan(rule, m.start, m.end, ctx, spanWeight({ source: 'pattern', severity }), severity, m.display));
     });
     return { spans, warnings: [] };
   }
 }
 
+const SEVERITY_ORDER: readonly Severity[] = ['S1', 'S2', 'S3'];
 const EXCLUDE_CONTEXT_CHARS = 12;
+const SENTENCE_LEADING_MARKS = /[\s([{\u201c\u201d\u2018\u2019\u300c\u300d\u300e\u300f\u3010\u3011\u3008\u3009\u300a\u300b\uff08\uff09\uff3b\uff3d\uff5b\uff5d"'’)\]}\u2014\u2013\u2015]/;
 const excludeContexts = new Map<string, RegExp>();
 
 function compiledExclude(source: string): RegExp {
@@ -63,6 +75,6 @@ function withinPatternScope(pattern: PatternSpec, ctx: DetectContext, start: num
   }
   if (!pattern.requiresSentenceStart) return true;
   let before = start - 1;
-  while (before >= 0 && (ctx.doc.text[before] === ' ' || ctx.doc.text[before] === '\t')) before--;
-  return before < 0 || /[.!?\n]/.test(ctx.doc.text[before]);
+  while (before >= 0 && SENTENCE_LEADING_MARKS.test(ctx.doc.text[before] ?? '')) before--;
+  return before < 0 || /[.!?]/.test(ctx.doc.text[before] ?? '');
 }

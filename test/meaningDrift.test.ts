@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { compare, detectMeaningLoss } from '../src/compare/compare';
-import { ANTONYM_AHEAD_FLIPS, ANTONYM_AHEAD_KEPT, ANTONYM_FARTHER_SHIFTED, ANTONYM_FAR_SHIFTED, ANTONYM_FLIPS, ANTONYM_KEPT, ANTONYM_LONG_FLIPS, ANTONYM_LONG_KEPT, ANTONYM_MANY_FLIPS, ANTONYM_MANY_KEPT, ANTONYM_SHADOWED, ANTONYM_SHIFTED, ANTONYM_SHORT_FLIPS, ANTONYM_SHORT_KEPT, ANTONYM_SIZE_FLIPS, ANTONYM_SIZE_KEPT, ANTONYM_STRONG_FLIPS, ANTONYM_STRONG_KEPT, ANTONYM_DEEP_FLIPS, ANTONYM_DEEP_KEPT, ANTONYM_LIGHT_FLIPS, ANTONYM_LIGHT_KEPT, ANTONYM_NEAR_FLIPS, ANTONYM_NEAR_KEPT, ANTONYM_WIDE_FLIPS, ANTONYM_WIDE_KEPT, FARTHER_SHIFTED_KEPT, FAR_SHIFTED_KEPT, KOREAN_NUMBER_FLIPS, KOREAN_NUMBER_KEPT, MEANING_KEPT, MULTI_POLARITY_FLIPS, MULTI_POLARITY_KEPT, NEGATION_RUDE_FLIPS, NEGATION_RUDE_KEPT, NEGATION_WORD_FLIPS, NEGATION_WORD_KEPT, POLARITY_FLIPS, POLARITY_SHIFTED, SHIFTED_KEPT } from './meaningCorpus';
+import { detectMeaningLoss } from '../src/compare/compare';
+import { compare } from '../src/compare/engineCompare';
+import { ANTONYM_AHEAD_FLIPS, ANTONYM_AHEAD_KEPT, ANTONYM_FARTHER_SHIFTED, ANTONYM_FAR_SHIFTED, ANTONYM_FLIPS, ANTONYM_KEPT, ANTONYM_LONG_FLIPS, ANTONYM_LONG_KEPT, ANTONYM_MANY_FLIPS, ANTONYM_MANY_KEPT, ANTONYM_SHADOWED, ANTONYM_SHIFTED, ANTONYM_SHORT_FLIPS, ANTONYM_SHORT_KEPT, ANTONYM_SIZE_FLIPS, ANTONYM_SIZE_KEPT, ANTONYM_STRONG_FLIPS, ANTONYM_STRONG_KEPT, ANTONYM_DEEP_FLIPS, ANTONYM_DEEP_KEPT, ANTONYM_LIGHT_FLIPS, ANTONYM_LIGHT_KEPT, ANTONYM_NEAR_FLIPS, ANTONYM_NEAR_KEPT, ANTONYM_WIDE_FLIPS, ANTONYM_WIDE_KEPT, ANTONYM_HOT_FLIPS, ANTONYM_HOT_KEPT, ANTONYM_BRIGHT_FLIPS, ANTONYM_BRIGHT_KEPT, ANTONYM_EASY_FLIPS, ANTONYM_EASY_KEPT, FARTHER_SHIFTED_KEPT, FAR_SHIFTED_KEPT, KOREAN_NUMBER_FLIPS, KOREAN_NUMBER_KEPT, MEANING_KEPT, MULTI_POLARITY_FLIPS, MULTI_POLARITY_KEPT, NEGATION_RUDE_FLIPS, NEGATION_RUDE_KEPT, NEGATION_WORD_FLIPS, NEGATION_WORD_KEPT, POLARITY_FLIPS, POLARITY_SHIFTED, SHIFTED_KEPT } from './meaningCorpus';
 
 function polarityChanges(pair: { before: string; after: string }) {
   return detectMeaningLoss(pair.before, pair.after).filter((change) => change.kind === '부정');
@@ -352,5 +353,23 @@ describe('의미 변경 의심: 문장마다 뒤집힌 부정', () => {
       '이 정책은 실효가 있다.',
       '예산은 이미 확정되었다.',
     ]);
+  });
+
+  it('더워졌다/추워졌다로 뒤집힌 표본 6쌍을 모두 짚고 방향을 적으며 같은 방향 표본은 짚지 않는다', () => {
+    expect(ANTONYM_HOT_FLIPS.filter((pair) => antonymChanges(pair).length > 0)).toHaveLength(6);
+    expect(antonymChanges(ANTONYM_HOT_FLIPS[0])).toEqual([{ kind: '부정', original: '더워졌다 → 추워졌다' }]);
+    expect(ANTONYM_HOT_KEPT.filter((pair) => antonymChanges(pair).length > 0)).toHaveLength(0);
+  });
+
+  it('밝아졌다/어두워졌다로 뒤집힌 표본 6쌍을 모두 짚고 방향을 적으며 같은 방향 표본은 짚지 않는다', () => {
+    expect(ANTONYM_BRIGHT_FLIPS.filter((pair) => antonymChanges(pair).length > 0)).toHaveLength(6);
+    expect(antonymChanges(ANTONYM_BRIGHT_FLIPS[0])).toEqual([{ kind: '부정', original: '밝아졌다 → 어두워졌다' }]);
+    expect(ANTONYM_BRIGHT_KEPT.filter((pair) => antonymChanges(pair).length > 0)).toHaveLength(0);
+  });
+
+  it('쉬워졌다/어려워졌다로 뒤집힌 표본 6쌍을 모두 짚고 방향을 적으며 같은 방향 표본은 짚지 않는다', () => {
+    expect(ANTONYM_EASY_FLIPS.filter((pair) => antonymChanges(pair).length > 0)).toHaveLength(6);
+    expect(antonymChanges(ANTONYM_EASY_FLIPS[0])).toEqual([{ kind: '부정', original: '쉬워졌다 → 어려워졌다' }]);
+    expect(ANTONYM_EASY_KEPT.filter((pair) => antonymChanges(pair).length > 0)).toHaveLength(0);
   });
 });

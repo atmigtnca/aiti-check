@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 const EMAIL = `profile-${Date.now()}@example.com`;
 const PASSWORD = 'secret123';
 
-test('프로필에서 표시 이름과 검사 기본값을 저장하면 다음 검사에 적용된다', async ({ page }) => {
+test('설정에서 표시 이름과 검사 기본값을 저장하면 다음 검사에 적용된다', async ({ page }) => {
   await page.goto('/login');
   await page.getByRole('button', { name: '처음이신가요? 가입하기' }).click();
   await page.getByLabel('이메일').fill(EMAIL);
@@ -14,8 +14,8 @@ test('프로필에서 표시 이름과 검사 기본값을 저장하면 다음 �
   await page.getByRole('button', { name: EMAIL }).click();
   await page.getByRole('link', { name: '설정' }).click();
   await expect(page).toHaveURL(/\/settings$/);
-  await expect(page.getByRole('heading', { name: '프로필' })).toBeVisible();
-  await expect(page).toHaveTitle('프로필 · AI 티 검사기');
+  await expect(page.getByRole('heading', { name: '설정' })).toBeVisible();
+  await expect(page).toHaveTitle('설정 · AI 티 검사기');
   await expect(page.locator('dd').filter({ hasText: EMAIL })).toHaveText(EMAIL);
   await expect(page.getByText('인증 전', { exact: false })).toBeVisible();
   await expect(page.getByText('아직 저장한 검사가 없습니다', { exact: false })).toBeVisible();

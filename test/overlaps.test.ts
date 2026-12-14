@@ -30,13 +30,13 @@ describe('같은 범위 지적을 한 번만 세기', () => {
   });
 
   it('규칙이 다르면 같은 범위의 지적도 결과 목록에는 남는다', () => {
-    const result = analyze('이는 디지털 전환의 대표적인 사례라고 할 수 있습니다.');
-    expect(result.spans.map((s) => s.ruleId).sort()).toEqual(['D-1', 'WEB-078']);
+    const result = analyze('이는 디지털 전환의 대표적인 사례라고 할 수 있습니다. 이 방식은 효과적이라고 할 수 있습니다.');
+    expect(result.spans.map((s) => s.ruleId).sort()).toEqual(['D-1', 'D-1', 'WEB-078', 'WEB-078']);
   });
 
   it('같은 범위를 두 규칙이 나눠 걸어도 점수는 한 번만 오른다', () => {
-    const result = analyze('이는 디지털 전환의 대표적인 사례라고 할 수 있습니다.');
-    expect(result.score.total).toBe(3);
+    const result = analyze('이는 디지털 전환의 대표적인 사례라고 할 수 있습니다. 이 방식은 효과적이라고 할 수 있습니다.');
+    expect(result.score.total).toBe(4);
   });
 
   it('점수는 지적마다 한 번씩 더한 값과 같다', () => {
@@ -56,7 +56,7 @@ describe('겹친 지적과 점수 상세', () => {
 
   it('감싸인 규칙은 감점 목록에서 빠진다', () => {
     const result = analyze(AI_PROSE[0]);
-    expect(ruleScoreImpacts(result, 20).map((impact) => impact.ruleId)).not.toContain('E-1');
+    expect(ruleScoreImpacts(result, 20).map((impact) => impact.ruleId)).not.toContain('D-2');
   });
 
   it('한 규칙을 고친 뒤 점수가 다시 계산한 점수와 같다', () => {
@@ -67,6 +67,6 @@ describe('겹친 지적과 점수 상세', () => {
 
   it('감싸인 지적만 고쳐도 점수는 그대로다', () => {
     const result = analyze(AI_PROSE[0]);
-    expect(scoreAfterFixing(result, ['E-1'])).toEqual(result.score);
+    expect(scoreAfterFixing(result, ['D-2'])).toEqual(result.score);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compare } from '../src/compare/compare';
+import { compare } from '../src/compare/engineCompare';
 import {
   type ComparisonRound,
   describeRoundTrend,
@@ -9,9 +9,9 @@ import {
   normalizeRoundDraft,
   RoundValidationError,
   roundDraftOf,
-  roundRemaining,
   roundTrend,
 } from '../src/history/rounds';
+import { roundRemaining } from '../src/history/recordAnalysis';
 
 function messageOf(action: () => unknown): string {
   try {
@@ -162,5 +162,36 @@ describe('회차 추세', () => {
     expect(remaining.ruleIds[0]).toBe('A-3');
     expect(roundRemaining(repeated, '일반', [], 1).ruleIds).toHaveLength(1);
     expect(roundRemaining('비용을 줄였다. 속도도 높였다.', '일반').hitCount).toBe(0);
+  });
+
+  it('문서 경고만 남은 회차도 남은 곳으로 센다', () => {
+    const sameEnding = roundRemaining(
+      '그는 집에 갔다. 그녀는 학교에 갔다. 아이는 공원에 갔다. 우리는 시장에 갔다.',
+      '일반',
+    );
+    expect(sameEnding.hitCount).toBe(1);
+    expect(sameEnding.warningCount).toBe(1);
+    expect(sameEnding.warningIds).toEqual(['M-SAME-ENDING']);
+    expect(sameEnding.ruleIds).toEqual([]);
+    const duty = roundRemaining('회의는 오늘 끝내야 한다.\n\n보고서는 내일 제출해야 한다. 관련 자료와 일정표는 어제 이미 공유했고 회의실 예약도 마쳤다.\n\n자료는 먼저 정리해야 한다.', '일반');
+    expect(duty.hitCount).toBe(1);
+    expect(duty.warningIds).toEqual(['M-DUTY-ENDING']);
+  });
+
+  it('지적과 문서 경고를 합쳐 세고 경고 종류도 모은다', () => {
+    const remaining = roundRemaining('이 문제에 있어 중요하다. 설계에 있어서 핵심이다. 운영에 있어 필요하다.', '일반');
+    expect(remaining.hitCount).toBe(7);
+    expect(remaining.warningCount).toBe(1);
+    expect(remaining.warningIds).toEqual(['M-ABSTRACT-ASSERTION']);
+    expect(remaining.ruleIds[0]).toBe('A-3');
+  });
+
+  it('경고 종류도 상한을 지키되 경고 수는 전부 센다', () => {
+    const combined =
+      '그는 집에 갔다. 그녀는 학교에 갔다. 아이는 공원에 갔다. 우리는 시장에 갔다.\n\n회의는 오늘 끝내야 한다.\n\n보고서는 내일 제출해야 한다.';
+    const limited = roundRemaining(combined, '일반', [], 1);
+    expect(limited.warningCount).toBe(3);
+    expect(limited.hitCount).toBe(3);
+    expect(limited.warningIds).toHaveLength(1);
   });
 });

@@ -145,10 +145,10 @@ test('검사 규칙을 종류와 장르로 찾아본다', async ({ page, context
   await expect(page).toHaveURL(/\/rules$/);
   await expect(page).toHaveTitle('검사 규칙 · AI 티 검사기');
   await expect(page.locator('.rule-list li')).toHaveCount(30);
-  await expect(page.getByRole('button', { name: '남은 규칙 235개 더 보기' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '남은 규칙 239개 더 보기' })).toBeVisible();
   await page.getByRole('button', { name: '처방 복사' }).first().click();
   await expect(page.getByText('규칙 처방을 복사했습니다.')).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('한 문단에 3회 이상');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('한 문단에 5회 이상');
 
   await page.getByLabel('규칙 찾기').fill('잠재력');
   await expect(page.locator('.rule-list li')).toHaveCount(1);
@@ -156,7 +156,7 @@ test('검사 규칙을 종류와 장르로 찾아본다', async ({ page, context
   await page.getByLabel('규칙 찾기').fill('');
   await page.getByLabel('종류').selectOption('패턴');
   await expect(page.locator('.rule-list li')).toHaveCount(30);
-  await expect(page.getByRole('button', { name: '남은 규칙 38개 더 보기' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '남은 규칙 42개 더 보기' })).toBeVisible();
 
   await page.getByLabel('종류').selectOption('전체');
   await page.getByLabel('장르').selectOption('논문');
@@ -259,7 +259,7 @@ test('무시한 지적은 점수·등급·걸린 곳 수에서 빼고, 풀면 �
   await page.goto('/');
   await page.getByLabel('검사할 글').fill('결론적으로 좋다.');
   await page.getByRole('button', { name: '검사', exact: true }).click();
-  await expect(page.locator('.score-line')).toContainText('점수 37.5');
+  await expect(page.locator('.score-line')).toContainText('점수 25');
   await expect(page.locator('.score-line')).toContainText('등급 높음');
   await expect(page.locator('.score-line')).toContainText('걸린 곳 1개');
 
@@ -283,7 +283,7 @@ test('무시한 지적은 점수·등급·걸린 곳 수에서 빼고, 풀면 �
   await expect(page.locator('.ignored-hits')).not.toContainText('D-1');
   await page.screenshot({ path: `${SHOTS}/11-check-13-ignored-list.png`, fullPage: true });
   await page.locator('.ignored-hits').getByRole('button', { name: '모두 되살리기' }).click();
-  await expect(page.locator('.score-line')).toContainText('점수 37.5');
+  await expect(page.locator('.score-line')).toContainText('점수 25');
   await expect(page.locator('.score-line')).toContainText('걸린 곳 1개');
   await expect(page.locator('.score-line')).not.toContainText('무시');
   await expect(page.locator('.ignored-hits')).toHaveCount(0);

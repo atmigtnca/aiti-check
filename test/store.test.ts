@@ -1,7 +1,13 @@
-import { describe, expect, it } from 'vitest';
-import { AnalysisStore } from '../src/state/analysisStore';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { AnalysisStore, loadEngine, loadEngineCompare } from '../src/state/analysisStore';
 import { RestoreAllIgnoresCommand, ToggleIgnoreCommand } from '../src/state/commands';
 import { spanKey } from '../src/prompt/promptBuilder';
+import { customRules } from '../src/engine/rules/customRule';
+
+beforeAll(async () => {
+  await loadEngine();
+  await loadEngineCompare();
+});
 
 describe('AnalysisStore', () => {
   it('구독자에게 상태 변경을 알리고 구독 해제 뒤에는 알리지 않는다', () => {
@@ -172,5 +178,35 @@ describe('AnalysisStore', () => {
     store.check();
     expect(store.getState().restoredDraft).toBe(false);
     expect(store.getState().result).not.toBeNull();
+  });
+
+  it('편집 중인 글을 두고 규칙이 바뀌면 글을 버리지 않고 지금 글로 다시 검사한다', () => {
+    const store = new AnalysisStore({ text: '결론적으로 좋다.' });
+    store.check();
+    store.setIgnored(new Set([spanKey(store.getState().result!.spans[0])]));
+    store.setText('결론적으로 좋다. 아주 나쁘다.');
+    expect(store.getState().stale).toBe(true);
+    store.setRules(customRules([{ id: 'probe', name: '시험 규칙', pattern: '아주', prescription: '지시', genre: '전체' }]));
+    const state = store.getState();
+    expect(state.text).toBe('결론적으로 좋다. 아주 나쁘다.');
+    expect(state.stale).toBe(false);
+    expect(state.result!.spans.some((span) => span.ruleId === 'U-probe')).toBe(true);
+    expect(state.ignored.has(spanKey(state.result!.spans.find((span) => span.text === '결론적으로')!))).toBe(true);
+  });
+
+  it('낡은 결과에서 되돌린 무시는 고친 글의 같은 문장으로 옮겨 다시 검사에도 남는다', () => {
+    const store = new AnalysisStore({ text: '결과적으로 나쁘다. 결론적으로 좋다.' });
+    store.check();
+    const target = store.getState().result!.spans.find((span) => span.text === '결론적으로')!;
+    store.history.run(new ToggleIgnoreCommand(store, spanKey(target)));
+    store.history.run(new RestoreAllIgnoresCommand(store));
+    store.setText('결론적으로 먼저 온다. 결과적으로 나쁘다. 결론적으로 좋다.');
+    store.history.undo();
+    expect(store.getState().ignoredSourceText).toBe('결과적으로 나쁘다. 결론적으로 좋다.');
+    store.check();
+    const carried = store.getState().result!.spans.find((span) => span.text === '결론적으로' && span.start > 10)!;
+    expect(store.getState().ignored.has(spanKey(carried))).toBe(true);
+    const first = store.getState().result!.spans.find((span) => span.start === 0)!;
+    expect(store.getState().ignored.has(spanKey(first))).toBe(false);
   });
 });

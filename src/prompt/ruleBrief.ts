@@ -29,6 +29,7 @@ export function ruleBriefs(items: readonly FixItem[]): RuleBrief[] {
     const brief = briefs[at];
     briefs[at] = {
       ...brief,
+      ruleName: [...new Set([...brief.ruleName.split(' · '), ...item.ruleName.split(' · ')])].join(' · '),
       count: brief.count + 1,
       points: brief.points + item.points,
       prescriptions: [

@@ -1,7 +1,6 @@
 import { intersectHidden, scanMarkup } from '../engine/markdown';
-import { type AnalysisResult, analyze } from '../engine/pipeline';
-import { lexiconEntries, LexiconRuleAdapter } from '../engine/rules/lexiconAdapter';
-import type { DocumentWarning, Genre, Rule, Span } from '../engine/types';
+import type { AnalysisResult } from '../engine/pipeline';
+import type { DocumentWarning, Genre, Span } from '../engine/types';
 
 export const CHANGE_WARN = 0.3;
 export const CHANGE_OVER = 0.5;
@@ -15,7 +14,7 @@ export interface RuleDelta {
 }
 
 export interface MeaningChange {
-  kind: '숫자' | '인용' | '말투' | '부정';
+  kind: '숫자' | '인용' | '말투' | '부정' | '시간' | '방향' | '계절';
   original: string;
   sentence?: { index: number; before: string; after: string | null };
 }
@@ -408,6 +407,24 @@ const ANTONYM_SETS: readonly AntonymSet[] = [
     upLabel: '얻었다',
     downLabel: '잃었다',
   },
+  {
+    up: /더워졌|더워지|더워진|더웠|더운|덥다|덥고|덥던/,
+    down: /추워졌|추워지|추워진|추웠|추운|춥다|춥고|춥던/,
+    upLabel: '더워졌다',
+    downLabel: '추워졌다',
+  },
+  {
+    up: /밝아졌|밝아지|밝아진|밝았|밝아|밝은|밝다|밝고|밝던/,
+    down: /어두워졌|어두워지|어두워진|어두웠|어두워|어두운|어둡다|어둡고|어둡던/,
+    upLabel: '밝아졌다',
+    downLabel: '어두워졌다',
+  },
+  {
+    up: /쉬워졌|쉬워지|쉬워진|쉬웠|쉬운|쉽다|쉽고|쉽던/,
+    down: /어려워졌|어려워지|어려워진|어려웠|어려운|어렵다|어렵고|어렵던/,
+    upLabel: '쉬워졌다',
+    downLabel: '어려워졌다',
+  },
 ];
 
 const ANTONYM_SIMILARITY = 0.5;
@@ -638,7 +655,10 @@ function invertedPairs(matches: readonly SentenceMatch[]): SentenceMatch[] {
   return found;
 }
 
-function numbersInProse(text: string): string[] {
+const NUMBER_UNIT =
+  /^\s?(%포인트|%p|퍼센트|%|포인트|킬로그램|킬로|미터|그램|시간|개월|학년|달러|원|명|사람|개|곳|대|건|회|번|배|위|점|차|년|월|일|시|분|초|주|톤|kg|km|cm|mm|℃|도)(?=$|[\s,.)!?;:…]|(?:입니다|이다|이며|이고|이었다|이었고|였고|였다|었다|으로|에서|부터|까지|이상|이하|정도|만큼|가량|씩|밖에|나|이나|이|가|은|는|을|를|만|에|의|와|과|도|다|요|로)(?![가-힣]))/;
+
+function numbersInProse(text: string): { raw: string; unit: string | null }[] {
   const masked = text.replace(QUOTED, (match) => ' '.repeat(match.length));
   const hidden = scanMarkup(masked).hidden;
   const found: { index: number; text: string; end: number }[] = [];
@@ -663,7 +683,28 @@ function numbersInProse(text: string): string[] {
     }
   }
   found.sort((a, b) => a.index - b.index);
-  return found.map((entry) => entry.text);
+  return found.map((entry) => ({ raw: entry.text, unit: NUMBER_UNIT.exec(masked.slice(entry.end))?.[1] ?? null }));
+}
+
+const TIME_WORDS =
+  /(?<![가-힣])(?:월요일|화요일|수요일|목요일|금요일|토요일|일요일|오전|오후|아침|저녁|밤|새벽|어제|그제|오늘|내일|모레|글피)/g;
+
+const DIRECTION_WORDS =
+  /(?<![가-힣])(?:동북쪽|서북쪽|동남쪽|서남쪽|북동쪽|북서쪽|남동쪽|남서쪽|동쪽|서쪽|남쪽|북쪽|왼쪽|오른쪽|위쪽|아래쪽|앞쪽|뒤쪽|좌측|우측|상단|하단|(?:동|서|남|북)(?=으로|에))/g;
+
+const SEASON_WORDS =
+  /(?<![가-힣])(?:초봄|초여름|초가을|초겨울|늦봄|늦여름|늦가을|늦겨울|한여름|한겨울|봄철|여름철|가을철|겨울철|봄|여름|가을|겨울)/g;
+
+function maskedWords(text: string, pattern: RegExp): string[] {
+  const masked = text.replace(QUOTED, (match) => ' '.repeat(match.length));
+  const hidden = scanMarkup(masked).hidden;
+  const found: string[] = [];
+  for (const match of masked.matchAll(pattern)) {
+    const start = match.index ?? 0;
+    if (intersectHidden(hidden, start, start + match[0].length)) continue;
+    found.push(match[0]);
+  }
+  return found;
 }
 
 interface MeaningFinding {
@@ -709,34 +750,73 @@ function meaningFindings(
     if (pair === undefined) return null;
     return pairSimilarity(pair.before, pair.after) >= MEANING_PAIR_SIMILARITY ? pair.afterIndex : null;
   };
-  const afterNumbers = right.map((sentence) => numbersInProse(sentence).map(canonicalNumber));
   const pairedAfter = new Set<number>();
+  const partnerOfAfter = new Map<number, number>();
   for (const pair of bestPair.values()) {
+    if (!partnerOfAfter.has(pair.afterIndex)) partnerOfAfter.set(pair.afterIndex, pair.beforeIndex);
     if (pairSimilarity(pair.before, pair.after) >= MEANING_PAIR_SIMILARITY) pairedAfter.add(pair.afterIndex);
   }
-  const looseNumbers = afterNumbers.flatMap((numbers, at) => (pairedAfter.has(at) ? [] : numbers));
-  const anyNumbers = afterNumbers.flat();
+  const allAfterIndices = right.map((_, at) => at);
+  const looseAfterIndices = allAfterIndices.filter((at) => !pairedAfter.has(at));
+  const remainingNumbers = right.map((sentence) =>
+    numbersInProse(sentence).map(({ raw, unit }) => ({ raw, unit, canonical: canonicalNumber(raw) })),
+  );
+  const takeNumber = (canonical: string, targets: readonly number[]): { unit: string | null } | null => {
+    for (const target of targets) {
+      const entries = remainingNumbers[target];
+      const index = entries.findIndex((entry) => entry.canonical === canonical);
+      if (index >= 0) {
+        const [entry] = entries.splice(index, 1);
+        return entry;
+      }
+    }
+    return null;
+  };
+  const numberLeftoverByAfter = new Map<number, number>();
   for (let at = 0; at < left.length; at += 1) {
     const numbers = numbersInProse(left[at]);
     if (numbers.length === 0) continue;
     const pair = bestPair.get(at);
     const paired = pair !== undefined && pairSimilarity(pair.before, pair.after) >= MEANING_PAIR_SIMILARITY;
-    const local = paired ? [...afterNumbers[pair.afterIndex]] : anyNumbers;
-    for (const raw of numbers) {
+    for (const { raw, unit } of numbers) {
       const canonical = canonicalNumber(raw);
-      const i = local.indexOf(canonical);
-      if (i >= 0) {
-        local.splice(i, 1);
+      let matchedUnit: string | null | undefined;
+      let matched = false;
+      if (paired) {
+        const inPair = takeNumber(canonical, [pair!.afterIndex]);
+        if (inPair !== null) {
+          matched = true;
+          matchedUnit = inPair.unit;
+        } else {
+          matched = takeNumber(canonical, looseAfterIndices) !== null;
+        }
+      } else {
+        matched = takeNumber(canonical, allAfterIndices) !== null;
+      }
+      if (!matched) {
+        out.push({ kind: '숫자', original: raw, beforeIndex: at, afterIndex: paired ? pair.afterIndex : null });
+        if (pair !== undefined) numberLeftoverByAfter.set(pair.afterIndex, (numberLeftoverByAfter.get(pair.afterIndex) ?? 0) + 1);
         continue;
       }
-      if (paired && looseNumbers.includes(canonical)) {
-        looseNumbers.splice(looseNumbers.indexOf(canonical), 1);
-        continue;
+      if (matchedUnit !== undefined && unit !== null && matchedUnit !== null && unit !== matchedUnit) {
+        out.push({ kind: '숫자', original: raw + unit, beforeIndex: at, afterIndex: pair!.afterIndex });
       }
-      out.push({ kind: '숫자', original: raw, beforeIndex: at, afterIndex: paired ? pair.afterIndex : null });
     }
   }
-  const afterQuotes = right.map(quotesOf);
+  for (let at = 0; at < right.length; at += 1) {
+    if (!pairedAfter.has(at)) continue;
+    const entries = remainingNumbers[at].slice(numberLeftoverByAfter.get(at) ?? 0);
+    const partner = partnerOfAfter.get(at);
+    for (const entry of entries) {
+      out.push({
+        kind: '숫자',
+        original: entry.raw,
+        beforeIndex: pairedAfter.has(at) && partner !== undefined ? partner : null,
+        afterIndex: at,
+      });
+    }
+  }
+  const remainingQuotes = right.map((sentence) => [...quotesOf(sentence)]);
   const pairedQuoteAfter = new Set<number>();
   const quotePairOf = new Map<number, number>();
   for (const pair of bestPair.values()) {
@@ -745,27 +825,98 @@ function meaningFindings(
     quotePairOf.set(pair.beforeIndex, pair.afterIndex);
     pairedQuoteAfter.add(pair.afterIndex);
   }
-  const looseQuotes = afterQuotes.flatMap((quotes, at) => (pairedQuoteAfter.has(at) ? [] : [...quotes]));
-  const anyQuotes = afterQuotes.flat();
+  const looseQuoteIndices = allAfterIndices.filter((at) => !pairedQuoteAfter.has(at));
+  const takeQuote = (inner: string, targets: readonly number[]): boolean => {
+    for (const target of targets) {
+      const entries = remainingQuotes[target];
+      const index = entries.indexOf(inner);
+      if (index >= 0) {
+        entries.splice(index, 1);
+        return true;
+      }
+    }
+    return false;
+  };
+  const quoteLeftoverByAfter = new Map<number, number>();
   for (let at = 0; at < left.length; at += 1) {
     const quotes = quotesOf(left[at]);
     if (quotes.length === 0) continue;
     const pairIndex = quotePairOf.get(at);
-    const local = pairIndex === undefined ? anyQuotes : [...afterQuotes[pairIndex]];
     for (const inner of quotes) {
-      const kept = local.indexOf(inner);
-      if (kept >= 0) {
-        local.splice(kept, 1);
-        continue;
-      }
-      const loose = pairIndex === undefined ? -1 : looseQuotes.indexOf(inner);
-      if (loose >= 0) {
-        looseQuotes.splice(loose, 1);
-        continue;
-      }
+      const matched =
+        pairIndex === undefined
+          ? takeQuote(inner, allAfterIndices)
+          : takeQuote(inner, [pairIndex]) || takeQuote(inner, looseQuoteIndices);
+      if (matched) continue;
       out.push({ kind: '인용', original: inner, beforeIndex: at, afterIndex: pairIndex ?? null });
+      const partnerAfter = bestPair.get(at)?.afterIndex;
+      if (partnerAfter !== undefined) quoteLeftoverByAfter.set(partnerAfter, (quoteLeftoverByAfter.get(partnerAfter) ?? 0) + 1);
     }
   }
+  for (let at = 0; at < right.length; at += 1) {
+    if (!pairedQuoteAfter.has(at)) continue;
+    const entries = remainingQuotes[at].slice(quoteLeftoverByAfter.get(at) ?? 0);
+    const partner = partnerOfAfter.get(at);
+    for (const inner of entries) {
+      out.push({
+        kind: '인용',
+        original: inner,
+        beforeIndex: pairedQuoteAfter.has(at) && partner !== undefined ? partner : null,
+        afterIndex: at,
+      });
+    }
+  }
+  const matchPairedWords = (pattern: RegExp, kind: MeaningChange['kind']): void => {
+    const remaining = right.map((sentence) => [...maskedWords(sentence, pattern)]);
+    const pairOf = new Map<number, number>();
+    const pairedAfter = new Set<number>();
+    const partnerOfAfter = new Map<number, number>();
+    for (const pair of bestPair.values()) {
+      if (!partnerOfAfter.has(pair.afterIndex)) partnerOfAfter.set(pair.afterIndex, pair.beforeIndex);
+      if (pairSimilarity(pair.before, pair.after) < MEANING_PAIR_SIMILARITY) continue;
+      if (pairOf.has(pair.beforeIndex)) continue;
+      pairOf.set(pair.beforeIndex, pair.afterIndex);
+      pairedAfter.add(pair.afterIndex);
+    }
+    const allIndices = right.map((_, at) => at);
+    const looseIndices = allIndices.filter((at) => !pairedAfter.has(at));
+    const take = (word: string, targets: readonly number[]): boolean => {
+      for (const target of targets) {
+        const entries = remaining[target];
+        const index = entries.indexOf(word);
+        if (index >= 0) {
+          entries.splice(index, 1);
+          return true;
+        }
+      }
+      return false;
+    };
+    const leftoverByAfter = new Map<number, number>();
+    for (let at = 0; at < left.length; at += 1) {
+      const words = maskedWords(left[at], pattern);
+      if (words.length === 0) continue;
+      const pairIndex = pairOf.get(at);
+      for (const word of words) {
+        const matched =
+          pairIndex === undefined ? take(word, allIndices) : take(word, [pairIndex]) || take(word, looseIndices);
+        if (matched) continue;
+        out.push({ kind, original: word, beforeIndex: at, afterIndex: pairIndex ?? null });
+        const partnerAfter = bestPair.get(at)?.afterIndex;
+        if (partnerAfter !== undefined) leftoverByAfter.set(partnerAfter, (leftoverByAfter.get(partnerAfter) ?? 0) + 1);
+      }
+    }
+    for (let at = 0; at < right.length; at += 1) {
+      if (!pairedAfter.has(at)) continue;
+      const entries = remaining[at].slice(leftoverByAfter.get(at) ?? 0);
+      const partner = partnerOfAfter.get(at);
+      for (const word of entries) {
+        out.push({ kind, original: word, beforeIndex: partner ?? null, afterIndex: at });
+      }
+    }
+  };
+  matchPairedWords(TIME_WORDS, '시간');
+  matchPairedWords(DIRECTION_WORDS, '방향');
+  matchPairedWords(SEASON_WORDS, '계절');
   const beforeLevel = speechLevelOf(beforeText);
   const afterLevel = speechLevelOf(afterText);
   if (beforeLevel !== '섞임' && afterLevel !== '섞임' && beforeLevel !== afterLevel) {
@@ -816,15 +967,6 @@ export function detectMeaningLoss(before: string, after: string): MeaningChange[
   }));
 }
 
-const restoreRules: Rule[] = lexiconEntries.filter((e) => e.restore).map((e) => new LexiconRuleAdapter(e).toRule());
-
-export function newRestoreTells(before: string, after: string): Comparison['newRestoreTells'] {
-  return restoreRules.flatMap((rule) => {
-    if (rule.find(before).length) return [];
-    return rule.find(after).map((m) => ({ ruleId: rule.id, name: rule.name, text: after.slice(m.start, m.end) }));
-  });
-}
-
 export function warningDeltas(before: DocumentWarning[], after: DocumentWarning[]): WarningDelta[] {
   const deltas = new Map<string, WarningDelta>();
   for (const warning of before) deltas.set(warning.id, { id: warning.id, name: warning.name, before: warning.value, after: 0 });
@@ -842,14 +984,11 @@ function countByRule(spans: Span[]): Map<string, { name: string; n: number }> {
   return m;
 }
 
-export function compare(
-  beforeText: string,
-  afterText: string,
-  genre: Genre = '일반',
-  rules: readonly Rule[] = [],
+export function compareAnalyses(
+  before: AnalysisResult,
+  after: AnalysisResult,
+  tells: Comparison['newRestoreTells'],
 ): Comparison {
-  const before = analyze(beforeText, genre, undefined, rules);
-  const after = analyze(afterText, genre, undefined, rules);
   const b = countByRule(before.spans);
   const a = countByRule(after.spans);
   const ids = new Set([...b.keys(), ...a.keys()]);
@@ -870,7 +1009,6 @@ export function compare(
     rightSentences.map((sentence) => sentence.text),
   );
   const changes = findings.map((finding) => meaningChangeOf(finding, leftSentences, rightSentences));
-  const tells = newRestoreTells(before.text, after.text);
   const scoreDelta = Math.round((after.score.per100 - before.score.per100) * 100) / 100;
   const warningDelta = after.warnings.length - before.warnings.length;
   const hitsDelta = after.spans.length - before.spans.length;

@@ -5,7 +5,7 @@
   },
   "emulators": {
     "auth": { "port": 19099 },
-    "firestore": { "port": 18080 },
+    "firestore": { "port": 18080, "websocketPort": 14600 },
     "hub": { "port": 14400 },
     "logging": { "port": 14500 },
     "ui": { "enabled": false }

@@ -86,4 +86,18 @@ describe('비교 뒤 고친 글에 남은 AI 티', () => {
     expect(line).toContain('문서 경고');
     expect(line).toContain('무시한 지적 1곳');
   });
+
+  it('걸린 곳과 문서 경고가 함께 남으면 경고 이름을 적는다', () => {
+    const result = analyze(SPANS_AND_WARNINGS, '일반');
+    const line = remainingLine(result);
+    for (const warning of result.warnings) expect(line).toContain(warning.name);
+  });
+
+  it('걸린 곳과 경고 이름과 무시 수가 한 줄에 함께 남는다', () => {
+    const result = analyze(SPANS_AND_WARNINGS, '일반');
+    const line = remainingLine(result, 2);
+    for (const warning of result.warnings) expect(line).toContain(warning.name);
+    expect(line).toContain('무시한 지적 2곳');
+    expect(line.endsWith('무시한 지적 2곳 뺌')).toBe(true);
+  });
 });

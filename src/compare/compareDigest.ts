@@ -1,36 +1,70 @@
-import { visibleResult } from '../engine/ignored';
-import type { AnalysisResult } from '../engine/pipeline';
-import { spanKey } from '../prompt/promptBuilder';
-import type { Comparison, RuleDelta, WarningDelta } from './compare';
+import type { Comparison, MeaningChange, WarningDelta } from './compare';
 import { remainingRules } from './remaining';
 import { describeSentenceDiff, sentenceDiff } from './sentenceDiff';
+import { visibleComparison } from './visibleComparison';
 
 const percent = (rate: number): string => `${Math.round(rate * 100)}%`;
 
-interface RuleCount {
-  name: string;
-  count: number;
+const DIGEST_NUMBER = /\d+(?:[.,]\d+)*/g;
+const DIGEST_QUOTE = /"([^"\n]+)"|“([^”\n]+)”|‘([^’\n]+)’|「([^」\n]+)」|『([^』\n]+)』/g;
+
+const PAIRED_KINDS: Record<string, true> = { '시간': true, '방향': true, '계절': true };
+const NUMBER_TOKEN = /[0-9일이삼사오육칠팔구십백천만억조]/;
+const TOKEN_EDGE = /^["“‘「『(]+|["”’」』).,!?]+$/gu;
+const SURPLUS_TOKEN_MAX = 3;
+
+function sentenceTokens(text: string): string[] {
+  return text
+    .split(/\s+/)
+    .filter((token) => token !== '')
+    .map((token) => token.replace(TOKEN_EDGE, ''))
+    .filter((token) => token !== '');
 }
 
-function countByRule(spans: AnalysisResult['spans']): Map<string, RuleCount> {
-  const counts = new Map<string, RuleCount>();
-  for (const span of spans) {
-    const current = counts.get(span.ruleId);
-    if (current) current.count += 1;
-    else counts.set(span.ruleId, { name: span.name, count: 1 });
+function surplusTokens(before: string, after: string): string[] {
+  const beforeTokens = sentenceTokens(before);
+  return sentenceTokens(after).filter((token) => {
+    const at = beforeTokens.indexOf(token);
+    if (at < 0) return true;
+    beforeTokens.splice(at, 1);
+    return false;
+  });
+}
+
+function surplusValues(kind: MeaningChange['kind'], before: string, after: string): string[] {
+  const extract =
+    kind === '숫자'
+      ? (text: string) => [...text.matchAll(DIGEST_NUMBER)].map((match) => match[0].replace(/,/g, ''))
+      : kind === '인용'
+        ? (text: string) => [...text.matchAll(DIGEST_QUOTE)].map((match) => match.slice(1).find((group) => group !== undefined)!)
+        : null;
+  if (extract !== null) {
+    const beforeValues = extract(before);
+    const surplus = extract(after).filter((value) => {
+      const at = beforeValues.indexOf(value);
+      if (at < 0) return true;
+      beforeValues.splice(at, 1);
+      return false;
+    });
+    if (surplus.length > 0 || kind !== '숫자') return surplus;
+    return surplusTokens(before, after).filter((token) => NUMBER_TOKEN.test(token)).slice(0, SURPLUS_TOKEN_MAX);
   }
-  return counts;
+  if (PAIRED_KINDS[kind]) return surplusTokens(before, after).slice(0, SURPLUS_TOKEN_MAX);
+  return [];
 }
 
-function visibleDeltas(comparison: Comparison, after: AnalysisResult): RuleDelta[] {
-  const before = countByRule(comparison.before.spans);
-  const visible = countByRule(after.spans);
-  return [...new Set([...before.keys(), ...visible.keys()])].map((ruleId) => ({
-    ruleId,
-    name: (before.get(ruleId) ?? visible.get(ruleId)!).name,
-    before: before.get(ruleId)?.count ?? 0,
-    after: visible.get(ruleId)?.count ?? 0,
-  }));
+function meaningChangeLabel(change: MeaningChange): string {
+  const original = change.kind === '숫자' ? change.original.replace(/,/g, '') : change.original;
+  const base = `${change.kind} "${original}"`;
+  if (change.sentence === undefined) return base;
+  const revised = surplusValues(change.kind, change.sentence.before, change.sentence.after ?? '');
+  const head =
+    revised.length > 0
+      ? `${base} → ${revised.map((value) => `"${value}"`).join(', ')}`
+      : change.sentence.after === null
+        ? `${base} · 문장 없어짐`
+        : base;
+  return `${head} (문장 ${change.sentence.index})`;
 }
 
 const RATIO_WARNING_IDS: Record<string, true> = { 'M-COMMA': true, 'M-CONN-COMMA': true, 'M-OPENER': true };
@@ -53,8 +87,8 @@ function warningSignalLine(comparison: Comparison): string {
 }
 
 function sentenceSummary(comparison: Comparison): string | null {
-  const before = comparison.before.doc.sentences().map((sentence) => sentence.text);
-  const after = comparison.after.doc.sentences().map((sentence) => sentence.text);
+  const before = comparison.before.doc.proseSentences().map((sentence) => sentence.visible);
+  const after = comparison.after.doc.proseSentences().map((sentence) => sentence.visible);
   if (before.length === 0 && after.length === 0) return null;
   const diff = sentenceDiff(before, after);
   const folds = diff.pairs.filter((pair) => pair.fold !== undefined);
@@ -67,47 +101,36 @@ function sentenceSummary(comparison: Comparison): string | null {
 }
 
 export function compareDigest(comparison: Comparison, ignored: ReadonlySet<string> = new Set()): string {
-  const after = visibleResult(comparison.after, ignored);
-  const scoreDelta = Math.round((after.score.per100 - comparison.before.score.per100) * 100) / 100;
+  const shown = visibleComparison(comparison, ignored);
+  const after = shown.after;
+  const scoreDelta = shown.scoreDelta;
   const ignoredNow = comparison.after.spans.length - after.spans.length;
-  const deltas = visibleDeltas(comparison, after);
-  const warningDelta = after.warnings.length - comparison.before.warnings.length;
-  const hitsDelta = after.spans.length - comparison.before.spans.length;
-  const improved =
-    comparison.meaningChanges.length === 0 &&
-    (scoreDelta < 0 || (scoreDelta === 0 && warningDelta < 0 && hitsDelta <= 0));
   const lines: string[] = [
-    `AI 티 전후 비교: ${comparison.before.score.per100}점 → ${after.score.per100}점 (${scoreDelta > 0 ? '+' : ''}${scoreDelta})`,
-    `변경률 ${comparison.changeRateEstimated ? '약 ' : ''}${percent(comparison.changeRate)} (${comparison.changeLevel})`,
-    improved ? '판정: 개선' : '판정: 개선으로 보지 않음',
-    `등급 ${comparison.before.score.grade} → ${after.score.grade} · 걸린 곳 ${comparison.before.spans.length} → ${after.spans.length}개${ignoredNow > 0 ? ` · 무시한 지적 ${ignoredNow}곳 뺌` : ''}`,
+    `AI 티 전후 비교: ${shown.before.score.per100}점 → ${after.score.per100}점 (${scoreDelta > 0 ? '+' : ''}${scoreDelta})`,
+    `변경률 ${shown.changeRateEstimated ? '약 ' : ''}${percent(shown.changeRate)} (${shown.changeLevel})`,
+    shown.improved ? '판정: 개선' : '판정: 개선으로 보지 않음',
+    `등급 ${shown.before.score.grade} → ${after.score.grade} · 걸린 곳 ${shown.before.spans.length} → ${after.spans.length}개${ignoredNow > 0 ? ` · 무시한 지적 ${ignoredNow}곳 뺌` : ''}`,
   ];
-  const sentences = sentenceSummary(comparison);
+  const sentences = sentenceSummary(shown);
   if (sentences !== null) lines.push(sentences);
-  if (comparison.meaningChanges.length > 0) {
+  if (shown.meaningChanges.length > 0) {
     lines.push(
-      `의미 변경 의심: ${comparison.meaningChanges
-        .map((change) => `${change.kind} "${change.original}"${change.sentence ? ` (문장 ${change.sentence.index})` : ''}`)
-        .join(', ')}`,
+      `의미 변경 의심: ${shown.meaningChanges.map((change) => meaningChangeLabel(change)).join(', ')}`,
     );
   }
-  const hidden = comparison.after.spans.filter((span) => ignored.has(spanKey(span)));
-  const visibleRuleIds = new Set(after.spans.map((span) => span.ruleId));
-  const ignoredRuleIds = new Set(hidden.filter((span) => !visibleRuleIds.has(span.ruleId)).map((span) => span.ruleId));
-  const tells = comparison.newRestoreTells.filter((tell) => !ignoredRuleIds.has(tell.ruleId));
-  if (tells.length > 0) {
-    lines.push(`새로 생긴 AI 티: ${tells.map((tell) => `${tell.text}(${tell.ruleId})`).join(', ')}`);
+  if (shown.newRestoreTells.length > 0) {
+    lines.push(`새로 생긴 AI 티: ${shown.newRestoreTells.map((tell) => `${tell.text}(${tell.ruleId})`).join(', ')}`);
   }
-  if (comparison.warningDeltas.length > 0) {
-    lines.push(`문서 신호: ${warningSignalLine(comparison)}`);
+  if (shown.warningDeltas.length > 0) {
+    lines.push(`문서 신호: ${warningSignalLine(shown)}`);
   }
-  lines.push(`줄어든 항목: ${deltas.filter((delta) => delta.after < delta.before).map((delta) => `${delta.ruleId} ${delta.before}→${delta.after}`).join(', ') || '없음'}`);
-  lines.push(`새로 생긴 항목: ${deltas.filter((delta) => delta.after > delta.before).map((delta) => `${delta.ruleId} ${delta.before}→${delta.after}`).join(', ') || '없음'}`);
+  lines.push(`줄어든 항목: ${shown.reduced.map((delta) => `${delta.ruleId} ${delta.before}→${delta.after}`).join(', ') || '없음'}`);
+  lines.push(`새로 생긴 항목: ${shown.added.map((delta) => `${delta.ruleId} ${delta.before}→${delta.after}`).join(', ') || '없음'}`);
   const remaining = remainingRules(after);
   const warningNames = after.warnings.map((warning) => warning.name).join(', ');
   lines.push(
     remaining.length > 0
-      ? `고친 글에 남은 AI 티: ${after.spans.length}곳 · ${remaining.map((rule) => `${rule.ruleId} ${rule.count}회`).join(', ')}${after.warnings.length > 0 ? ` · 문서 경고 ${after.warnings.length}건` : ''}`
+      ? `고친 글에 남은 AI 티: ${after.spans.length}곳 · ${remaining.map((rule) => `${rule.ruleId} ${rule.count}회`).join(', ')}${after.warnings.length > 0 ? ` · 문서 경고 ${after.warnings.length}건(${warningNames})` : ''}`
       : after.warnings.length > 0
         ? `고친 글에 남은 AI 티: 문장별 없음 · 문서 경고 ${after.warnings.length}건(${warningNames})`
         : '고친 글에 남은 AI 티: 없음',

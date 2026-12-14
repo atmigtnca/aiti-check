@@ -17,7 +17,7 @@ export function remainingLine(result: AnalysisResult, ignoredCount = 0): string 
   const warningNames = warnings.map((warning) => warning.name).join(' · ');
   const ignoredPart = ignoredCount > 0 ? ` · 무시한 지적 ${ignoredCount}곳 뺌` : '';
   if (rules.length > 0) {
-    const warningPart = warnings.length > 0 ? ` · 문서 경고 ${warnings.length}건` : '';
+    const warningPart = warnings.length > 0 ? ` · 문서 경고 ${warnings.length}건 · ${warningNames}` : '';
     return `남은 걸린 곳 ${result.spans.length}개 · ${rules.map((rule) => `${rule.ruleId} ${rule.name} ${rule.count}회`).join(' · ')}${warningPart}${ignoredPart}`;
   }
   if (warnings.length > 0) {

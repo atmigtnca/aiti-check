@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { changeRate, compare, detectMeaningLoss, editDistance, measureChangeRate, newRestoreTells } from '../src/compare/compare';
+import { changeRate, detectMeaningLoss, editDistance, measureChangeRate } from '../src/compare/compare';
+import { compare, newRestoreTells } from '../src/compare/engineCompare';
 
 describe('전후 비교', () => {
   it('줄어든 항목과 점수 변화를 보여 주고, 의미 변경이 없으면 개선으로 친다', () => {
@@ -13,11 +14,11 @@ describe('전후 비교', () => {
     const pairs: [string, string][] = [
       [
         '이 태도는 중요하다. 이 습관은 결과를 바꾼다. 이 방식은 삶을 만들다.',
-        '2023년 조사에서 응답자 61%가 이 방식을 쓴다고 답했다. 같은 기간 비용은 12% 줄었다. 다음 달에도 이 조사를 이어간다.',
+        '이 태도는 일을 대하는 마음가짐을 가리킨다. 아침마다 순서를 정해 두면 챙길 일이 줄어든다. 이 방식은 집에서도 써먹을 수 있다.',
       ],
       [
         '노력은 중요하다. 습관은 결과를 바꾼다. 태도는 삶을 만들다.',
-        '지난해 방문객은 1,204명이었다. 안내 창구는 오전 9시부터 오후 5시까지 열었다. 새 표지판은 214곳에 붙였다.',
+        '노력은 매일 조금씩 쌓는 쪽에 가깝다. 같은 일을 또박또박 해내면 실수가 줄어든다. 태도는 얼굴에 먼저 드러난다.',
       ],
     ];
     for (const [before, after] of pairs) {
@@ -305,5 +306,196 @@ describe('인용은 나온 횟수만큼 맞댄다', () => {
   it('앞 문장의 인용만 바뀌면 앞 문장을 짚는다', () => {
     const c = compare('그는 "간다"고 했다. 그녀도 "간다"고 했다.', '그는 "먹는다"고 했다. 그녀도 "간다"고 했다.');
     expect(c.meaningChanges[0].sentence?.index).toBe(1);
+  });
+});
+
+describe('새로 생긴 숫자와 인용도 의미 변경으로 짚는다', () => {
+  it('고친 글에 숫자가 새로 생기면 그 숫자를 짚는다', () => {
+    expect(detectMeaningLoss('학생이 모였다. 회의가 오래 걸렸다.', '학생이 12명 모였다. 회의가 오래 걸렸다.')).toEqual([
+      { kind: '숫자', original: '12' },
+    ]);
+  });
+
+  it('새로 생긴 숫자는 원래 문장과 짝지어 보여 준다', () => {
+    const c = compare('학생이 모였다. 회의가 오래 걸렸다.', '학생이 12명 모였다. 회의가 오래 걸렸다.');
+    expect(c.meaningChanges).toEqual([
+      {
+        kind: '숫자',
+        original: '12',
+        sentence: { index: 1, before: '학생이 모였다.', after: '학생이 12명 모였다.' },
+      },
+    ]);
+    expect(c.improved).toBe(false);
+  });
+
+  it('숫자가 바뀌고 새 숫자까지 생기면 새 숫자만 더해 짚는다', () => {
+    const changes = detectMeaningLoss('매출은 20% 늘었다.', '매출은 30% 늘었고 직원은 50명이었다.');
+    expect(changes).toEqual([
+      { kind: '숫자', original: '20' },
+      { kind: '숫자', original: '50' },
+    ]);
+  });
+
+  it('같은 숫자가 다른 문장으로 옮겨 가기만 하면 새로 생긴 것으로 짚지 않는다', () => {
+    expect(detectMeaningLoss('매출은 20% 늘었다. 비용은 줄었다.', '비용은 줄었다. 매출은 20% 늘었다.')).toEqual([]);
+  });
+
+  it('숫자를 글자로 풀어 쓴 같은 값은 새로 생긴 것으로 짚지 않는다', () => {
+    expect(detectMeaningLoss('학생이 12명 모였다.', '학생이 열두 명 모였다.')).toEqual([]);
+  });
+
+  it('고친 글에 인용이 새로 생기면 그 인용을 짚는다', () => {
+    expect(detectMeaningLoss('그는 조용히 말했다. 모두 들었다.', '그는 "빨리 가자"고 말했다. 모두 들었다.')).toEqual([
+      { kind: '인용', original: '빨리 가자' },
+    ]);
+  });
+
+  it('새로 생긴 인용은 원래 문장과 짝지어 보여 준다', () => {
+    const c = compare('그는 조용히 말했다. 모두 들었다.', '그는 "빨리 가자"고 말했다. 모두 들었다.');
+    expect(c.meaningChanges).toEqual([
+      {
+        kind: '인용',
+        original: '빨리 가자',
+        sentence: { index: 1, before: '그는 조용히 말했다.', after: '그는 "빨리 가자"고 말했다.' },
+      },
+    ]);
+  });
+});
+
+describe('시간 단어는 짝 문장에서 맞댄다', () => {
+  it('요일이 바뀌면 원래 요일을 짚는다', () => {
+    const c = compare('회의는 월요일에 열린다. 자료는 준비됐다.', '회의는 화요일에 열린다. 자료는 준비됐다.');
+    expect(c.meaningChanges).toEqual([
+      {
+        kind: '시간',
+        original: '월요일',
+        sentence: { index: 1, before: '회의는 월요일에 열린다.', after: '회의는 화요일에 열린다.' },
+      },
+    ]);
+    expect(c.improved).toBe(false);
+  });
+
+  it('오전과 오후가 바뀌면 같은 숫자여도 짚는다', () => {
+    expect(detectMeaningLoss('회의는 오전 9시에 시작한다. 자료는 준비됐다.', '회의는 오후 9시에 시작한다. 자료는 준비됐다.')).toEqual([
+      { kind: '시간', original: '오전' },
+    ]);
+  });
+
+  it('어제가 내일로 바뀌면 짚는다', () => {
+    expect(detectMeaningLoss('보고서는 어제 냈다. 오늘도 바쁘다.', '보고서는 내일 낼 예정이다. 오늘도 바쁘다.')).toContainEqual({
+      kind: '시간',
+      original: '어제',
+    });
+  });
+
+  it('같은 요일이 다른 문장으로 옮겨 가기만 하면 짚지 않는다', () => {
+    expect(detectMeaningLoss('회의는 월요일에 열린다. 자료는 준비됐다.', '자료는 준비됐다. 회의는 월요일에 열린다.')).toEqual([]);
+  });
+
+  it('인용 안 요일이 바뀌면 시간으로 두 번 짚지 않고 인용으로만 짚는다', () => {
+    expect(detectMeaningLoss('그는 "월요일에 온다"고 했다.', '그는 "화요일에 온다"고 했다.')).toEqual([
+      { kind: '인용', original: '월요일에 온다' },
+    ]);
+  });
+
+  it('짝 문장에 요일이 새로 생기면 그 요일을 짚는다', () => {
+    const changes = detectMeaningLoss('회의는 다음 주에 열린다. 자료는 준비됐다.', '회의는 다음 주 월요일에 열린다. 자료는 준비됐다.');
+    expect(changes).toEqual([{ kind: '시간', original: '월요일' }]);
+  });
+
+  it('한 문장에 요일이 둘 있는데 하나만 바뀌면 그 요일만 짚는다', () => {
+    const changes = detectMeaningLoss(
+      '그는 월요일에 보고하고 금요일에 마감했다.',
+      '그는 화요일에 보고하고 금요일에 마감했다.',
+    );
+    expect(changes).toEqual([{ kind: '시간', original: '월요일' }]);
+  });
+});
+
+describe('방향과 계절 단어는 짝 문장에서 맞댄다', () => {
+  it('동쪽이 서쪽으로 바뀌면 방향 변경으로 짚는다', () => {
+    const c = compare('결론적으로 회의장은 동쪽에 있다.', '회의장은 서쪽에 있다.');
+    expect(c.meaningChanges).toEqual([
+      {
+        kind: '방향',
+        original: '동쪽',
+        sentence: { index: 1, before: '결론적으로 회의장은 동쪽에 있다.', after: '회의장은 서쪽에 있다.' },
+      },
+    ]);
+    expect(c.improved).toBe(false);
+  });
+
+  it('봄이 가을로 바뀌면 계절 변경으로 짚는다', () => {
+    const c = compare('행사는 봄에 열린다. 준비는 끝났다.', '행사는 가을에 열린다. 준비는 끝났다.');
+    expect(c.meaningChanges).toContainEqual({
+      kind: '계절',
+      original: '봄',
+      sentence: { index: 1, before: '행사는 봄에 열린다.', after: '행사는 가을에 열린다.' },
+    });
+  });
+
+  it('왼쪽이 오른쪽으로 바뀌면 방향 변경으로 짚는다', () => {
+    expect(detectMeaningLoss('표는 왼쪽에 붙였다. 메모는 남았다.', '표는 오른쪽에 붙였다. 메모는 남았다.')).toContainEqual({
+      kind: '방향',
+      original: '왼쪽',
+    });
+  });
+
+  it('조사만 붙은 방향이 바뀌면 방향 변경으로 짚는다', () => {
+    expect(detectMeaningLoss('버스는 남으로 갔다. 날은 맑았다.', '버스는 북으로 갔다. 날은 맑았다.')).toContainEqual({
+      kind: '방향',
+      original: '남',
+    });
+  });
+
+  it('같은 방향이 다른 문장으로 옮겨 가기만 하면 짚지 않는다', () => {
+    expect(detectMeaningLoss('회의장은 동쪽에 있다. 자료는 준비됐다.', '자료는 준비됐다. 회의장은 동쪽에 있다.')).toEqual([]);
+  });
+
+  it('인용 안 계절이 바뀌면 계절로 두 번 짚지 않고 인용으로만 짚는다', () => {
+    expect(detectMeaningLoss('그는 "봄에 온다"고 했다.', '그는 "가을에 온다"고 했다.')).toEqual([
+      { kind: '인용', original: '봄에 온다' },
+    ]);
+  });
+
+  it('짝 문장에 방향이 새로 생기면 그 방향을 짚는다', () => {
+    expect(detectMeaningLoss('회의는 실내에서 열린다. 자료는 준비됐다.', '회의는 동쪽 홀에서 열린다. 자료는 준비됐다.')).toEqual([
+      { kind: '방향', original: '동쪽' },
+    ]);
+  });
+});
+
+describe('숫자 단위는 짝 문장에서 맞댄다', () => {
+  it('같은 값인데 단위가 명에서 곳으로 바뀌면 짚는다', () => {
+    const c = compare('참가자는 30명이었다. 자료는 준비됐다.', '참가자는 30곳이었다. 자료는 준비됐다.');
+    expect(c.meaningChanges).toEqual([
+      {
+        kind: '숫자',
+        original: '30명',
+        sentence: { index: 1, before: '참가자는 30명이었다.', after: '참가자는 30곳이었다.' },
+      },
+    ]);
+    expect(c.improved).toBe(false);
+  });
+
+  it('퍼센트가 원으로 바뀌면 짚는다', () => {
+    expect(detectMeaningLoss('매출은 30% 늘었다. 비용은 줄었다.', '매출은 30원 늘었다. 비용은 줄었다.')).toContainEqual({
+      kind: '숫자',
+      original: '30%',
+    });
+  });
+
+  it('글자로 풀어 쓴 같은 값과 같은 단위는 짚지 않는다', () => {
+    expect(detectMeaningLoss('학생이 열두 명 모였다. 회의가 길었다.', '학생이 12명 모였다. 회의가 길었다.')).toEqual([]);
+  });
+
+  it('짝 문장에서 단위만 사라지면 짚지 않는다', () => {
+    expect(detectMeaningLoss('매출은 30% 늘었다. 비용은 줄었다.', '매출은 30 늘었다. 비용은 줄었다.')).toEqual([]);
+  });
+
+  it('인용 안 단위가 바뀌면 단위로 두 번 짚지 않고 인용으로만 짚는다', () => {
+    expect(detectMeaningLoss('그는 "30명이 온다"고 했다.', '그는 "30곳이 온다"고 했다.')).toEqual([
+      { kind: '인용', original: '30명이 온다' },
+    ]);
   });
 });

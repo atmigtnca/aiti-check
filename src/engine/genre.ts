@@ -1,4 +1,4 @@
-import type { Genre, Rule } from './types';
+import type { Genre, Rule, Severity } from './types';
 
 export interface PrescriptionSelector {
   pick(map: Partial<Record<Genre, string>> | undefined): string;
@@ -10,6 +10,9 @@ export interface ExclusionPolicy {
 
 export interface Thresholds {
   patternMinCount: Record<string, number>;
+  patternFirstHitSkip: Record<string, number>;
+  patternSeverityStepDown: Record<string, number>;
+  patternSeverityCap: Record<string, Severity>;
   commaSentenceRatio: number;
   connectiveCommaRatio: number;
   sameEndingRun: number;
@@ -27,7 +30,10 @@ export interface GenreKit {
 
 const BASE_THRESHOLDS: Thresholds = {
   patternMinCount: {},
-  commaSentenceRatio: 0.5,
+  patternFirstHitSkip: {},
+  patternSeverityStepDown: {},
+  patternSeverityCap: {},
+  commaSentenceRatio: 0.65,
   connectiveCommaRatio: 0.2,
   sameEndingRun: 4,
   lengthUniformityCv: 0.2,
@@ -61,7 +67,7 @@ export class ReportKit implements GenreKit {
     return new SkipListPolicy('보고서', []);
   }
   createThresholds(): Thresholds {
-    return { ...BASE_THRESHOLDS, sameEndingRun: 5 };
+    return { ...BASE_THRESHOLDS, patternMinCount: { 'D-2': 2, 'A-26': 2, 'C-11': 5 }, sameEndingRun: 7 };
   }
 }
 
@@ -76,9 +82,17 @@ export class PaperKit implements GenreKit {
     return new SkipListPolicy('논문', PAPER_CONVENTIONAL_SKIPS);
   }
   createThresholds(): Thresholds {
-    return { ...BASE_THRESHOLDS, patternMinCount: { 'A-3': 4, 'I-3': 4 }, sameEndingRun: 6 };
+    return {
+      ...BASE_THRESHOLDS,
+      patternMinCount: { 'A-3': 4, 'I-3': 4, 'D-1': 2, 'D-2': 2, 'E-4': 3 },
+      patternFirstHitSkip: { 'C-11': 1 },
+      patternSeverityStepDown: { 'C-11': 2 },
+      sameEndingRun: 8,
+    };
   }
 }
+
+const GENERAL_CONVENTIONAL_SKIPS = ['A-10'];
 
 export class GeneralKit implements GenreKit {
   readonly genre = '일반' as const;
@@ -86,10 +100,15 @@ export class GeneralKit implements GenreKit {
     return new KeyedSelector('일반');
   }
   createExclusionPolicy() {
-    return new SkipListPolicy('일반', []);
+    return new SkipListPolicy('일반', GENERAL_CONVENTIONAL_SKIPS);
   }
   createThresholds(): Thresholds {
-    return { ...BASE_THRESHOLDS };
+    return {
+      ...BASE_THRESHOLDS,
+      patternMinCount: { 'E-3': 3, 'E-4': 3, 'A-26': 2, 'E-9': 2, 'E-10': 3 },
+      patternFirstHitSkip: { 'C-11': 1 },
+      patternSeverityCap: { 'C-11': 'S2' },
+    };
   }
 }
 
@@ -104,7 +123,7 @@ export class MailKit implements GenreKit {
     return new SkipListPolicy('메일', MAIL_CONVENTIONAL_SKIPS);
   }
   createThresholds(): Thresholds {
-    return { ...BASE_THRESHOLDS, commaSentenceRatio: 0.6, sameEndingRun: 6 };
+    return { ...BASE_THRESHOLDS, patternMinCount: { 'A-26': 2, 'F-5': 5 }, patternFirstHitSkip: { 'C-11': 3 }, patternSeverityCap: { 'C-11': 'S2' }, commaSentenceRatio: 0.7, sameEndingRun: 6 };
   }
 }
 
@@ -117,4 +136,14 @@ const KITS: Record<Genre, GenreKit> = {
 
 export function genreKit(genre: Genre): GenreKit {
   return KITS[genre];
+}
+
+const MAIL_CLOSING = /(?:부탁드립니다|감사합니다|감사드립니다|감사하겠습니다|고맙습니다|확인 부탁|회신 부탁|답변 부탁|주시기 바랍니다|주시길 바랍니다|주셔서 감사합니다|주셔서 고맙습니다)[.?!]?\s*$/;
+
+export function hasMailShape(text: string): boolean {
+  return MAIL_CLOSING.test(text.trim());
+}
+
+export function sameEndingRunFor(thresholds: Thresholds, text: string): number {
+  return hasMailShape(text) ? Math.max(thresholds.sameEndingRun, 6) : thresholds.sameEndingRun;
 }

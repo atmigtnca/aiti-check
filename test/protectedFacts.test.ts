@@ -171,7 +171,7 @@ describe('프롬프트가 지킬 사실 뽑기', () => {
   });
 
   it('비율은 시계 시각으로 세지 않고 인용 안 연락처는 인용으로만 남긴다', () => {
-    expect(protectedFacts('가격은 3.15달러이고 비율은 1:2다.').numbers).toEqual(['3.15달러']);
+    expect(protectedFacts('가격은 3.15달러이고 비율은 1:2다.').numbers).toEqual(['3.15달러', '1:2']);
     const quoted = protectedFacts('그는 "연락처는 010-1234-5678"이라고 적었다.');
     expect(quoted.quotes).toEqual(['"연락처는 010-1234-5678"']);
     expect(quoted.contacts).toEqual([]);
@@ -180,6 +180,122 @@ describe('프롬프트가 지킬 사실 뽑기', () => {
 
   it('연락처에만 있는 글도 지킬 사실 줄에 연락처를 적는다', () => {
     expect(protectedFactLines('연락처는 010-1234-5678이다.')).toEqual(['- 원문의 연락처·주소: 010-1234-5678']);
+  });
+
+  it('억·만·조 규모가 이어진 돈과 인원을 수치 하나로 묶는다', () => {
+    expect(protectedFacts('인구는 1억 2천만 명이고 예산은 3조 5천억 원이며 인원은 2만 3천 명이다.').numbers).toEqual([
+      '1억 2천만 명',
+      '3조 5천억 원',
+      '2만 3천 명',
+    ]);
+    expect(protectedFacts('수입은 1억2천만 원이다.').numbers).toEqual(['1억2천만 원']);
+    expect(protectedFacts('돈은 3조 원이다.').numbers).toEqual(['3조 원']);
+  });
+
+  it('통화 기호를 수치에서 떼지 않고 남긴다', () => {
+    expect(protectedFacts('수입은 ₩1,234,567이고 가격은 $1,234.56이며 수수료는 €500이다.').numbers).toEqual([
+      '₩1,234,567',
+      '$1,234.56',
+      '€500',
+    ]);
+  });
+
+  it('하이픈 범위는 단위가 붙을 때만 묶고 뺄셈은 묶지 않는다', () => {
+    expect(protectedFacts('인원은 3-5명이고 증가율은 10-20%이며 기간은 2024-2026년이다.').numbers).toEqual([
+      '3-5명',
+      '10-20%',
+      '2024-2026년',
+    ]);
+    expect(protectedFacts('뺄셈은 3-5를 계산한다.').numbers).toEqual([]);
+    expect(protectedFacts('마감은 2024-03-15이다.').numbers).toEqual(['2024-03-15']);
+  });
+
+  it('한글로 쓴 분수도 분수 하나로 남기고 분으로 조각내지 않는다', () => {
+    expect(protectedFacts('분수는 삼분의 일이고 나머지는 이분의 일이며 사분의 삼이다.').numbers).toEqual([
+      '삼분의 일',
+      '이분의 일',
+      '사분의 삼',
+    ]);
+  });
+
+  it('영하와 마이너스 말과 빠진 단위까지 수치에 붙여 남긴다', () => {
+    expect(protectedFacts('기온은 영하 10도였고 차이는 마이너스 3도이며 물은 2리터이고 거리는 5킬로미터이고 온도는 36.5°C이다.').numbers).toEqual([
+      '영하 10도',
+      '마이너스 3도',
+      '2리터',
+      '5킬로미터',
+      '36.5°C',
+    ]);
+  });
+
+  it('비율과 연월을 한 항목으로 남기고 시계 시각은 그대로 둔다', () => {
+    expect(protectedFacts('화면 비율은 16:9이고 출시는 2024년 3월에 했으며 점수는 3:2로 이겼다.').numbers).toEqual([
+      '16:9',
+      '2024년 3월',
+      '3:2',
+    ]);
+    expect(protectedFacts('시간은 14:30이다.').numbers).toEqual(['14:30']);
+  });
+
+  it('공백으로 나눈 국제 전화번호와 국내 전화번호도 연락처로 남긴다', () => {
+    expect(protectedFacts('전화는 +82 10-1234-5678이다.').contacts).toEqual(['+82 10-1234-5678']);
+    expect(protectedFacts('전화는 010 1234 5678이다.').contacts).toEqual(['010 1234 5678']);
+    expect(protectedFacts('전화는 010 1234 5678이다.').numbers).toEqual([]);
+  });
+
+  it('만 나이의 만을 수치로 세지 않고 조 단위 돈은 남긴다', () => {
+    expect(protectedFacts('나이는 만 24세이다.').numbers).toEqual(['24세']);
+  });
+
+  it('영상과 한글로 쓴 부호 수치도 부호까지 남긴다', () => {
+    expect(protectedFacts('기온은 영상 3도였다.').numbers).toEqual(['영상 3도']);
+    expect(protectedFacts('기온은 영하 삼 도였다.').numbers).toEqual(['영하 삼 도']);
+    expect(protectedFacts('기온은 영상 오 도였다.').numbers).toEqual(['영상 오 도']);
+    expect(protectedFacts('적자는 마이너스 일억 원이다.').numbers).toEqual(['마이너스 일억 원']);
+    expect(protectedFacts('기온은 영하 이십 도였다.').numbers).toEqual(['영하 이십 도']);
+  });
+
+  it('한글로 쓴 킬로미터와 센티미터와 리터도 단위까지 남긴다', () => {
+    expect(protectedFacts('거리는 십이 킬로미터였다.').numbers).toEqual(['십이 킬로미터']);
+    expect(protectedFacts('길이는 삼 센티미터였다.').numbers).toEqual(['삼 센티미터']);
+    expect(protectedFacts('물은 두 리터였다.').numbers).toEqual(['두 리터']);
+  });
+
+  it('자정과 정오도 이름 시각으로 통째로 남긴다', () => {
+    expect(protectedFacts('회의는 자정에 시작해 정오에 끝난다.').numbers).toEqual(['자정', '정오']);
+    expect(protectedFacts('자정 십이 시에 만났다.').numbers).toEqual(['자정 십이 시']);
+    expect(protectedFacts('정오 열두 시 반에 만났다.').numbers).toEqual(['정오 열두 시 반']);
+    expect(protectedFacts('정오 12시 30분에 만났다.').numbers).toEqual(['정오 12시 30분']);
+    expect(protectedFacts('행사는 자정부터 정오까지 이어진다.').numbers).toEqual(['자정부터 정오까지']);
+  });
+
+  it('영문 통화 표기도 통째로 수치로 남긴다', () => {
+    expect(protectedFacts('가격은 US$100이다.').numbers).toEqual(['US$100']);
+    expect(protectedFacts('가격은 US$100이다.').terms).toEqual([]);
+    expect(protectedFacts('수수료는 US$1,234.56이다.').numbers).toEqual(['US$1,234.56']);
+    expect(protectedFacts('가격은 USD 100이다.').numbers).toEqual(['USD 100']);
+    expect(protectedFacts('가격은 USD 100이다.').terms).toEqual([]);
+    expect(protectedFacts('수수료는 EUR 500이다.').numbers).toEqual(['EUR 500']);
+  });
+
+  it('도로명 주소도 건물번호까지 연락처로 통째로 남긴다', () => {
+    expect(protectedFacts('주소는 세종대로 123이다.').contacts).toEqual(['세종대로 123']);
+    expect(protectedFacts('주소는 세종대로 123이다.').numbers).toEqual([]);
+    expect(protectedFacts('주소는 서울특별시 중구 테헤란로 152이다.').contacts).toEqual(['테헤란로 152']);
+    expect(protectedFacts('주소는 세종대로 123-45이다.').contacts).toEqual(['세종대로 123-45']);
+    expect(protectedFacts('주소는 테헤란로 152번지이다.').contacts).toEqual(['테헤란로 152번지']);
+  });
+
+  it('방향 조사 뒤에 오는 개수는 도로명 주소로 세지 않는다', () => {
+    expect(protectedFacts('서울로 3시간 걸렸다.').contacts).toEqual([]);
+    expect(protectedFacts('서울로 3시간 걸렸다.').numbers).toEqual(['3시간']);
+    expect(protectedFacts('학교로 3학년에 입학했다.').contacts).toEqual([]);
+    expect(protectedFacts('학교로 3학년에 입학했다.').numbers).toEqual(['3학년']);
+  });
+
+  it('백점 만점의 만점과 일도라는 부사는 수치로 세지 않는다', () => {
+    expect(protectedFacts('점수는 백점 만점이다.').numbers).toEqual(['백점']);
+    expect(protectedFacts('그는 일도 모른다.').numbers).toEqual([]);
   });
 });
 
@@ -251,10 +367,130 @@ describe('프롬프트에 지킬 사실 넣기', () => {
     expect(withRange).toContain('- 원문의 수치·날짜: 10시부터 11시까지, 세 시 삼십 분');
   });
 
+  it('유니코드 마이너스로 쓴 음수와 마이너스 범위를 부호째 남긴다', () => {
+    expect(protectedFacts('기온은 −3.5도였다.').numbers).toEqual(['−3.5도']);
+    expect(protectedFacts('기온은 −3도에서 −5도 사이였다.').numbers).toEqual(['−3도', '−5도']);
+    expect(protectedFacts('오차는 −3~−5도였다.').numbers).toEqual(['−3~−5도']);
+    expect(protectedFacts('수입은 −1,200억 원 줄었다.').numbers).toEqual(['−1,200억 원']);
+  });
+
+  it('숫자 사이 마이너스는 새 음수 범위로 묶지 않는다', () => {
+    expect(protectedFacts('3−5개씩 나눴다.').numbers).toEqual(['5개']);
+  });
+
+  it('아스키 하이픈 음수도 부호째 남기고 복합 규모와 분수에도 붙인다', () => {
+    expect(protectedFacts('기온은 -3.5도였다.').numbers).toEqual(['-3.5도']);
+    expect(protectedFacts('기온은 -3도에서 -5도 사이였다.').numbers).toEqual(['-3도', '-5도']);
+    expect(protectedFacts('오차는 -3~-5도였다.').numbers).toEqual(['-3~-5도']);
+    expect(protectedFacts('적자는 -500만원이고 변화량은 -2.5%이며 수량은 -3개이다.').numbers).toEqual([
+      '-500만원',
+      '-2.5%',
+      '-3개',
+    ]);
+    expect(protectedFacts('수입은 -1억 5천만원 줄었다.').numbers).toEqual(['-1억 5천만원']);
+    expect(protectedFacts('수입은 −1억 5천만원 줄었다.').numbers).toEqual(['−1억 5천만원']);
+    expect(protectedFacts('온도는 -1/2도였다.').numbers).toEqual(['-1/2도']);
+    expect(protectedFacts('적자는 −2분의 1이었다.').numbers).toEqual(['−2분의 1']);
+    expect(protectedFacts('기온은 －3도였다.').numbers).toEqual(['－3도']);
+  });
+
+  it('하이픈이 음수가 아닌 꼴은 부호로 붙이지 않는다', () => {
+    expect(protectedFacts('인원은 3-5명이다.').numbers).toEqual(['3-5명']);
+    expect(protectedFacts('기간은 2024-03-15이다.').numbers).toEqual(['2024-03-15']);
+    expect(protectedFacts('목록은 - 3개가 남았다.').numbers).toEqual(['3개']);
+    expect(protectedFacts('값은-3도였다.').numbers).toEqual(['3도']);
+  });
+
+  it('아스키 하이픈 음수가 프롬프트 지킬 것 목록에 부호째 들어간다', () => {
+    const prompt = rewritePrompt(analyze('기온은 -3.5도였다. 결론적으로 효과적입니다.', '보고서'));
+    expect(prompt).toContain('- 원문의 수치·날짜: -3.5도');
+  });
+
+  it('전각 숫자를 원문 글자 그대로 수치·날짜·시각으로 남긴다', () => {
+    expect(protectedFacts('수입은 ２０２４년에 늘었다.').numbers).toEqual(['２０２４년']);
+    expect(protectedFacts('접수는 ２０２４년 ３월 １５일에 시작했다.').numbers).toEqual(['２０２４년 ３월 １５일']);
+    expect(protectedFacts('회의는 ９시 ３０분에 시작했다.').numbers).toEqual(['９시 ３０분']);
+    expect(protectedFacts('매출은 １２％ 늘었다.').numbers).toEqual(['１２％']);
+  });
+
+  it('음수와 전각 숫자가 프롬프트 지킬 것 목록에 부호와 글자 그대로 들어간다', () => {
+    const prompt = rewritePrompt(analyze('기온은 −3.5도였고 수입은 ２０２４년에 늘었다. 결론적으로 효과적입니다.', '보고서'));
+    expect(prompt).toContain('- 원문의 수치·날짜: −3.5도, ２０２４년');
+  });
+
+  it('복합 규모와 통화 기호도 지킬 것 목록에 통째로 들어간다', () => {
+    const prompt = rewritePrompt(analyze('인구는 1억 2천만 명이고 수입은 ₩1,234,567이다. 결론적으로 효과적입니다.', '보고서'));
+    expect(prompt).toContain('- 원문의 수치·날짜: 1억 2천만 명, ₩1,234,567');
+  });
+
   it('한 문장 프롬프트에도 그 문장의 수치와 인용을 적는다', () => {
     const focus = focusPrompt({ sentence: '매출은 12% 늘었고 "회복"이라는 말도 나왔다.', items: [] });
     expect(focus).toContain('- 이 문장의 수치·날짜: 12%');
     expect(focus).toContain('- 이 문장의 인용: "회복"');
+  });
+
+  it('전각으로 쓴 전화번호와 메일과 웹 주소도 연락처로 남긴다', () => {
+    expect(protectedFacts('전화는 ０１０-１２３４-５６７８이다.').contacts).toEqual(['０１０-１２３４-５６７８']);
+    expect(protectedFacts('메일은 ｈｏｎｇ＠example.com이다.').contacts).toEqual(['ｈｏｎｇ＠example.com']);
+    expect(protectedFacts('자료는 ｈｔｔｐｓ：／／example.com／reports이다.').contacts).toEqual([
+      'ｈｔｔｐｓ：／／example.com／reports',
+    ]);
+  });
+
+  it('전각 영문 표기도 원문 글자 그대로 영문 표기로 남긴다', () => {
+    expect(protectedFacts('코드는 ＡＢＣＤ-1234이다.').terms).toEqual(['ＡＢＣＤ-1234']);
+  });
+
+  it('사회라는 명사는 한글 수치로 세지 않고 만이라는 조사도 수치로 세지 않는다', () => {
+    expect(protectedFacts('이는 현대 사회에서 매우 중요한 역할을 합니다.').numbers).toEqual([]);
+    expect(protectedFacts('이 사회는 복잡하다.').numbers).toEqual([]);
+    expect(protectedFacts('삼년 만에 돌아왔다.').numbers).toEqual(['삼년']);
+  });
+
+  it('부호 한글 수치와 이름 시각과 영문 통화와 도로명 주소가 지킬 것 목록에 통째로 들어간다', () => {
+    const prompt = rewritePrompt(
+      analyze('기온은 영상 3도였고 회의는 자정에 시작하며 가격은 US$100이고 주소는 세종대로 123이다. 결론적으로 효과적입니다.', '보고서'),
+    );
+    expect(prompt).toContain('- 원문의 수치·날짜: 영상 3도, 자정, US$100');
+    expect(prompt).toContain('- 원문의 연락처·주소: 세종대로 123');
+  });
+
+  it('복합 단위 꼬리는 통째로 묶고 킬로만 쓴 줄은 종전대로 둔다', () => {
+    expect(protectedFacts('무게는 70킬로그램이고 면적은 3.5제곱킬로미터이며 파일은 512킬로바이트다.').numbers).toEqual([
+      '70킬로그램',
+      '3.5제곱킬로미터',
+      '512킬로바이트',
+    ]);
+    expect(protectedFacts('0시 10분에 출발해 5킬로를 걸었다.').numbers).toEqual(['0시 10분', '5킬로']);
+  });
+
+  it('낯익지 않은 단위도 수치와 함께 통째로 남긴다', () => {
+    expect(protectedFacts('화면은 15인치이고 거리는 6피트이며 5마일을 걸었다.').numbers).toEqual(['15인치', '6피트', '5마일']);
+    expect(protectedFacts('물은 15밀리리터가 남았고 영상은 300메가바이트이며 면적은 85제곱미터다.').numbers).toEqual([
+      '15밀리리터',
+      '300메가바이트',
+      '85제곱미터',
+    ]);
+    expect(protectedFacts('부피는 2세제곱미터이고 카메라는 256기가바이트다.').numbers).toEqual(['2세제곱미터', '256기가바이트']);
+  });
+
+  it('풀이 쓴 수치도 복합 단위 꼬리를 통째로 남긴다', () => {
+    expect(protectedFacts('무게는 칠십 킬로그램이다.').numbers).toEqual(['칠십 킬로그램']);
+  });
+
+  it('하이픈으로 이은 수치 사슬은 조각으로 가르지 않고 하나로 남긴다', () => {
+    expect(protectedFacts('계좌는 110-123-456789이고 카드 번호는 1234-5678-9012-3456이다.').numbers).toEqual([
+      '110-123-456789',
+      '1234-5678-9012-3456',
+    ]);
+    expect(protectedFacts('사업자등록번호는 123-45-67890이다.').numbers).toEqual(['123-45-67890']);
+  });
+
+  it('영문 규모 단어까지 함께 지킬 수치로 남긴다', () => {
+    expect(protectedFacts('It sold 1.2 million units and earned 4.5 billion dollars.').numbers).toEqual([
+      '1.2 million',
+      '4.5 billion',
+    ]);
   });
 
   it('고정 표본의 프롬프트에 붙는 사실 줄은 600자 안쪽이다', () => {

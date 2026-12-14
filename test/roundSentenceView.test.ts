@@ -72,6 +72,24 @@ describe('회차 문장 비교', () => {
     expect(view.rows.find((row) => row.before.includes('문서는 짧다.'))).toMatchObject({ beforeNumber: 4, afterNumber: 3 });
   });
 
+  it('두 문장이 합쳐진 행은 원문 두 문장 번호를 모두 준다', () => {
+    const view = roundSentenceView(
+      '설계는 매우 단순하고 직관적이다. 유지 관리도 쉽고 비용도 적게 든다. 배포는 빠르다.',
+      '설계는 매우 단순하고 직관적이며 유지 관리도 쉽고 비용도 적게 든다. 배포는 빠르다.',
+    );
+    const merged = view.rows.find((row) => row.before.includes('직관적이다.'));
+    expect(merged).toMatchObject({ beforeNumber: 1, beforeNumbers: [1, 2], afterNumber: 1, afterNumbers: [1] });
+  });
+
+  it('한 문장이 둘로 나뉜 행은 고친 글 두 문장 번호를 모두 준다', () => {
+    const view = roundSentenceView(
+      '설계는 매우 단순하고 직관적이며 유지 관리도 쉽고 비용도 적게 든다. 배포는 빠르다.',
+      '설계는 매우 단순하고 직관적이다. 유지 관리도 쉽고 비용도 적게 든다. 배포는 빠르다.',
+    );
+    const split = view.rows.find((row) => row.after.includes('직관적이다.'));
+    expect(split).toMatchObject({ beforeNumber: 1, beforeNumbers: [1], afterNumber: 1, afterNumbers: [1, 2] });
+  });
+
   it('긴 글에서 한 문장만 바뀌어도 그 문장만 짚는다', () => {
     const sentences = Array.from({ length: 900 }, (_, index) => `문장 번호 ${index}은 그대로 남는다.`);
     const original = sentences.join(' ');
@@ -79,5 +97,36 @@ describe('회차 문장 비교', () => {
     const view = roundSentenceView(original, revised);
     expect(view.total).toBe(1);
     expect(view.rows[0]?.after).toBe('가운데 문장만 고쳤다.');
+  });
+
+  it('코드 블록 줄은 문장으로 세지 않고 본문 문장 번호만 준다', () => {
+    const view = roundSentenceView(
+      '첫 문장입니다.\n\n```\n코드입니다\n```\n\n둘째 문장입니다. 셋째 문장입니다.',
+      '첫 문장입니다.\n\n```\n코드입니다\n```\n\n달라진 둘째 문장입니다. 셋째 문장입니다.',
+    );
+    expect(view.summary).toBe('바뀐 문장 1개 · 그대로 2개');
+    expect(view.rows).toHaveLength(1);
+    expect(view.rows[0]).toMatchObject({ beforeNumber: 2, afterNumber: 2 });
+    expect(view.rows[0]?.before).toContain('둘째 문장입니다.');
+  });
+
+  it('글이 문자열이 아니면 빈 글로 보고 비교한다', () => {
+    const added = roundSentenceView(null as unknown as string, '새로 생긴 문장이다.');
+    expect(added.total).toBe(1);
+    expect(added.rows[0]).toMatchObject({ kind: '더함', afterNumber: 1 });
+    const numeric = roundSentenceView('남는 문장이다.', 42 as unknown as string);
+    expect(numeric.rows[0]).toMatchObject({ kind: '지움', beforeNumber: 1 });
+    const empty = roundSentenceView(undefined as unknown as string, undefined as unknown as string);
+    expect(empty.total).toBe(0);
+    expect(empty.summary).toBe('바뀐 문장 0개 · 그대로 0개');
+  });
+
+  it('코드 블록 안만 바뀌면 바뀐 행이 없다', () => {
+    const view = roundSentenceView(
+      '첫 문장입니다. 둘째 문장입니다.\n\n```\n코드입니다\n```',
+      '첫 문장입니다. 둘째 문장입니다.\n\n```\n달라진 코드입니다\n```',
+    );
+    expect(view.total).toBe(0);
+    expect(view.summary).toBe('바뀐 문장 0개 · 그대로 2개');
   });
 });

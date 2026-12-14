@@ -15,11 +15,16 @@ describe('같은 말 되풀이 경고', () => {
     expect(warning?.message).toContain('지시어나 구체적인 예로 바꿉니다');
   });
 
-  it('조사가 달라도 같은 말로 세고 더 많이 되풀이된 말을 고른다', () => {
-    const text = '정책은 길다. 예산은 모자란다. 정책을 고친다. 예산을 나눈다. 정책이 바뀐다. 예산이 는다.';
+  it('조사가 달라도 같은 말로 세고 연달아 가장 길게 되풀이된 말을 고른다', () => {
+    const text = '예산은 모자란다. 정책은 길다. 정책을 고친다. 정책이 바뀐다. 예산을 나눈다. 예산이 는다.';
     const [warning] = repeatWarnings(text);
     expect(warning?.value).toBe(3);
     expect(warning?.message).toContain('"정책"');
+  });
+
+  it('연달아 있지 않으면 문단 안에서 흩어져 세 문장에 걸쳐도 경고하지 않는다', () => {
+    expect(repeatWarnings('정책은 길다. 예산은 모자란다. 정책을 고친다. 예산을 나눈다. 정책이 바뀐다. 예산이 는다.')).toEqual([]);
+    expect(repeatWarnings('정책은 길다. 정책이 바뀐다. 예산은 모자란다. 정책은 남았다.')).toEqual([]);
   });
 
   it('두 문장에 그치거나 문단이 다르면 경고하지 않는다', () => {

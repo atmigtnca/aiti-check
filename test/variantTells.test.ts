@@ -12,8 +12,8 @@ const spansOf = (text: string, ruleId: string): string[] =>
     .spans.filter((span) => span.ruleId === ruleId)
     .map((span) => text.slice(span.start, span.end));
 
-const idsOf = (text: string, ruleId: string): boolean =>
-  analyze(text).spans.some((span) => span.ruleId === ruleId);
+const idsOf = (text: string, ruleId: string, genre: '일반' | '보고서' = '일반'): boolean =>
+  analyze(text, genre).spans.some((span) => span.ruleId === ruleId);
 
 describe('상투 주장·구호의 변형 표현을 기존 규칙으로 짚는다', () => {
   it('"도움을 줄 수 있습니다"를 E-1로 짚는다', () => {
@@ -23,8 +23,8 @@ describe('상투 주장·구호의 변형 표현을 기존 규칙으로 짚는�
   });
 
   it('"노력이 요구됩니다"를 E-3으로 짚는다', () => {
-    expect(idsOf('지속적인 노력이 요구됩니다.', 'E-3')).toBe(true);
-    expect(idsOf('지속적인 노력이 요구된다.', 'E-3')).toBe(true);
+    expect(idsOf('지속적인 노력이 요구됩니다.', 'E-3', '보고서')).toBe(true);
+    expect(idsOf('지속적인 노력이 요구된다.', 'E-3', '보고서')).toBe(true);
     expect(idsOf('그는 밤낮없이 노력해 마침내 합격했다.', 'E-3')).toBe(false);
   });
 
@@ -51,8 +51,8 @@ describe('상투 주장·구호의 변형 표현을 기존 규칙으로 짚는�
   });
 
   it('"활성화하는 데 기여하고 있습니다"와 "성장이 기대됩니다"를 A-26으로 짚는다', () => {
-    expect(idsOf('이번 투자는 지역 경제를 활성화하는 데 기여하고 있습니다.', 'A-26')).toBe(true);
-    expect(idsOf('지속적인 성장이 기대됩니다.', 'A-26')).toBe(true);
+    expect(idsOf('이번 투자는 지역 경제를 활성화하는 데 기여하고 있습니다. 이 투자는 지역 경제를 활성화하는 데 기여하고 있습니다.', 'A-26')).toBe(true);
+    expect(idsOf('지속적인 성장이 기대됩니다. 앞으로도 지속적인 성장이 기대됩니다.', 'A-26')).toBe(true);
     expect(spansOf('기상청은 내일 새벽부터 비가 올 것으로 전망했다. 강수량은 20밀리미터 안팎으로 예상된다.', 'A-26')).toEqual([]);
     expect(spansOf('참여자 수는 전년 대비 25% 늘었습니다. 다음 달에 온라인 채널을 넓힙니다.', 'A-26')).toEqual([]);
   });

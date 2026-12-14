@@ -1,9 +1,12 @@
 import { mkdirSync } from 'node:fs';
+import process from 'node:process';
 import { expect, test } from '@playwright/test';
+import { emulatorOrigin } from './support/emulator';
 
 const EMAIL = `e2e-${Date.now()}@example.com`;
 const PASSWORD = 'secret123';
 const SHOTS = 'e2e-artifacts';
+const AUTH_ORIGIN = emulatorOrigin(process.env);
 
 test.beforeAll(() => {
   mkdirSync(SHOTS, { recursive: true });
@@ -118,13 +121,13 @@ test('가입 직후 인증 안내를 보내고 인증을 확인한다', async ({
   await page.getByRole('button', { name: '인증 메일 받기' }).click();
   await expect(page.getByRole('status')).toHaveText('인증 메일을 보냈습니다. 받은 편지함이나 스팸함에서 링크를 눌러 주세요.');
 
-  const codes = await request.get('http://127.0.0.1:19099/emulator/v1/projects/demo-aiti/oobCodes');
+  const codes = await request.get(`${AUTH_ORIGIN}/emulator/v1/projects/demo-aiti/oobCodes`);
   expect(codes.ok()).toBe(true);
   const body = (await codes.json()) as { oobCodes: { email: string; oobCode: string; requestType: string }[] };
   const code = body.oobCodes.find((entry) => entry.email === email && entry.requestType === 'VERIFY_EMAIL');
   expect(code).toBeTruthy();
   const applied = await request.post(
-    'http://127.0.0.1:19099/identitytoolkit.googleapis.com/v1/accounts:update?key=demo-api-key',
+    `${AUTH_ORIGIN}/identitytoolkit.googleapis.com/v1/accounts:update?key=demo-api-key`,
     { data: { oobCode: code?.oobCode } },
   );
   expect(applied.ok()).toBe(true);
@@ -151,7 +154,9 @@ test('계정을 지우면 기록과 로그인 자격이 함께 사라진다', as
 
   await page.goto('/me');
   await expect(page.locator('.record-title')).toHaveText('지울 기록');
+  await page.goto('/settings');
   await page.getByRole('button', { name: '계정 삭제' }).click();
+  await expect(page.getByText('기록 1개와 내가 만든 규칙이 함께 지워지고', { exact: false })).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/13-delete-account.png`, fullPage: true });
   await page.getByLabel('계정 비밀번호').fill('wrong-password');
   await page.getByRole('button', { name: '계정 영구 삭제' }).click();
@@ -180,7 +185,7 @@ test('비밀번호를 바꾸고 새 비밀번호로 로그인한다', async ({ p
   await page.getByRole('button', { name: '가입하기' }).click();
   await expect(page).toHaveURL(/\/$/);
 
-  await page.goto('/me');
+  await page.goto('/settings');
   await page.getByLabel('지금 비밀번호').fill('wrong-password');
   await page.getByLabel('새 비밀번호', { exact: true }).fill(next);
   await page.getByLabel('새 비밀번호 확인').fill(next);
@@ -202,6 +207,6 @@ test('비밀번호를 바꾸고 새 비밀번호로 로그인한다', async ({ p
 
   await page.getByLabel('비밀번호').fill(next);
   await page.getByRole('button', { name: '로그인' }).click();
-  await expect(page).toHaveURL(/\/me$/);
+  await expect(page).toHaveURL(/\/settings$/);
   await expect(page.getByRole('button', { name: email })).toBeVisible();
 });

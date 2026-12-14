@@ -11,6 +11,7 @@ export class ToggleIgnoreCommand implements Command {
     private readonly key: string,
   ) {}
   private flip(): void {
+    if (typeof this.key !== 'string' || this.key === '') return;
     const next = new Set(this.store.getState().ignored);
     if (next.has(this.key)) next.delete(this.key);
     else next.add(this.key);
@@ -44,7 +45,12 @@ export class CommandHistory {
   private done: Command[] = [];
   run(command: Command): void {
     this.done.push(command);
-    command.execute();
+    try {
+      command.execute();
+    } catch (error) {
+      this.done.pop();
+      throw error;
+    }
   }
   undo(): void {
     this.done.pop()?.undo();

@@ -34,6 +34,8 @@ const MAX_ALIGN_CELLS = 1_000_000;
 const MAX_WORD_CELLS = 250_000;
 const FOLD_CONTAINMENT = 0.6;
 const PART_CONTAINMENT = 0.5;
+const MAX_SIMILAR_RATE = 0.5;
+const NEARBY_PAIR_WINDOW = 16;
 const WORD_SEPARATOR = /\s+/;
 
 function byPosition(before: readonly string[], after: readonly string[]): Step[] {
@@ -62,29 +64,101 @@ function commonTable(before: readonly string[], after: readonly string[]): Uint3
   return table;
 }
 
+function pairBySimilarity(steps: Step[], before: readonly string[], after: readonly string[]): void {
+  const beforeWords = before.map(words);
+  const afterWords = after.map(words);
+  const candidates: Array<{ beforeIndex: number; afterIndex: number; rate: number }> = [];
+  beforeWords.forEach((left, beforeIndex) => {
+    const first = Math.max(0, beforeIndex - NEARBY_PAIR_WINDOW);
+    const last = Math.min(after.length - 1, beforeIndex + NEARBY_PAIR_WINDOW);
+    for (let afterIndex = first; afterIndex <= last; afterIndex++) {
+      const right = afterWords[afterIndex];
+      const longest = Math.max(left.length, right.length);
+      if (longest === 0 || left.length * right.length > MAX_WORD_CELLS) continue;
+      const rate = wordDistance(left, right) / longest;
+      if (rate < MAX_SIMILAR_RATE) candidates.push({ beforeIndex, afterIndex, rate });
+    }
+  });
+  candidates.sort(
+    (left, right) =>
+      left.rate - right.rate ||
+      Math.abs(left.beforeIndex - left.afterIndex) - Math.abs(right.beforeIndex - right.afterIndex) ||
+      left.beforeIndex - right.beforeIndex ||
+      left.afterIndex - right.afterIndex,
+  );
+  const partnerByBefore = new Map<number, number>();
+  const matchedAfter = new Set<number>();
+  for (const candidate of candidates) {
+    if (partnerByBefore.has(candidate.beforeIndex) || matchedAfter.has(candidate.afterIndex)) continue;
+    partnerByBefore.set(candidate.beforeIndex, candidate.afterIndex);
+    matchedAfter.add(candidate.afterIndex);
+  }
+  const remainingAfter = after
+    .map((_, index) => index)
+    .filter((index) => !matchedAfter.has(index));
+  let remainingCursor = 0;
+  before.forEach((_, beforeIndex) => {
+    if (partnerByBefore.has(beforeIndex)) return;
+    const afterIndex = remainingAfter[remainingCursor];
+    if (afterIndex === undefined) return;
+    remainingCursor++;
+    partnerByBefore.set(beforeIndex, afterIndex);
+    matchedAfter.add(afterIndex);
+  });
+  const partnerByAfter = new Map<number, number>();
+  partnerByBefore.forEach((afterIndex, beforeIndex) => partnerByAfter.set(afterIndex, beforeIndex));
+  const events: Array<{ key: number; sub: number; step: Step }> = [];
+  partnerByBefore.forEach((afterIndex, beforeIndex) => {
+    events.push({
+      key: beforeIndex,
+      sub: afterIndex,
+      step: { before: before[beforeIndex], after: after[afterIndex] },
+    });
+  });
+  before.forEach((sentence, beforeIndex) => {
+    if (!partnerByBefore.has(beforeIndex)) events.push({ key: beforeIndex, sub: -1, step: { before: sentence } });
+  });
+  after.forEach((sentence, afterIndex) => {
+    if (matchedAfter.has(afterIndex)) return;
+    let previousBefore = -1;
+    partnerByAfter.forEach((beforeIndex, partnerAfter) => {
+      if (partnerAfter < afterIndex && beforeIndex > previousBefore) previousBefore = beforeIndex;
+    });
+    events.push({ key: previousBefore + 0.5 + afterIndex * 0.000001, sub: afterIndex, step: { after: sentence } });
+  });
+  events.sort((left, right) => left.key - right.key || left.sub - right.sub);
+  events.forEach((event) => steps.push(event.step));
+}
+
+function pairBlock(steps: Step[], before: readonly string[], after: readonly string[]): void {
+  if (before.length > 1 && after.length === 1 && mergedAtLeast(before, after[0])) {
+    steps.push({ before: before.join(' '), after: after[0], fold: { kind: '합침', count: before.length } });
+    return;
+  }
+  if (before.length === 1 && after.length > 1 && splitAtLeast(before[0], after)) {
+    steps.push({ before: before[0], after: after.join(' '), fold: { kind: '나눔', count: after.length } });
+    return;
+  }
+  if (before.length > 0 && after.length > 0) {
+    pairBySimilarity(steps, before, after);
+    return;
+  }
+  const count = Math.max(before.length, after.length);
+  for (let k = 0; k < count; k++) steps.push({ before: before[k], after: after[k] });
+}
+
 function align(before: readonly string[], after: readonly string[]): Step[] {
   if (before.length === 0 || after.length === 0) return byPosition(before, after);
-  if ((before.length + 1) * (after.length + 1) > MAX_ALIGN_CELLS) return byPosition(before, after);
+  if ((before.length + 1) * (after.length + 1) > MAX_ALIGN_CELLS) return alignByAnchors(before, after);
   const table = commonTable(before, after);
   const width = after.length + 1;
   const steps: Step[] = [];
   let pendingBefore: string[] = [];
   let pendingAfter: string[] = [];
   const flush = (): void => {
-    const before = pendingBefore;
-    const after = pendingAfter;
+    pairBlock(steps, pendingBefore, pendingAfter);
     pendingBefore = [];
     pendingAfter = [];
-    if (before.length > 1 && after.length === 1 && mergedAtLeast(before, after[0])) {
-      steps.push({ before: before.join(' '), after: after[0], fold: { kind: '합침', count: before.length } });
-      return;
-    }
-    if (before.length === 1 && after.length > 1 && splitAtLeast(before[0], after)) {
-      steps.push({ before: before[0], after: after.join(' '), fold: { kind: '나눔', count: after.length } });
-      return;
-    }
-    const count = Math.max(before.length, after.length);
-    for (let k = 0; k < count; k++) steps.push({ before: before[k], after: after[k] });
   };
   let i = 0;
   let j = 0;
@@ -105,6 +179,70 @@ function align(before: readonly string[], after: readonly string[]): Step[] {
   while (i < before.length) pendingBefore.push(before[i++]);
   while (j < after.length) pendingAfter.push(after[j++]);
   flush();
+  return steps;
+}
+
+function anchorPairs(before: readonly string[], after: readonly string[]): Array<readonly [number, number]> {
+  const afterPositions = new Map<string, number[]>();
+  after.forEach((sentence, index) => {
+    const positions = afterPositions.get(sentence);
+    if (positions) positions.push(index);
+    else afterPositions.set(sentence, [index]);
+  });
+  const beforeCounts = new Map<string, number>();
+  before.forEach((sentence) => beforeCounts.set(sentence, (beforeCounts.get(sentence) ?? 0) + 1));
+  const candidates: Array<readonly [number, number]> = [];
+  const offered = new Set<string>();
+  const offer = (beforeIndex: number, afterIndex: number): void => {
+    const key = `${beforeIndex}:${afterIndex}`;
+    if (offered.has(key)) return;
+    offered.add(key);
+    candidates.push([beforeIndex, afterIndex]);
+  };
+  const ranks = new Map<string, number>();
+  before.forEach((sentence, beforeIndex) => {
+    const positions = afterPositions.get(sentence);
+    if (positions?.length === 1) offer(beforeIndex, positions[0]);
+    const rank = ranks.get(sentence) ?? 0;
+    ranks.set(sentence, rank + 1);
+    if (!positions) return;
+    if (rank < positions.length) offer(beforeIndex, positions[rank]);
+    const reverseRank = positions.length - (beforeCounts.get(sentence) ?? 0) + rank;
+    if (reverseRank >= 0 && reverseRank < positions.length) offer(beforeIndex, positions[reverseRank]);
+  });
+  candidates.sort((left, right) => left[0] - right[0] || right[1] - left[1]);
+  const tails: number[] = [];
+  const previous = candidates.map(() => -1);
+  candidates.forEach((candidate, candidateIndex) => {
+    let low = 0;
+    let high = tails.length;
+    while (low < high) {
+      const middle = Math.floor((low + high) / 2);
+      if (candidates[tails[middle]][1] < candidate[1]) low = middle + 1;
+      else high = middle;
+    }
+    if (low > 0) previous[candidateIndex] = tails[low - 1];
+    if (low === tails.length) tails.push(candidateIndex);
+    else tails[low] = candidateIndex;
+  });
+  const anchors: Array<readonly [number, number]> = [];
+  for (let index = tails[tails.length - 1]; index !== undefined && index !== -1; index = previous[index]) {
+    anchors.push(candidates[index]);
+  }
+  return anchors.reverse();
+}
+
+function alignByAnchors(before: readonly string[], after: readonly string[]): Step[] {
+  const steps: Step[] = [];
+  let previousBefore = -1;
+  let previousAfter = -1;
+  const stops: Array<readonly [number, number]> = [...anchorPairs(before, after), [before.length, after.length]];
+  for (const [beforeIndex, afterIndex] of stops) {
+    pairBlock(steps, before.slice(previousBefore + 1, beforeIndex), after.slice(previousAfter + 1, afterIndex));
+    if (beforeIndex < before.length) steps.push({ before: before[beforeIndex], after: after[afterIndex] });
+    previousBefore = beforeIndex;
+    previousAfter = afterIndex;
+  }
   return steps;
 }
 

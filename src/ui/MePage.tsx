@@ -1,9 +1,6 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { purgeAndDeleteAccount } from '../auth/accountDeletion';
-import { changePassword, PasswordChangeError } from '../auth/passwordChange';
-import { useAuthState, useAuthStore } from '../auth/useAuth';
-import { AuthError, authErrorMessage } from '../firebase/errors';
+import { Link } from 'react-router-dom';
+import { useAuthState } from '../auth/useAuth';
 import { type CheckSummary, formatDay } from '../history/checkModel';
 import { describeCheckError } from '../history/checkRepository';
 import {
@@ -23,8 +20,6 @@ import { LoadFailure } from './LoadFailure';
 import { SearchText } from './SearchText';
 import { CHECK_SORTS, type CheckSort, sortChecks } from '../history/sortChecks';
 import { useCheckRepository } from '../history/useChecks';
-import { useRuleSetRepository } from '../rules/useRuleSets';
-import { useProfileRepository } from '../profile/profileContext';
 import { TrashIcon } from './icons';
 import { useDocumentTitle } from './documentTitle';
 import { dayStamp, downloadText } from './download';
@@ -34,11 +29,7 @@ import { scoreText } from './scoreText';
 export function MePage() {
   useDocumentTitle('내 기록');
   const { user } = useAuthState();
-  const store = useAuthStore();
-  const navigate = useNavigate();
   const repository = useCheckRepository();
-  const ruleSets = useRuleSetRepository();
-  const profiles = useProfileRepository();
   const { notify } = useToast();
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<CheckSort>('newest');
@@ -48,16 +39,6 @@ export function MePage() {
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [removeError, setRemoveError] = useState<string | null>(null);
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [nextPassword, setNextPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [passwordPending, setPasswordPending] = useState(false);
-  const [passwordNotice, setPasswordNotice] = useState<{ tone: 'good' | 'warn'; text: string } | null>(null);
-  const [deleteOpen, setDeleteOpen] = useState(false);
-  const [deletePassword, setDeletePassword] = useState('');
-  const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-
   const { state, retry, change } = useLoadable(
     user ? () => repository.list(user.uid) : null,
     [repository, user],
@@ -88,55 +69,6 @@ export function MePage() {
       notify('기록 목록을 내려받았습니다.');
     } catch {
       notify('기록 목록을 만들지 못했습니다. 잠시 후 다시 시도해 주세요.', 'warn');
-    }
-  };
-
-  const changeOwnPassword = async (): Promise<void> => {
-    if (!user || passwordPending) return;
-    setPasswordPending(true);
-    setPasswordNotice(null);
-    try {
-      await changePassword({
-        current: currentPassword,
-        next: nextPassword,
-        confirm: confirmPassword,
-        reauthenticate: (password) => store.reauthenticate(password),
-        update: (password) => store.updatePassword(password),
-      });
-      setPasswordNotice({ tone: 'good', text: '비밀번호를 바꿨습니다. 다음 로그인부터 새 비밀번호를 쓰세요.' });
-      setCurrentPassword('');
-      setNextPassword('');
-      setConfirmPassword('');
-    } catch (caught) {
-      setPasswordNotice({
-        tone: 'warn',
-        text: caught instanceof PasswordChangeError ? caught.message : authErrorMessage(caught),
-      });
-    } finally {
-      setPasswordPending(false);
-    }
-  };
-
-  const removeAccount = async (): Promise<void> => {
-    if (!user || deleting || deletePassword === '') return;
-    setDeleting(true);
-    setDeleteError(null);
-    try {
-      await purgeAndDeleteAccount({
-        uid: user.uid,
-        email: user.email ?? '',
-        password: deletePassword,
-        purgeChecks: (uid) => repository.removeAll(uid),
-        purgeRuleSets: (uid) => ruleSets.removeOwned(uid),
-        purgeProfile: (uid) => profiles.remove(uid),
-        reauthenticate: (_email, password) => store.reauthenticate(password),
-        deleteUser: () => store.deleteAccount(),
-      });
-      navigate('/login', { replace: true, state: { notice: '계정과 저장한 기록, 내 규칙을 모두 지웠습니다.' } });
-    } catch (caught) {
-      setDeleteError(caught instanceof AuthError ? authErrorMessage(caught) : describeCheckError(caught));
-    } finally {
-      setDeleting(false);
     }
   };
 
@@ -324,99 +256,6 @@ export function MePage() {
             </nav>
           )}
         </>
-      )}
-      {user && (
-        <section className="account-settings" aria-labelledby="password-heading">
-          <h3 id="password-heading">비밀번호 변경</h3>
-          <label htmlFor="current-password">지금 비밀번호</label>
-          <input
-            id="current-password"
-            type="password"
-            autoComplete="current-password"
-            value={currentPassword}
-            onChange={(event) => setCurrentPassword(event.target.value)}
-          />
-          <label htmlFor="next-password">새 비밀번호</label>
-          <input
-            id="next-password"
-            type="password"
-            autoComplete="new-password"
-            value={nextPassword}
-            onChange={(event) => setNextPassword(event.target.value)}
-          />
-          <label htmlFor="confirm-password">새 비밀번호 확인</label>
-          <input
-            id="confirm-password"
-            type="password"
-            autoComplete="new-password"
-            value={confirmPassword}
-            onChange={(event) => setConfirmPassword(event.target.value)}
-          />
-          {passwordNotice && (
-            <p role={passwordNotice.tone === 'warn' ? 'alert' : 'status'} className={passwordNotice.tone}>
-              {passwordNotice.text}
-            </p>
-          )}
-          <button
-            type="button"
-            className="btn btn--primary"
-            onClick={() => void changeOwnPassword()}
-            disabled={passwordPending || currentPassword === '' || nextPassword === '' || confirmPassword === ''}
-          >
-            {passwordPending ? '바꾸는 중…' : '비밀번호 변경'}
-          </button>
-        </section>
-      )}
-      {user && (
-        <section className="account-danger" aria-labelledby="account-danger-heading">
-          <h3 id="account-danger-heading">계정 삭제</h3>
-          {deleteOpen ? (
-            <>
-              <p>
-                기록 {records.length}개와 내가 만든 규칙이 함께 지워지고, 같은 이메일로 다시 로그인할 수 없습니다. 되돌릴 수 없습니다.
-              </p>
-              <label htmlFor="delete-password">계정 비밀번호</label>
-              <input
-                id="delete-password"
-                type="password"
-                autoComplete="current-password"
-                value={deletePassword}
-                onChange={(event) => setDeletePassword(event.target.value)}
-              />
-              {deleteError && (
-                <p role="alert" className="warn">
-                  {deleteError}
-                </p>
-              )}
-              <div className="row">
-                <button type="button" className="btn btn--danger-solid" onClick={() => void removeAccount()} disabled={deleting || deletePassword === ''}>
-                  <TrashIcon size={16} />
-                  {deleting ? '지우는 중…' : '계정 영구 삭제'}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn--secondary"
-                  onClick={() => {
-                    setDeleteOpen(false);
-                    setDeletePassword('');
-                    setDeleteError(null);
-                  }}
-                  disabled={deleting}
-                >
-                  취소
-                </button>
-              </div>
-            </>
-          ) : (
-            <>
-              <p className="muted">계정을 지우면 기록과 내 규칙도 함께 지워지고 되돌릴 수 없습니다.</p>
-              <button type="button" className="btn btn--danger" onClick={() => setDeleteOpen(true)}>
-                <TrashIcon size={16} />
-                계정 삭제
-              </button>
-            </>
-          )}
-        </section>
       )}
     </section>
   );

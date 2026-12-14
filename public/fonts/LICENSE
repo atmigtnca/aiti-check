@@ -1,31 +1,16 @@
-Copyright (c) 2010, NAVER Corporation (http://www.nhncorp.com)
-
-These files are subsets in woff2 format derived from the NanumSquareRound
-and NanumMyeongjo fonts. The NanumMyeongjo subsets use the font name
-AitiMyeongjo because NanumMyeongjo is a Reserved Font Name under the
-license below. The original fonts are available from the Naver Hangul
-font pages (http://hangeul.naver.com/).
-
-Copyright (c) 2010, NAVER Corporation (http://www.nhncorp.com),
-
-with Reserved Font Name Nanum, Naver Nanum, NanumGothic, Naver
-NanumGothic, NanumMyeongjo, Naver NanumMyeongjo, NanumBrush, Naver
-NanumBrush, NanumPen, Naver NanumPen, Naver NanumGothicEco,
-NanumGothicEco, Naver NanumMyeongjoEco, NanumMyeongjoEco, Naver
-NanumGothicLight, NanumGothicLight, NanumBarunGothic, Naver
-NanumBarunGothic,
+Copyright (c) 2021, Kil Hyung-jin (https://github.com/orioncactus/pretendard),
+with Reserved Font Name Pretendard.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
-
 This license is copied below, and is also available with a FAQ at:
-http://scripts.sil.org/OFL 
+https://scripts.sil.org/OFL
 
-SIL OPEN FONT LICENSE
 
-Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
 
 PREAMBLE
-
 The goals of the Open Font License (OFL) are to stimulate worldwide
 development of collaborative font projects, to support the font creation
 efforts of academic and linguistic communities, and to provide a free and
@@ -42,7 +27,6 @@ requirement for fonts to remain under this license does not apply
 to any document created using the fonts or their derivatives.
 
 DEFINITIONS
-
 "Font Software" refers to the set of files released by the Copyright
 Holder(s) under this license and clearly marked as such. This may
 include source files, build scripts and documentation.
@@ -62,7 +46,6 @@ new environment.
 writer or other person who contributed to the Font Software.
 
 PERMISSION & CONDITIONS
-
 Permission is hereby granted, free of charge, to any person obtaining
 a copy of the Font Software, to use, study, copy, merge, embed, modify,
 redistribute, and sell modified and unmodified copies of the Font
@@ -96,12 +79,10 @@ remain under this license does not apply to any document created
 using the Font Software.
 
 TERMINATION
-
 This license becomes null and void if any of the above conditions are
 not met.
 
 DISCLAIMER
-
 THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
 EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
 MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT

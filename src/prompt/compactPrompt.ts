@@ -2,10 +2,45 @@ import type { FixItem, RewritePrompt } from './promptBuilder';
 
 export const PROMPT_CHAR_MAX = 30_000;
 
+function codePointLength(text: string): number {
+  let pairs = 0;
+  for (let index = 0; index < text.length; index += 1) {
+    const code = text.charCodeAt(index);
+    if (code < 0xd800 || code > 0xdbff) continue;
+    const next = text.charCodeAt(index + 1);
+    if (next >= 0xdc00 && next <= 0xdfff) {
+      pairs += 1;
+      index += 1;
+    }
+  }
+  return text.length - pairs;
+}
+
 const FIX_HEADER = '\n[고칠 곳] ';
 const FOOTER_START = '\n\n[출력 전 확인]';
 const SENTENCE_SAMPLE = 5;
 const EXPRESSION_SAMPLE = 3;
+
+function findingText(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
+function findingPoints(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+}
+
+function findingSentence(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 1 ? Math.trunc(value) : null;
+}
+
+function findingPrescriptions(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : [];
+}
+
+function limitToMax(text: string): string {
+  if (codePointLength(text) <= PROMPT_CHAR_MAX) return text;
+  return [...text].slice(0, PROMPT_CHAR_MAX).join('');
+}
 
 interface RuleGroup {
   ruleName: string;
@@ -15,27 +50,35 @@ interface RuleGroup {
   points: number;
 }
 
-function groupByRule(items: readonly FixItem[]): RuleGroup[] {
+function groupByRule(items: readonly FixItem[] | null | undefined): RuleGroup[] {
   const groups = new Map<string, RuleGroup>();
-  for (const item of items) {
-    const existing = groups.get(item.ruleName);
-    const expressions = item.expression.split(' / ');
+  if (!Array.isArray(items)) return [];
+  for (const rawItem of items) {
+    if (!rawItem || typeof rawItem !== 'object') continue;
+    const item = rawItem;
+    const ruleName = findingText(item.ruleName);
+    const sentence = findingSentence(item.sentence);
+    const expressions = findingText(item.expression)
+      .split(' / ')
+      .filter((expression) => expression !== '');
+    const prescriptions = findingPrescriptions(item.prescriptions);
+    const existing = groups.get(ruleName);
     if (!existing) {
-      groups.set(item.ruleName, {
-        ruleName: item.ruleName,
-        prescriptions: [...item.prescriptions],
-        sentences: [item.sentence],
+      groups.set(ruleName, {
+        ruleName,
+        prescriptions,
+        sentences: sentence === null ? [] : [sentence],
         expressions,
-        points: item.points,
+        points: findingPoints(item.points),
       });
       continue;
     }
-    existing.points += item.points;
-    if (!existing.sentences.includes(item.sentence)) existing.sentences.push(item.sentence);
+    existing.points += findingPoints(item.points);
+    if (sentence !== null && !existing.sentences.includes(sentence)) existing.sentences.push(sentence);
     for (const expression of expressions) {
       if (!existing.expressions.includes(expression)) existing.expressions.push(expression);
     }
-    for (const prescription of item.prescriptions) {
+    for (const prescription of prescriptions) {
       if (!existing.prescriptions.includes(prescription)) existing.prescriptions.push(prescription);
     }
   }
@@ -51,9 +94,11 @@ function detailLine(group: RuleGroup): string {
   const numbers = group.sentences.map(String);
   const total = group.sentences.length;
   const places =
-    total > SENTENCE_SAMPLE
-      ? `문장 ${numbers.slice(0, SENTENCE_SAMPLE).join(', ')} 외 ${total - SENTENCE_SAMPLE}곳`
-      : `문장 ${numbers.join(', ')}`;
+    total === 0
+      ? '문장 번호 없음'
+      : total > SENTENCE_SAMPLE
+        ? `문장 ${numbers.slice(0, SENTENCE_SAMPLE).join(', ')} 외 ${total - SENTENCE_SAMPLE}곳`
+        : `문장 ${numbers.join(', ')}`;
   const expressions = group.expressions.map((expression) => `"${expression}"`);
   return `${places} · 표현 ${sample(expressions, EXPRESSION_SAMPLE)}`;
 }
@@ -82,8 +127,19 @@ function droppedTail(count: number): string {
 
 function fitSection(head: string, foot: string, groups: readonly RuleGroup[]): string {
   const header = headerLine(groups);
+  const headLength = codePointLength(head);
+  const footLength = codePointLength(foot);
+  const headerLength = codePointLength(header);
+  const lineLengths = new Map<string, number>();
+  const lineLength = (line: string): number => {
+    const cached = lineLengths.get(line);
+    if (cached !== undefined) return cached;
+    const length = codePointLength(line);
+    lineLengths.set(line, length);
+    return length;
+  };
   const totalLength = (lines: readonly string[]): number =>
-    head.length + 1 + [header, ...lines].join('\n').length + foot.length;
+    headLength + 1 + headerLength + lines.reduce((sum, line) => sum + lineLength(line), 0) + lines.length + footLength;
   const byPoints = [...groups].sort((left, right) => right.points - left.points);
   const kept: RuleGroup[] = [];
   for (const group of byPoints) {
@@ -114,16 +170,17 @@ function fitSection(head: string, foot: string, groups: readonly RuleGroup[]): s
 }
 
 export function fitPromptToLimit(prompt: string, spec: RewritePrompt): string {
-  if (prompt.length <= PROMPT_CHAR_MAX) return prompt;
-  const headerEnd = prompt.indexOf(FIX_HEADER);
-  const footerStart = prompt.indexOf(FOOTER_START, headerEnd);
-  if (headerEnd < 0 || footerStart < 0) return prompt;
-  const head = prompt.slice(0, headerEnd);
-  const foot = prompt.slice(footerStart);
-  const groups = groupByRule(spec.items);
+  const source = findingText(prompt);
+  if (codePointLength(source) <= PROMPT_CHAR_MAX) return source;
+  const headerEnd = source.indexOf(FIX_HEADER);
+  const footerStart = source.indexOf(FOOTER_START, headerEnd);
+  if (headerEnd < 0 || footerStart < 0) return limitToMax(source);
+  const head = source.slice(0, headerEnd);
+  const foot = source.slice(footerStart);
+  const groups = groupByRule(spec?.items);
   const detailed = `${head}\n${renderSection(groups, true)}${foot}`;
-  if (detailed.length <= PROMPT_CHAR_MAX) return detailed;
+  if (codePointLength(detailed) <= PROMPT_CHAR_MAX) return detailed;
   const prescriptions = `${head}\n${renderSection(groups, false)}${foot}`;
-  if (prescriptions.length <= PROMPT_CHAR_MAX) return prescriptions;
-  return `${head}\n${fitSection(head, foot, groups)}${foot}`;
+  if (codePointLength(prescriptions) <= PROMPT_CHAR_MAX) return prescriptions;
+  return limitToMax(`${head}\n${fitSection(head, foot, groups)}${foot}`);
 }

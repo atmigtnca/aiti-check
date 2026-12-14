@@ -1,10 +1,19 @@
 import type { Firestore } from 'firebase/firestore';
 import { settingsFromEnvironment, type FirebaseSettings } from './config';
 import { AuthError } from './errors';
-import { MIN_PASSWORD_LENGTH } from './passwordPolicy';
+import { MIN_PASSWORD_LENGTH, passwordLengthOf } from './passwordPolicy';
 import type { AuthUser, FirebaseServices } from './services';
 
 export type { AuthUser } from './services';
+
+function runAfterIdle(task: () => void): () => void {
+  if (typeof requestIdleCallback === 'function') {
+    const id = requestIdleCallback(task, { timeout: 1000 });
+    return () => cancelIdleCallback(id);
+  }
+  const id = setTimeout(task, 0);
+  return () => clearTimeout(id);
+}
 
 export class FirebaseFacade {
   private instance: Promise<FirebaseServices> | null = null;
@@ -16,7 +25,7 @@ export class FirebaseFacade {
   }
 
   async signUp(email: string, password: string): Promise<AuthUser> {
-    if (password.length < MIN_PASSWORD_LENGTH) throw new AuthError('auth/weak-password');
+    if (passwordLengthOf(password) < MIN_PASSWORD_LENGTH) throw new AuthError('auth/weak-password');
     return (await this.services()).signUp(email, password);
   }
 
@@ -33,7 +42,7 @@ export class FirebaseFacade {
   }
 
   async updatePassword(password: string): Promise<void> {
-    if (password.length < MIN_PASSWORD_LENGTH) throw new AuthError('auth/weak-password');
+    if (passwordLengthOf(password) < MIN_PASSWORD_LENGTH) throw new AuthError('auth/weak-password');
     await (await this.services()).updatePassword(password);
   }
 
@@ -54,23 +63,45 @@ export class FirebaseFacade {
   }
 
   async database(): Promise<Firestore> {
-    this.databaseInstance ??= import('./firestore').then((module) => module.firestoreOf(this.settings));
+    this.databaseInstance ??= import('./firestore')
+      .then((module) => module.firestoreOf(this.settings))
+      .catch((error: unknown) => {
+        this.databaseInstance = null;
+        throw error;
+      });
     return this.databaseInstance;
   }
 
   onAuthChanged(callback: (user: AuthUser | null) => void): () => void {
     let active = true;
     let stop: (() => void) | null = null;
-    void this.services()
-      .then((services) => {
-        if (active) stop = services.onAuthChanged(callback);
-      })
-      .catch(() => {
-        if (active) callback(null);
-      });
+    const listener = typeof callback === 'function' ? callback : () => undefined;
+    const notify = (user: AuthUser | null): void => {
+      if (!active) return;
+      try {
+        listener(user);
+      } catch {
+      }
+    };
+    const cancelScheduled = runAfterIdle(() => {
+      void this.services()
+        .then((services) => {
+          if (!active) return;
+          const unsubscribe = services.onAuthChanged(notify);
+          stop = typeof unsubscribe === 'function' ? unsubscribe : null;
+        })
+        .catch(() => {
+          notify(null);
+        });
+    });
     return () => {
       active = false;
-      stop?.();
+      cancelScheduled();
+      try {
+        stop?.();
+      } catch {
+      }
+      stop = null;
     };
   }
 
@@ -79,7 +110,12 @@ export class FirebaseFacade {
   }
 
   private async services(): Promise<FirebaseServices> {
-    this.instance ??= import('./services').then((module) => new module.FirebaseServices(this.settings));
+    this.instance ??= import('./services')
+      .then((module) => new module.FirebaseServices(this.settings))
+      .catch((error: unknown) => {
+        this.instance = null;
+        throw error;
+      });
     return this.instance;
   }
 }

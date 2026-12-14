@@ -1,10 +1,51 @@
-import { type Comparison, compare } from '../compare/compare';
-import { type AnalysisResult, analyze } from '../engine/pipeline';
+import type { Comparison } from '../compare/compare';
+import type { AnalysisResult } from '../engine/pipeline';
+import type * as EngineCompareNamespace from '../compare/engineCompare';
+import type * as PipelineNamespace from '../engine/pipeline';
 import type { Rule } from '../engine/types';
 import type { Genre } from '../engine/types';
 import { type Intensity, type Target } from '../prompt/promptBuilder';
 import { CommandHistory } from './commands';
 import { carryIgnored } from './ignoredCarryOver';
+
+type PipelineModule = typeof PipelineNamespace;
+type EngineCompareModule = typeof EngineCompareNamespace;
+
+let pipelineModule: PipelineModule | null = null;
+let pipelineLoading: Promise<PipelineModule> | null = null;
+let engineCompareModule: EngineCompareModule | null = null;
+let engineCompareLoading: Promise<EngineCompareModule> | null = null;
+
+export function loadEngine(): Promise<PipelineModule> {
+  if (pipelineModule) return Promise.resolve(pipelineModule);
+  pipelineLoading ??= import('../engine/pipeline').then((loaded) => {
+    pipelineModule = loaded;
+    return loaded;
+  });
+  return pipelineLoading;
+}
+
+export function loadEngineCompare(): Promise<EngineCompareModule> {
+  if (engineCompareModule) return Promise.resolve(engineCompareModule);
+  engineCompareLoading ??= import('../compare/engineCompare').then((loaded) => {
+    engineCompareModule = loaded;
+    return loaded;
+  });
+  return engineCompareLoading;
+}
+
+export function preloadEngine(): void {
+  if (typeof window === 'undefined') return;
+  const start = (): void => {
+    void loadEngine();
+    void loadEngineCompare();
+  };
+  if (typeof requestIdleCallback === 'function') {
+    requestIdleCallback(start, { timeout: 1000 });
+  } else {
+    setTimeout(start, 0);
+  }
+}
 
 export interface AnalysisState {
   text: string;
@@ -28,6 +69,7 @@ type Listener = (state: AnalysisState) => void;
 export class AnalysisStore {
   private state: AnalysisState;
   private listeners = new Set<Listener>();
+  private analysisRun = 0;
   readonly history = new CommandHistory();
 
   constructor(initial: Partial<AnalysisState> = {}) {
@@ -53,13 +95,19 @@ export class AnalysisStore {
   getState = (): AnalysisState => this.state;
 
   subscribe = (listener: Listener): (() => void) => {
+    if (typeof listener !== 'function') return () => undefined;
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   };
 
   private set(patch: Partial<AnalysisState>): void {
     this.state = { ...this.state, ...patch, canUndo: this.history.canUndo() };
-    for (const l of this.listeners) l(this.state);
+    for (const listener of this.listeners) {
+      try {
+        listener(this.state);
+      } catch {
+      }
+    }
   }
 
   setText(text: string): void {
@@ -103,23 +151,35 @@ export class AnalysisStore {
   }
 
   private runAnalysis(text: string, genre: Genre): void {
-    this.history.clear();
-    const result = analyze(text, genre, undefined, this.state.customRules);
-    const ignored =
-      this.state.ignoredSourceText === text
-        ? this.state.ignored
-        : carryIgnored(this.state.result, result, this.state.ignored);
-    this.set({
-      text,
-      genre,
-      result,
-      resultSourceText: text,
-      stale: false,
-      ignored,
-      ignoredSourceText: ignored.size ? text : null,
-      comparison: null,
-      restoredDraft: false,
-    });
+    const run = ++this.analysisRun;
+    const textBefore = this.state.text;
+    const rules = this.state.customRules;
+    const apply = (analyzeFn: PipelineModule['analyze']): void => {
+      if (run !== this.analysisRun) return;
+      this.history.clear();
+      const result = analyzeFn(text, genre, undefined, rules);
+      const ignored =
+        this.state.ignoredSourceText === text
+          ? this.state.ignored
+          : carryIgnored(this.state.result, result, this.state.ignored);
+      const typedDuringLoad = this.state.text !== text && this.state.text !== textBefore;
+      this.set({
+        ...(typedDuringLoad ? {} : { text }),
+        genre,
+        result,
+        resultSourceText: text,
+        stale: typedDuringLoad,
+        ignored,
+        ignoredSourceText: ignored.size ? text : null,
+        comparison: null,
+        restoredDraft: false,
+      });
+    };
+    if (pipelineModule) {
+      apply(pipelineModule.analyze);
+      return;
+    }
+    void loadEngine().then((loaded) => apply(loaded.analyze));
   }
 
   setRules(rules: readonly Rule[]): void {
@@ -128,11 +188,11 @@ export class AnalysisStore {
       return;
     }
     this.set({ customRules: rules });
-    this.runAnalysis(this.state.resultSourceText ?? this.state.text, this.state.genre);
+    this.runAnalysis(this.state.text, this.state.genre);
   }
 
   setIgnored(ignored: ReadonlySet<string>): void {
-    this.set({ ignored, ignoredSourceText: ignored.size ? this.state.text : null });
+    this.set({ ignored, ignoredSourceText: ignored.size ? this.state.resultSourceText ?? this.state.text : null });
   }
 
   setRevised(revised: string): void {
@@ -140,8 +200,15 @@ export class AnalysisStore {
   }
 
   compareRevised(): void {
-    this.set({
-      comparison: compare(this.state.text, this.state.revised, this.state.genre, this.state.customRules),
-    });
+    const { text, revised, genre, customRules } = this.state;
+    const apply = (loaded: EngineCompareModule): void => {
+      if (this.state.text !== text || this.state.revised !== revised || this.state.genre !== genre) return;
+      this.set({ comparison: loaded.compare(text, revised, genre, customRules) });
+    };
+    if (engineCompareModule) {
+      apply(engineCompareModule);
+      return;
+    }
+    void loadEngineCompare().then(apply);
   }
 }

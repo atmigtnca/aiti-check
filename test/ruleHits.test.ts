@@ -35,4 +35,24 @@ describe('지금 검사한 글에서 걸린 규칙 세기', () => {
     expect(rulesWithHits(rules, counts).map((rule) => rule.id)).toEqual(rules.filter((rule) => counts.has(rule.id)).map((rule) => rule.id));
     expect(rulesWithHits(rules, new Map([['B-1', 0]])).map((rule) => rule.id)).toEqual([]);
   });
+
+  it('깨진 걸린 곳은 건너뛰고 규칙 번호가 문자열이 아닌 횟수는 세지 않는다', () => {
+    const spans = [null, { ruleId: 42 }, { ruleId: '' }, { ruleId: 'A-1' }, { ruleId: 'A-1' }] as unknown as Parameters<
+      typeof ruleHitCounts
+    >[0];
+    const counts = ruleHitCounts(spans);
+    expect([...counts]).toEqual([['A-1', 2]]);
+  });
+
+  it('숫자가 아닌 횟수와 음수는 0으로 다듬어 합계와 걸린 규칙을 맞춘다', () => {
+    const counts = new Map<string, number>([
+      ['A-1', Number.NaN],
+      ['B-2', Infinity],
+      ['C-3', -2],
+      ['D-4', 2.7],
+      ['E-5', 0.5],
+    ]);
+    expect(totalHits(counts)).toBe(2);
+    expect(rulesWithHits([{ id: 'A-1' }, { id: 'D-4' }, { id: 'E-5' }], counts).map((rule) => rule.id)).toEqual(['D-4']);
+  });
 });

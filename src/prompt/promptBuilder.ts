@@ -134,11 +134,12 @@ export function fixItemsFrom(result: AnalysisResult, ignored: ReadonlySet<string
         if (!labels.includes(label)) labels.push(label);
         const prescription = span.prescription.trim();
         if (prescription !== '' && !prescriptions.includes(prescription)) prescriptions.push(prescription);
-        if (!expressions.includes(span.text)) expressions.push(span.text);
+        const expression = span.text.replaceAll('"', "'");
+        if (!expressions.includes(expression)) expressions.push(expression);
       }
       items.push({
         sentence: sentence.index,
-        sentenceText: sentence.text,
+        sentenceText: sentence.text.replaceAll('"', "'"),
         expression: expressions.join(' / '),
         ruleId: group.leader.ruleId,
         ruleName: labels.join(' · '),
@@ -151,13 +152,13 @@ export function fixItemsFrom(result: AnalysisResult, ignored: ReadonlySet<string
 }
 
 export function fixGroups(items: FixItem[]): FixGroup[] {
-  const groups: FixGroup[] = [];
+  const groups = new Map<number, FixGroup>();
   for (const item of items) {
-    const last = groups[groups.length - 1];
-    if (last && last.sentence === item.sentence) last.items.push(item);
-    else groups.push({ sentence: item.sentence, sentenceText: item.sentenceText, items: [item] });
+    const group = groups.get(item.sentence);
+    if (group) group.items.push(item);
+    else groups.set(item.sentence, { sentence: item.sentence, sentenceText: item.sentenceText, items: [item] });
   }
-  return groups;
+  return [...groups.values()];
 }
 
 export function spanKey(span: Pick<Span, 'ruleId' | 'start' | 'end'>): string {

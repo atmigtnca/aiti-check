@@ -1,7 +1,9 @@
 import { type CheckSummary, formatDay } from './checkModel';
 import { recordStats } from './recordStats';
 
-const cell = (text: string): string => text.replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ');
+const oneLine = (text: string): string => text.replace(/\s*(?:\r\n|\r|\n)\s*/g, ' ');
+
+const cell = (text: string): string => oneLine(text.replace(/\\/g, '\\\\').replace(/\|/g, '\\|'));
 
 function summaryLines(records: readonly CheckSummary[]): string[] {
   const stats = recordStats(records);
@@ -19,7 +21,7 @@ export function markdownList(records: readonly CheckSummary[], generatedAt: numb
     '# 내 검사 기록',
     '',
     `- 기록 ${records.length}개 · ${formatDay(generatedAt)} 기준`,
-    ...(criteria === '' ? [] : [`- 조건: ${criteria}`]),
+    ...(criteria === '' ? [] : [`- 조건: ${oneLine(criteria)}`]),
     ...summaryLines(records),
     '',
   ];

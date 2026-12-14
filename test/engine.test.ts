@@ -49,7 +49,7 @@ describe('문서 구조', () => {
   });
 
   it('걸린 구간이 문장에 붙고 문서·문단이 건수와 가중치를 합산한다', () => {
-    const r = analyze('좋은 날이다. 결론적으로 이 방법이 낫다.\n\nAI에 의해 생성됐다.');
+    const r = analyze('좋은 날이다. 결론적으로 이 방법이 낫다.\n\nAI에 의해 생성됐고 도구에 의해 만든 결과도 늘었다.');
     const [s1, s2] = r.doc.sentences();
     expect(s1.count()).toBe(0);
     expect(s2.spans().map((s) => s.ruleId)).toContain('D-1');
@@ -75,6 +75,23 @@ describe('어휘 탐지와 제외 규칙', () => {
     expect(analyze('그는 "잠재력을 잠금 해제한다"라고 썼다.').spans.some((s) => s.ruleId === 'AST-01')).toBe(false);
   });
 
+  it('겹꺾쇠 인용과 겹낫표 제목 안의 말은 지적으로 세지 않는다', () => {
+    const guillemet = analyze('그는 «잠재력을 잠금 해제한다»라고 썼다.');
+    expect(guillemet.spans.some((s) => s.ruleId === 'AST-01')).toBe(false);
+    expect(guillemet.doc.proseSentences()).toHaveLength(1);
+    expect(analyze('그는 «결론적으로 중요합니다»라고 말했습니다.').spans.map((s) => s.ruleId)).not.toContain('D-1');
+    expect(analyze('그는 《결론적으로 중요합니다》라고 말했습니다.').spans.map((s) => s.ruleId)).not.toContain('D-1');
+  });
+
+  it('겹꺾쇠·겹낫표 밖의 같은 말은 그대로 짚고 너무 긴 인용은 제외하지 않는다', () => {
+    expect(analyze('결론적으로 중요합니다.').spans.map((s) => s.ruleId)).toContain('D-1');
+    expect(analyze('그는 «결론적으로» 중요합니다.').spans.map((s) => s.ruleId)).toContain('D-1');
+    const longQuote = '그는 «' + '글자 '.repeat(80) + '결론적으로 중요합니다»라고 말했습니다.';
+    expect(analyze(longQuote).spans.map((s) => s.ruleId)).toContain('D-1');
+    const nested = analyze('그는 «그는 “결론적으로 중요합니다”라고 말했다»고 적었다.');
+    expect(nested.spans.map((s) => s.ruleId)).not.toContain('D-1');
+  });
+
   it('같은 규칙의 같은 구간은 하나로 병합된다', () => {
     const r = analyze('AI에 의해 생성됐다.');
     const keys = r.spans.map((s) => `${s.ruleId}:${s.start}`);
@@ -84,7 +101,7 @@ describe('어휘 탐지와 제외 규칙', () => {
 
 describe('장르 키트', () => {
   it('논문은 A-9를 건너뛰고 일반은 잡는다', () => {
-    const text = 'AI에 의해 생성된 이미지다.';
+    const text = 'AI에 의해 생성된 이미지다. 도구에 의해 만든 결과도 늘어났다.';
     expect(analyze(text, '논문').spans.some((s) => s.ruleId === 'A-9')).toBe(false);
     expect(analyze(text, '일반').spans.some((s) => s.ruleId === 'A-9')).toBe(true);
   });

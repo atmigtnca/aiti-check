@@ -22,19 +22,38 @@ export const EXCLUDE_CONTEXT_CHARS = 12;
 export const SCAN_CORE_CHARS = 1024;
 export const SCAN_OVERLAP_CHARS = 320;
 
+const EXTRA_EXCLUDE_SOURCES: Readonly<Record<string, string>> = {
+  'WEB-007': '깨\\s?닫',
+};
+
+const MIN_OCCURRENCES: Readonly<Record<string, number>> = {
+  'WEB-066': 2,
+  'WEB-078': 2,
+  'INJ-14': 2,
+};
+
+const TIER_OVERRIDES: Readonly<Record<string, LexiconTier>> = {
+  'INJ-09': 'strong',
+  'X-15': 'strong',
+};
+
 export class LexiconRuleAdapter {
   constructor(private readonly entry: LexiconEntry) {}
 
   toRule(): Rule {
     const e = this.entry;
     const rx = compileRegexWithUnicodeFallback(e.regex, 'g');
-    const ex = e.regex_exclude ? compileRegexWithUnicodeFallback(e.regex_exclude) : null;
+    const excludeSources = [e.regex_exclude, EXTRA_EXCLUDE_SOURCES[e.id]]
+      .filter((source): source is string => source !== null && source !== undefined)
+      .map((source) => `(?:${source})`)
+      .join('|');
+    const ex = excludeSources ? compileRegexWithUnicodeFallback(excludeSources) : null;
     const filter = literalFilter(e.regex);
     return {
       id: e.id,
       source: 'lexicon',
       name: e.headword,
-      tier: e.tier as LexiconTier,
+      tier: TIER_OVERRIDES[e.id] ?? (e.tier as LexiconTier),
       prescription: e.how as Rule['prescription'],
       changeWhen: e.change_when as Rule['prescription'],
       keepWhen: e.keep_when as Rule['prescription'],
@@ -50,7 +69,7 @@ export class LexiconRuleAdapter {
           }
           out.push(range);
         }
-        return out;
+        return out.length >= (MIN_OCCURRENCES[e.id] ?? 1) ? out : [];
       },
     };
   }
@@ -75,7 +94,9 @@ function coreStartingMatches(rx: RegExp, text: string, windowStart: number, wind
 
 function findRangesAcrossChunks(rx: RegExp, text: string): MatchRange[] {
   if (text.length <= SCAN_CORE_CHARS + SCAN_OVERLAP_CHARS) {
-    return [...text.matchAll(rx)].map((m) => ({ start: m.index, end: m.index + m[0].length }));
+    return [...text.matchAll(rx)]
+      .filter((m) => m[0].length > 0)
+      .map((m) => ({ start: m.index, end: m.index + m[0].length }));
   }
   const found = new Map<string, MatchRange>();
   for (let core = 0; core < text.length; core += SCAN_CORE_CHARS) {

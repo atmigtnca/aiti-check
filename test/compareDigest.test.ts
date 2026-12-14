@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compare } from '../src/compare/compare';
+import { compare } from '../src/compare/engineCompare';
 import { compareDigest } from '../src/compare/compareDigest';
 import { ignoringRule } from '../src/engine/ignored';
 import { spanKey } from '../src/prompt/promptBuilder';
@@ -240,5 +240,68 @@ describe('전후 비교 복사문', () => {
     const lines = compareDigest(comparison).split('\n');
     expect(lines[3]).toContain('등급');
     expect(lines[4]).toBe('문장별 변경: 바뀐 문장 3개 · 그대로 0개');
+  });
+
+  it('숫자가 바뀌면 원래 값과 바뀐 값을 함께 적는다', () => {
+    const digest = compareDigest(compare('2024년 예산은 3억 원이었다. 바람이 분다.', '2025년 예산은 3억 원이었다. 바람이 분다.'));
+    expect(digest).toContain('숫자 "2024" → "2025"');
+  });
+
+  it('인용이 바뀌면 원래 인용과 바뀐 인용을 함께 적는다', () => {
+    const digest = compareDigest(compare('그는 "성장했다"고 말했다. 바람이 분다.', '그는 "후퇴했다"고 말했다. 바람이 분다.'));
+    expect(digest).toContain('인용 "성장했다" → "후퇴했다"');
+  });
+
+  it('방향이 바뀌면 원래 방향과 바뀐 방향을 함께 적는다', () => {
+    const digest = compareDigest(compare('바람은 북쪽에서 분다. 하늘이 맑다.', '바람은 남쪽에서 분다. 하늘이 맑다.'));
+    expect(digest).toContain('방향 "북쪽" → "남쪽에서"');
+  });
+
+  it('계절과 시간이 바뀌면 바뀐 낱말을 함께 적는다', () => {
+    expect(compareDigest(compare('봄에 꽃이 핀다. 바람이 분다.', '가을에 꽃이 핀다. 바람이 분다.'))).toContain('계절 "봄" → "가을에"');
+    expect(compareDigest(compare('아침에 일어나 운동한다. 바람이 분다.', '저녁에 일어나 운동한다. 바람이 분다.'))).toContain('시간 "아침" → "저녁에"');
+  });
+
+  it('한글 숫자가 바뀌면 바뀐 한글 숫자를 함께 적는다', () => {
+    const digest = compareDigest(compare('예산은 삼백만 원이었다. 바람이 분다.', '예산은 사백만 원이었다. 바람이 분다.'));
+    expect(digest).toContain('숫자 "삼백만" → "사백만"');
+  });
+
+  it('숫자 표기가 바뀌고 값도 다르면 바뀐 값을 함께 적는다', () => {
+    expect(compareDigest(compare('모인 사람은 300명이었다. 바람이 분다.', '모인 사람은 사백 명이었다. 바람이 분다.'))).toContain('숫자 "300" → "사백"');
+    expect(compareDigest(compare('모인 사람은 삼백 명이었다. 바람이 분다.', '모인 사람은 400명이었다. 바람이 분다.'))).toContain('숫자 "삼백" → "400"');
+  });
+
+  it('천 단위 콤마는 원래 값과 바뀐 값을 모두 콤마 없이 적는다', () => {
+    const digest = compareDigest(compare('예산은 1,234원이었다. 바람이 분다.', '예산은 1,235원이었다. 바람이 분다.'));
+    expect(digest).toContain('숫자 "1234" → "1235"');
+    expect(digest).not.toContain('1,234');
+  });
+
+  it('숫자가 있던 문장이 없어지면 문장 없어짐을 함께 적는다', () => {
+    const digest = compareDigest(compare('예산은 2024년에 확정됐다. 바람이 분다. 하늘이 맑다.', '바람이 분다. 하늘이 맑다.'));
+    expect(digest).toContain('숫자 "2024"');
+    expect(digest).toContain('문장 없어짐');
+  });
+
+  it('걸린 곳과 문서 경고가 함께 남으면 경고 이름을 복사문에 적는다', () => {
+    const after = '이 문제에 있어 중요하다. 우리는 매일 노력합니다. 우리는 함께 성장합니다. 우리는 꾸준히 기여합니다. 우리는 크게 발전합니다.';
+    const comparison = compare(after, after, '일반');
+    expect(comparison.after.spans.length).toBeGreaterThan(0);
+    expect(comparison.after.warnings.length).toBeGreaterThan(0);
+    const digest = compareDigest(comparison);
+    for (const warning of comparison.after.warnings) expect(digest).toContain(warning.name);
+  });
+
+  it('코드 블록 줄은 문장으로 세지 않고 본문 문장만 센다', () => {
+    const before = '# 제목입니다\n\n첫 문장입니다. 둘째 문장입니다.\n\n```\n코드 문장입니다\n```\n\n- 목록 문장입니다.';
+    const after = '# 제목입니다\n\n첫 문장입니다. 달라진 둘째 문장입니다.\n\n```\n코드 문장입니다\n```\n\n- 목록 문장입니다.';
+    expect(compareDigest(compare(before, after))).toContain('문장별 변경: 바뀐 문장 1개 · 그대로 3개');
+  });
+
+  it('코드 블록 안만 바뀌면 바뀐 문장으로 세지 않는다', () => {
+    const before = '첫 문장입니다. 둘째 문장입니다.\n\n```\n코드 문장입니다\n```';
+    const after = '첫 문장입니다. 둘째 문장입니다.\n\n```\n달라진 코드 문장입니다\n```';
+    expect(compareDigest(compare(before, after))).toContain('문장별 변경: 바뀐 문장 0개 · 그대로 2개');
   });
 });

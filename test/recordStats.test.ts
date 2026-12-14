@@ -60,4 +60,21 @@ describe('내 기록 요약', () => {
   it('빈 목록은 요약이 없다', () => {
     expect(recordStats([])).toBeNull();
   });
+
+  it('숫자가 아닌 점수와 걸린 곳 수는 0으로 세어 평균이 깨지지 않게 한다', () => {
+    const stats = recordStats([record(Number.NaN, Number.NaN), record(Number.POSITIVE_INFINITY, -2), record(10, 3)]);
+    expect(stats?.averageScore).toBe(3.3);
+    expect(stats?.bestScore).toBe(10);
+    expect(stats?.worstScore).toBe(0);
+    expect(stats?.totalHits).toBe(3);
+    expect(stats?.genres).toEqual([{ genre: '일반', count: 3, averageScore: 3.3 }]);
+  });
+
+  it('알 수 없는 등급은 등급 분포에 새 열을 만들지 않고 건수는 센다', () => {
+    const broken = { ...record(10, 1), grade: '없는등급' as CheckSummary['grade'] };
+    const stats = recordStats([record(20, 2), broken]);
+    expect(stats?.count).toBe(2);
+    expect(stats?.grades).toEqual({ 낮음: 0, 보통: 1, 높음: 0 });
+    expect(Object.keys(stats?.grades ?? {})).toEqual(['낮음', '보통', '높음']);
+  });
 });

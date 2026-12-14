@@ -113,13 +113,13 @@ export const TRUST_DOCUMENTS: Readonly<Record<TrustSlug, TrustDocument>> = {
         heading: '이용자가 직접 하는 일',
         paragraphs: [
           '기록의 제목·메모·원문을 고치거나, 보관으로 읽기 전용으로 바꾸거나, 삭제할 수 있습니다. 규칙도 만들고 고치고 지울 수 있습니다.',
-          '계정 화면에서 비밀번호를 바꾸고, 비밀번호를 다시 확인한 뒤 계정과 저장한 데이터를 함께 지울 수 있습니다.',
+          '설정 화면에서 비밀번호를 바꾸고, 비밀번호를 다시 확인한 뒤 계정과 저장한 데이터를 함께 지울 수 있습니다.',
         ],
       },
       {
         heading: '요청 창구',
         paragraphs: [
-          '열람·정정·삭제 요청은 계정 화면과 기록 화면에서 직접 처리하는 것이 가장 빠릅니다.',
+          '열람·정정·삭제 요청은 설정 화면과 기록 화면에서 직접 처리하는 것이 가장 빠릅니다.',
           '화면으로 처리할 수 없는 요청은 서비스 저장소의 이슈로 남기면 운영자가 확인합니다.',
         ],
       },
@@ -220,7 +220,7 @@ export const TRUST_DOCUMENTS: Readonly<Record<TrustSlug, TrustDocument>> = {
       {
         heading: '글꼴',
         paragraphs: [
-          '화면을 그리는 글꼴은 이 서비스가 직접 보내고, 라이선스 전문은 public/fonts/LICENSE에 있습니다.',
+          '화면을 그리는 글꼴 Pretendard는 이 서비스가 직접 보내고, 라이선스 전문은 public/fonts/LICENSE에 있습니다.',
         ],
         list: 'font',
       },

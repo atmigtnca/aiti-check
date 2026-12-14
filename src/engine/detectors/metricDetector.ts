@@ -1,6 +1,8 @@
 import type { ParagraphNode, SentenceNode } from '../document';
+import { sameEndingRunFor } from '../genre';
+import { WEIGHTS } from '../score';
 import { describeSentenceNumbers, sentenceRangeOf } from '../sentenceRange';
-import type { DocumentWarning } from '../types';
+import type { DocumentWarning, Span } from '../types';
 import type { DetectContext, Detector, DetectorOutput } from './detector';
 
 const CONNECTIVE_COMMA = /[가-힣](?:고|며|지만|면서|아서|어서|는데),/g;
@@ -19,6 +21,11 @@ const ORDINAL_OPENERS = ['첫째', '둘째', '셋째', '넷째', '다섯째'];
 const ORDINAL_OPENER = /^(?:첫째|둘째|셋째|넷째|다섯째)(?:\s?[,.]|\s?(?:은|는|이|가|도|로|만|부터|까지)|\s?$)/;
 const SHORT_PARAGRAPH_RATIO = 0.75;
 const SHORT_PARAGRAPH_MIN_PARAGRAPHS = 4;
+const UNIFORM_SCORE_MIN_SENTENCES = 5;
+const UNIFORM_SCORE_MAX_CV = 0.4;
+const UNIFORM_SCORE_MIN_TYPE_TOKEN_RATIO = 0.85;
+const UNIFORM_SCORE_HIGH_TYPE_TOKEN_RATIO = 0.9;
+const UNIFORM_SCORE_PRESCRIPTION = '문장 길이를 섞습니다. 짧게 끊을 문장과 정보를 붙여 늘릴 문장을 고릅니다.';
 
 export class MetricDetector implements Detector {
   readonly name = 'metric';
@@ -65,7 +72,7 @@ export class MetricDetector implements Detector {
       }
       prev = end;
     }
-    if (maxRun >= t.sameEndingRun) {
+    if (maxRun >= sameEndingRunFor(t, text)) {
       const numbers = Array.from({ length: maxRun }, (_, offset) => bestStart + offset + 1);
       warnings.push({
         id: 'M-SAME-ENDING',
@@ -76,13 +83,37 @@ export class MetricDetector implements Detector {
       });
     }
 
-    if (sentences.length >= 5) {
+    const spans: Span[] = [];
+    if (sentences.length >= UNIFORM_SCORE_MIN_SENTENCES) {
       const lens = sentences.map((s) => s.length);
       const mean = lens.reduce((a, b) => a + b, 0) / lens.length;
       const sd = Math.sqrt(lens.reduce((a, b) => a + (b - mean) ** 2, 0) / lens.length);
       const cv = mean === 0 ? 0 : sd / mean;
       if (cv < t.lengthUniformityCv) {
         warnings.push({ id: 'M-UNIFORM', name: '문장 길이 균일성', value: round(cv), message: `문장 길이가 고릅니다(변동계수 ${round(cv)}).` });
+      }
+      const words = text.match(/[가-힣]+/g) ?? [];
+      const typeTokenRatio = words.length === 0 ? 0 : new Set(words).size / words.length;
+      if (cv < UNIFORM_SCORE_MAX_CV && typeTokenRatio > UNIFORM_SCORE_MIN_TYPE_TOKEN_RATIO) {
+        const highTier = typeTokenRatio > UNIFORM_SCORE_HIGH_TYPE_TOKEN_RATIO;
+        const representative = prose[lens.reduce((best, len, index) => (Math.abs(len - mean) < Math.abs(lens[best] - mean) ? index : best), 0)];
+        let start = representative.start;
+        let end = representative.end;
+        while (start < end && /\s/.test(ctx.doc.text[start] ?? '')) start += 1;
+        while (end > start && /\s/.test(ctx.doc.text[end - 1] ?? '')) end -= 1;
+        if (end > start) {
+          spans.push({
+            ruleId: 'M-UNIFORM',
+            source: 'pattern',
+            name: '문장 길이 균일성',
+            start,
+            end,
+            text: ctx.doc.text.slice(start, end),
+            severity: highTier ? 'S2' : 'S3',
+            weight: highTier ? WEIGHTS.S2 : WEIGHTS.S3,
+            prescription: UNIFORM_SCORE_PRESCRIPTION,
+          });
+        }
       }
     }
 
@@ -140,7 +171,7 @@ export class MetricDetector implements Detector {
         sentenceRange: sentenceRangeOf(repeated.numbers),
       });
     }
-    return { spans: [], warnings };
+    return { spans, warnings };
   }
 }
 
@@ -170,18 +201,28 @@ function nounStems(sentence: string): string[] {
 function repeatedNoun(paragraphs: readonly ParagraphNode[], minSentences: number, proseNumber: ReadonlyMap<SentenceNode, number>): RepeatedNoun | null {
   let best: RepeatedNoun | null = null;
   for (const paragraph of paragraphs) {
-    const hits = new Map<string, Set<number>>();
+    const hits = new Map<string, { local: number; number: number }[]>();
+    let localIndex = -1;
     for (const sentence of paragraph.sentences) {
       if (sentence.visible === '') continue;
+      localIndex += 1;
       const number = proseNumber.get(sentence)!;
       for (const stem of nounStems(sentence.visible)) {
-        const seen = hits.get(stem) ?? new Set<number>();
-        seen.add(number);
+        const seen = hits.get(stem) ?? [];
+        if (seen[seen.length - 1]?.local !== localIndex) seen.push({ local: localIndex, number });
         hits.set(stem, seen);
       }
     }
     for (const [stem, seen] of hits) {
-      if (seen.size >= minSentences && (!best || seen.size > best.sentences)) best = { stem, sentences: seen.size, numbers: [...seen] };
+      let runStart = 0;
+      for (let at = 1; at <= seen.length; at += 1) {
+        if (at < seen.length && seen[at].local === seen[at - 1].local + 1) continue;
+        const run = seen.slice(runStart, at);
+        if (run.length >= minSentences && (!best || run.length > best.sentences)) {
+          best = { stem, sentences: run.length, numbers: run.map((hit) => hit.number) };
+        }
+        runStart = at;
+      }
     }
   }
   return best;

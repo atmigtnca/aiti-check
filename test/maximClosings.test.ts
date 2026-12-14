@@ -9,6 +9,7 @@ const AI_MAXIM_SENTENCES = [
   '함께하면 밝은 미래를 만들어 갈 수 있다.',
   '땀은 배신하지 않습니다.',
   '우리 모두 함께 나아가야 합니다.',
+  '작은 실천이 쌓여 기술이 뿌리내릴 사회적 기반을 만든다는 점도 기억해야 한다.',
 ];
 
 const HUMAN_SENTENCES = [
@@ -22,6 +23,8 @@ const HUMAN_SENTENCES = [
   '버스는 평일 오전 7시 40분에 출발한다.',
   '회의는 수요일 오후 3시로 미뤄졌다.',
   '작년 매출은 전년보다 12% 늘었다.',
+  '작은 돌이 쌓여 탑을 만든다.',
+  '작은 노력이 쌓여 습관이 되었다.',
 ];
 
 const a29Texts = (text: string): string[] =>
@@ -50,7 +53,13 @@ describe('격언 마무리 확장', () => {
     for (const text of HUMAN_SENTENCES) expect(a29Texts(text), text).toEqual([]);
   });
 
-  it('한 문장 AI 격언 일곱 편을 모두 짚고 사람 문장 열 편은 넘긴다', () => {
+  it('작은 실천이 쌓여 사회적 기반을 만든다는 격언도 A-29로 짚는다', () => {
+    expect(a29Texts(AI_MAXIM_SENTENCES[7]!)).not.toEqual([]);
+    expect(a29Texts(HUMAN_SENTENCES[10]!)).toEqual([]);
+    expect(a29Texts(HUMAN_SENTENCES[11]!)).toEqual([]);
+  });
+
+  it('한 문장 AI 격언 여덟 편을 모두 짚고 사람 문장 열두 편은 넘긴다', () => {
     const missed = AI_MAXIM_SENTENCES.filter((text) => analyze(text).spans.length === 0);
     expect(missed).toEqual([]);
     expect(HUMAN_SENTENCES.flatMap((text) => analyze(text).spans)).toEqual([]);

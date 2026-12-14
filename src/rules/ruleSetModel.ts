@@ -1,4 +1,5 @@
 import { GENRES, type Genre } from '../engine/types';
+import { hasExponentialBacktrackingShape } from '../engine/rules/customRule';
 import { compileRegexWithUnicodeFallback } from '../engine/rules/regex';
 
 export const RULE_NAME_MAX = 40;
@@ -77,6 +78,12 @@ export function compilePattern(source: string): RegExp {
     throw new RuleSetValidationError('pattern', '정규식이 올바르지 않습니다. 괄호와 대괄호를 확인해 주세요.');
   }
   if (regex.test('')) throw new RuleSetValidationError('pattern', '빈 문자열과 맞는 정규식은 쓸 수 없습니다.');
+  if (hasExponentialBacktrackingShape(text)) {
+    throw new RuleSetValidationError(
+      'pattern',
+      '글을 검사하다 멈출 수 있는 정규식은 쓸 수 없습니다. 겹치는 갈래나 안쪽 수량을 바깥 수량으로 감싸지 마세요.',
+    );
+  }
   return regex;
 }
 

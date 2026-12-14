@@ -1,5 +1,6 @@
 import { visibleResult } from '../engine/ignored';
 import type { Comparison } from './compare';
+import { describeSentenceDiff, sentenceDiff } from './sentenceDiff';
 
 export interface SummaryRow {
   label: string;
@@ -20,6 +21,10 @@ export function comparisonSummary(comparison: Comparison, ignored: ReadonlySet<s
   const hits = after.spans.length - before.spans.length;
   const warnings = after.warnings.length - before.warnings.length;
   const gradeChanged = before.score.grade !== after.score.grade;
+  const sentenceChanges = sentenceDiff(
+    before.doc.proseSentences().map((sentence) => sentence.visible),
+    after.doc.proseSentences().map((sentence) => sentence.visible),
+  );
   return [
     {
       label: '점수(100자당)',
@@ -49,6 +54,13 @@ export function comparisonSummary(comparison: Comparison, ignored: ReadonlySet<s
       before: count(before.doc.proseSentences().length),
       after: count(after.doc.proseSentences().length),
       change: `${signed(after.doc.proseSentences().length - before.doc.proseSentences().length)}개`,
+      tone: 'same',
+    },
+    {
+      label: '바뀐 문장',
+      before: `${before.doc.proseSentences().length}문장 중 그대로 ${sentenceChanges.sameCount}개`,
+      after: `${after.doc.proseSentences().length}문장 중 그대로 ${sentenceChanges.sameCount}개`,
+      change: describeSentenceDiff(sentenceChanges),
       tone: 'same',
     },
   ];
