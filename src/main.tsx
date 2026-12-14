@@ -15,6 +15,7 @@ import { readDraft } from './state/draftStorage';
 import { StoreContext } from './state/useAnalysisStore';
 import { App } from './ui/App';
 import { CrashNotice } from './ui/CrashNotice';
+import { ensureLazyFontFaces } from './ui/fontFaces';
 import { OfflineNotice } from './ui/OfflineNotice';
 import './ui/app.css';
 
@@ -58,3 +59,4 @@ createRoot(document.getElementById('root')!).render(
     </AuthContext.Provider>
   </StrictMode>,
 );
+ensureLazyFontFaces(document);
