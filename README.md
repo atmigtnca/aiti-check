@@ -63,7 +63,7 @@ GitHub Actions(`.github/workflows/ci.yml`)가 push·PR마다 `npm ci`, `npm test
 
 ## 배포
 
-`main`에 들어간 커밋에 `v1.2.3` 같은 태그를 붙여 push하면 `.github/workflows/release.yml`이 돈다. 태그 커밋이 `main`의 조상이 아니면 바로 실패한다. 순서는 `npm ci`, `npm test -- --run`, `npm run test:emu`, `npm run build`, Firestore 규칙·인덱스 배포, Auth 승인 도메인 확인, VM 정적 파일 배포, GitHub Release 생성이다.
+배포 대상은 JCloud VM이고 도메인은 Cloudflare 프록시를 거친다. 구성은 [`docs/architecture.md#서비스-구성`](docs/architecture.md#서비스-구성)에 정리했다. `main`에 들어간 커밋에 `v1.2.3` 같은 태그를 붙여 push하면 `.github/workflows/release.yml`이 돈다. 태그 커밋이 `main`의 조상이 아니면 바로 실패한다. 순서는 `npm ci`, `npm test -- --run`, `npm run test:emu`, `npm run build`, Firestore 규칙·인덱스 배포, Auth 승인 도메인 확인, VM 정적 파일 배포, GitHub Release 생성이다.
 
 빌드는 저장소 변수 `VITE_FIREBASE_*`로 실제 프로젝트 값을 넣고 `VITE_USE_EMULATOR`는 비운다. Firebase 배포는 `FIREBASE_SERVICE_ACCOUNT` 서비스 계정으로 `aiti-check-202513715` 프로젝트에 규칙(`firestore.rules`)과 인덱스(`firestore.indexes.json`)만 올린다. Auth 승인 도메인 목록에 `aiti.atmigtnca.dev`가 없으면 기존 목록을 유지한 채 더한다. Functions·Storage·Hosting·App Hosting은 쓰지 않으므로 Spark 요금제 안에서 돈다.
 
@@ -140,7 +140,7 @@ VM 배포는 `deploy/setup-vm.sh`가 nginx와 `/etc/aiti/origin.pem`·`origin.ke
 
 "보관"은 기록을 읽기 전용으로 바꾼다. 보관한 기록은 제목·메모·원문·점수를 바꿀 수 없고 삭제와 복제만 된다. 복제는 원문·점수·장르·상위 항목을 그대로 담은 새 기록을 "… 복사" 제목으로 만들며, 목록과 상세에는 보관됨 표시가 붙는다.
 
-접근은 `firestore.rules`가 정한다. `users/{uid}/checks/{checkId}`는 로그인한 사용자의 uid가 경로의 uid와 같을 때만 읽고 쓸 수 있고, 비로그인 요청은 읽기·쓰기·삭제 모두 거절한다. 문서 모양도 규칙이 검사한다. 만들 때는 필드 11개가 모두 있어야 하고 제목 1~80자, 메모 0~500자, 원문 1~20,000자, 장르·등급 열거, 점수·건수 범위, 상위 항목 10개 이하에 각 항목이 규칙 번호·이름·문장 번호만 들어야 하고 그 값의 종류와 범위가 맞아야 하며, 만든·수정 시각이 요청 시각과 같아야 한다. 수정은 제목·메모·수정 시각만 바꿀 수 있어 원문·점수·만든 시각을 덮어쓰는 요청은 거절한다. 보관은 archived를 true로 바꾸는 한 번의 수정만 허용하고, 보관된 문서는 어떤 수정도 받지 않는다. 에뮬레이터도 이 규칙으로 돌기 때문에 다른 사용자의 기록 경로나 잘못된 필드는 권한 오류가 난다.
+접근은 `firestore.rules`가 정한다. `users/{uid}/checks/{checkId}`는 로그인한 사용자의 uid가 경로의 uid와 같을 때만 읽고 쓸 수 있고, 비로그인 요청은 읽기·쓰기·삭제 모두 거절한다. 문서 모양도 규칙이 검사한다. 만들 때는 필드 11개가 모두 있어야 하고 제목 1~80자, 메모 0~500자, 원문 1~20,000자, 장르·등급 열거, 점수·건수 범위, 상위 항목 9개 이하에 각 항목이 규칙 번호·이름·문장 번호만 들어야 하고 그 값의 종류와 범위가 맞아야 하며, 만든·수정 시각이 요청 시각과 같아야 한다. 수정은 제목·메모·수정 시각만 바꿀 수 있어 원문·점수·만든 시각을 덮어쓰는 요청은 거절한다. 보관은 archived를 true로 바꾸는 한 번의 수정만 허용하고, 보관된 문서는 어떤 수정도 받지 않는다. 에뮬레이터도 이 규칙으로 돌기 때문에 다른 사용자의 기록 경로나 잘못된 필드는 권한 오류가 난다.
 
 ## 검사 규칙
 
