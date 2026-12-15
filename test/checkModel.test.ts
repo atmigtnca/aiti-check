@@ -176,14 +176,25 @@ describe('검사 결과 저장 값', () => {
     expect(draft.score).toBe(result.score.per100);
     expect(draft.grade).toBe(result.score.grade);
     expect(draft.hitCount).toBe(result.spans.length);
-    expect(draft.topHits).toHaveLength(Math.min(result.spans.length, 10));
+    expect(draft.topHits).toHaveLength(Math.min(result.spans.length, 9));
   });
 
-  it('걸린 항목은 무게가 큰 것부터 최대 10개다', () => {
+  it('걸린 항목이 10개를 넘어도 저장할 상위 항목은 9개다', () => {
+    const text = Array.from(
+      { length: 12 },
+      () => '인공지능 기술은 우리 사회에 매우 중요한 영향을 미치고 있다. 결론적으로 다양한 분야에서 혁신을 이끌어내고 있으며, 이는 앞으로도 지속될 것으로 보인다.',
+    ).join(' ');
+    const result = analyze(text, '보고서');
+    expect(result.spans.length).toBeGreaterThan(10);
+    const fields = normalizeDraft(draftOf(result, text));
+    expect(fields.topHits).toHaveLength(9);
+  });
+
+  it('걸린 항목은 무게가 큰 것부터 최대 9개다', () => {
     const result = analyze('본 연구는 매우 중요한 결과를 보여 준다.', '일반');
     const hits = topHitsOf(result);
-    expect(hits.length).toBeLessThanOrEqual(10);
-    const weights = [...result.spans].sort((a, b) => b.weight - a.weight || a.start - b.start).slice(0, 10);
+    expect(hits.length).toBeLessThanOrEqual(9);
+    const weights = [...result.spans].sort((a, b) => b.weight - a.weight || a.start - b.start).slice(0, 9);
     expect(hits.map((hit) => hit.ruleId)).toEqual(weights.map((span) => span.ruleId));
     for (const hit of hits) {
       expect(hit.sentence).toBeGreaterThan(0);
