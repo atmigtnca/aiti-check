@@ -25,6 +25,8 @@ flowchart LR
 - Firebase는 Spark 요금제 안에서 쓰고 Cloud Functions·Storage·Hosting 같은 별도 제품은 쓰지 않는다.
 - GitHub Actions Release가 테스트와 빌드 뒤 SSH로 VM에 정적 파일을 배포하고 서비스 계정으로 Firestore 규칙·인덱스를 배포한다.
 - 배포 전 Auth 승인 도메인 목록에 `aiti.atmigtnca.dev`가 있는지 확인하고 없으면 기존 목록을 유지한 채 더한다.
+- 공개 주소의 원본은 JCloud VM이다. 2026-12-15에 공개 주소의 `version.json`에 무작위 값을 붙여 요청하자 응답 헤더 `server`는 `cloudflare`였고, 같은 요청이 JCloud VM의 nginx 접근 로그에 남았다. VM은 2026-12-12에 만든 4 vCPU·4 GiB 인스턴스다.
+- Cloudflare 터널 프로세스는 VM에서 돌지 않으며 nginx는 모든 인터페이스의 HTTP·HTTPS 요청을 직접 받는다.
 
 ## 역할 분리
 
