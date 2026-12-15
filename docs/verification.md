@@ -2,7 +2,7 @@
 
 ## 배포 주소 권한 검증
 
-2026-12-15 15:04에 배포된 v1.4.0(사이트 `version.json` 1.4.0)의 실제 Firebase 프로젝트에 시험 계정 둘(A, B)을 새로 만들어 Firestore REST API로 직접 요청을 보냈고, 끝난 뒤 계정과 문서를 지웠다. 23건 모두 예상과 같았다. 22·23번은 `topHits` 한도 확인이다.
+확인 시각 2026-12-15 15:04, 대상 배포 v1.4.0(사이트 `version.json` 1.4.0)의 실제 Firebase 프로젝트에 시험 계정 둘(A, B)을 새로 만들어 Firestore REST API로 직접 요청을 보냈고, 끝난 뒤 계정과 문서를 지웠다. 23건 모두 예상과 같았다. 22·23번은 `topHits` 한도 확인이다.
 
 | 번호 | 준비 상태 | 수행 동작 | 예상 결과 | 실제 결과 | 응답(HTTP 코드와 오류 코드) |
 | --- | --- | --- | --- | --- | --- |
@@ -47,10 +47,10 @@
 
 ## 핵심 기능 시험
 
-단위 시험 수와 브라우저 시나리오 수는 저장소 파일을 직접 세었다.
+단위 시험 수는 Vitest JSON 결과에서 읽었고, 브라우저 시나리오 수는 저장소 파일을 직접 세었다.
 
-- 단위 시험: `grep -hcE '^\s*(it|test)\(' test/*.test.ts | awk '{s+=$1} END{print s}'`로 세어 `test/*.test.ts` 420개 파일에서 2,720개다. 검사 엔진의 규칙·문서·점수, 프롬프트 생성, 전후 비교, 상태 저장소, 기록·규칙 모델과 화면 보조 함수를 포함한다.
-- 패턴 단위 시험: `grep -hcE '^\s*(it|test)\(' test/patterns/*.test.ts | awk '{s+=$1} END{print s}'`로 세어 11개 파일에서 29개다. 아래 표에 파일별로 적었다.
+- 단위 시험: `npx vitest run --reporter=json --outputFile=/tmp/vt.json` 결과는 `numTotalTestSuites` 922, `numTotalTests` 3,039, `numPassedTests` 3,039(실패 0)이고 시험 파일은 431개다. `test/*.test.ts`와 `test/patterns/*.test.ts`를 함께 돌며, 검사 엔진의 규칙·문서·점수, 프롬프트 생성, 전후 비교, 상태 저장소, 기록·규칙 모델과 화면 보조 함수를 포함한다.
+- 패턴 단위 시험: `npx vitest run test/patterns/ --reporter=json --outputFile=/tmp/vt-patterns.json` 결과는 파일 11개, `numTotalTestSuites` 22, `numTotalTests` 29, `numPassedTests` 29(실패 0)다. `npm test`와 CI에서 함께 돈다. 아래 표에 파일별로 적었다.
 - 브라우저 시나리오: `grep -hcE '^\s*(it|test)\(' e2e/*.spec.ts | awk '{s+=$1} END{print s}'`로 세어 `e2e/*.spec.ts` 45개 파일에서 87개다. 에뮬레이터와 빌드 화면으로 검사·프롬프트 복사·전후 비교·로그인·저장·내 기록·상세·보관·규칙·좁은 화면을 확인한다.
 - 에뮬레이터 규칙 시험: `grep -hcE '^\s*(it|test)\(' test/emu/*.test.ts | awk '{s+=$1} END{print s}'`로 세어 `test/emu/*.test.ts` 8개 파일에서 53개다(위 표의 합계).
 
