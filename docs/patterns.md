@@ -8,7 +8,7 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | Strategy | 행위 | 어휘·패턴·지표 탐지기를 `Detector` 계약으로 교체 | `src/engine/detectors/detector.ts` | `Detector`, `DetectContext`, `DetectorOutput` | `Detector.detect` `src/engine/detectors/detector.ts:19` | `DetectHandler.process` `src/engine/pipeline.ts:69` |
 | Chain of Responsibility | 행위 | 위생 처리부터 탐지·제외·병합까지 단계를 사슬로 실행 | `src/engine/pipeline.ts` | `CheckHandler`, `SanitizeHandler`, `QuoteExclusionHandler`, `MergeHandler` | `CheckHandler.handle` `src/engine/pipeline.ts:38` | `buildChain` `src/engine/pipeline.ts:157` |
-| Composite | 구조 | 문서·문단·문장을 노드 트리로 묶어 건수와 가중치 합산 | `src/engine/document.ts` | `AnalysisNode`, `CompositeNode`, `DocumentNode`, `ParagraphNode`, `SentenceNode` | `CompositeNode.count` `src/engine/document.ts:22` | `analyze`의 `doc.bodyChars()` `src/engine/pipeline.ts:197` |
+| Composite | 구조 | 문서·문단·문장을 노드 트리로 묶어 잎 문장 순회와 스팬 평탄화 | `src/engine/document.ts` | `AnalysisNode`, `CompositeNode`, `DocumentNode`, `ParagraphNode`, `SentenceNode` | `DocumentNode.sentences` `src/engine/document.ts:93`, `CompositeNode.spans` `src/engine/document.ts:19` | `prioritySentences` `src/engine/priority.ts:34`, `fixItemsFrom` `src/prompt/promptBuilder.ts:126` |
 | Abstract Factory | 생성 | 장르마다 처방 선택기·제외 정책·임계값을 한 묶음으로 생성 | `src/engine/genre.ts` | `GenreKit`, `ReportKit`, `PaperKit`, `GeneralKit`, `MailKit` | `GenreKit.createThresholds` `src/engine/genre.ts:28` | `analyze`의 `genreKit(genre)` `src/engine/pipeline.ts:194` |
 | Builder | 생성 | 프롬프트의 필수 조각을 단계별로 조립 | `src/prompt/promptBuilder.ts` | `PromptBuilder`, `RewritePrompt`, `MissingStepError` | `PromptBuilder.build` `src/prompt/promptBuilder.ts:99` | `rewritePrompt` `src/prompt/rewritePrompt.ts:17` |
 | Template Method | 행위 | 머리·항목·꼬리 골격을 고정하고 출력별 훅을 구현 | `src/prompt/exportTemplate.ts` | `ExportTemplate`, `PromptExport`, `MarkdownReportExport` | `ExportTemplate.render` `src/prompt/exportTemplate.ts:14` | `ReportDownload` `src/ui/ReportDownload.tsx:20` |
@@ -115,7 +115,7 @@ export class DetectHandler extends CheckHandler {
 
 ### 전후 비교
 
-엔진을 처음 만든 커밋 `7d5f4ed1`(29개 파일, 11,279줄 추가)부터 Strategy였다. 이후 탐지기를 더한 커밋 `99f46c8c`(6개 파일, 120줄 추가)에서 `MailFormulaDetector` 파일 하나와 `defaultDetectors`의 한 줄만 늘려 새 탐지기가 사슬에 붙었고, `be412b4c`(5개 파일, 107줄 추가, 1줄 삭제)에서도 `ParagraphUniformityDetector`를 같은 계약으로 추가했다. 아래는 Strategy 없이 판정 함수 하나에 분기를 늘린 가상 대안이다.
+엔진을 처음 만든 커밋 `7d5f4ed1`(29개 파일, 11,279줄 추가)부터 Strategy였다. 이후 탐지기를 더한 커밋 `99f46c8c`(6개 파일, 120줄 추가)은 탐지기 파일(`src/engine/detectors/mailFormulaDetector.ts`)을 새로 만들고 `src/engine/pipeline.ts` 2줄(import와 `defaultDetectors` 목록)을 고쳐 새 탐지기를 사슬에 붙였으며, `src/prompt/exportTemplate.ts` 2줄(처방 문구)과 시험 2파일(`test/mailFormula.test.ts`, `test/mailFormulaCorpus.ts`), `docs/warnings.md`도 함께 바꿨다. 엔진 코드 변경은 탐지기 파일 하나와 `pipeline.ts` 2줄뿐이다. `be412b4c`(5개 파일, 107줄 추가, 1줄 삭제)에서도 `ParagraphUniformityDetector`를 같은 계약으로 추가했다. 아래는 Strategy 없이 판정 함수 하나에 분기를 늘린 가상 대안이다.
 
 ```ts
 function detect(kind, ctx) {
@@ -244,11 +244,11 @@ function analyze(input, genre) {
 
 ### 해결할 문제
 
-검사 결과는 문서 전체의 건수·가중치뿐 아니라 문단별, 문장별로도 같은 값을 묻는다. 문서·문단·문장을 각각 다른 함수로 계산하면 내려가며 합산하는 코드가 중복되고, 새 계층이나 새 집계를 추가할 때 세 곳을 고쳐야 한다.
+검사 결과는 문서 아래 문단과 문장을 같은 노드 모양으로 다뤄야 한다. 문장마다 스팬이 붙고 운영 코드는 잎 문장을 돌며 스팬을 평탄화해 우선순위·프롬프트·화면·비교에 쓴다. 문서·문단·문장을 각각 다른 모양으로 두면 잎을 모으는 코드와 스팬을 평탄화하는 코드가 계층마다 달라진다.
 
 ### 선택 이유
 
-`AnalysisNode`가 `children()`, `spans()`, `count()`, `weight()`를 갖고, 문서와 문단은 `CompositeNode`를 상속해 자식의 합을 계산하며 문장은 잎 노드로 자기 스팬만 센다. 호출하는 쪽은 대상이 문서인지 문단인지 문장인지 묻지 않고 같은 메서드를 부른다. 중첩 `for` 문으로 직접 합산하는 방식보다 트리 깊이가 늘어도 호출부가 바뀌지 않는다.
+`AnalysisNode`가 `children()`, `spans()`, `count()`, `weight()`를 갖고, 문서와 문단은 `CompositeNode`를 상속해 자식의 합을 계산하며 문장은 잎 노드로 자기 스팬만 센다. 운영 코드는 `DocumentNode.sentences()`로 잎 `SentenceNode`를 모으고 각 문장의 `spans()`를 평탄화해 쓴다. `count()`와 `weight()`는 운영 코드에서 부르지 않고 시험에서만 부르며, 점수는 `computeScore`가 스팬 가중치와 본문 글자 수로 계산한다(`src/engine/pipeline.ts:204`, `src/engine/score.ts:42`). 중첩 `for` 문으로 잎을 직접 순회하는 방식보다 트리 모양이 바뀌어도 잎을 모으는 한 곳만 고치면 된다.
 
 ### 구조도
 
@@ -301,10 +301,10 @@ classDiagram
 ### 참여 요소와 코드 위치
 
 - 노드 계약: `AnalysisNode` `src/engine/document.ts:4` — 문서·문단·문장 모두에 같은 `children`·`spans`·`count`·`weight` 메서드를 제공한다.
-- 합성 노드: `CompositeNode` `src/engine/document.ts:13`, `spans` `src/engine/document.ts:19`, `count` `src/engine/document.ts:22`, `weight` `src/engine/document.ts:25` — 자식 노드의 결과를 재귀적으로 합산해 호출부가 계층을 묻지 않게 한다.
-- 잎과 구체 노드: `SentenceNode` `src/engine/document.ts:30`, `add` `src/engine/document.ts:42`, `ParagraphNode` `src/engine/document.ts:56`, `DocumentNode` `src/engine/document.ts:69` — 문장은 자기 스팬만 세고 문단·문서는 자식 목록을 만든다.
+- 합성 노드: `CompositeNode` `src/engine/document.ts:13`, `spans` `src/engine/document.ts:19`, `count` `src/engine/document.ts:22`, `weight` `src/engine/document.ts:25` — 자식 노드의 스팬을 재귀적으로 평탄화하고 `count()`·`weight()`는 자식의 합을 계산한다. 운영 코드는 `spans()`만 부르고 `count()`·`weight()`는 시험에서만 부른다.
+- 잎과 구체 노드: `SentenceNode` `src/engine/document.ts:30`, `add` `src/engine/document.ts:42`, `ParagraphNode` `src/engine/document.ts:56`, `DocumentNode` `src/engine/document.ts:69`, `sentences` `src/engine/document.ts:93` — 문장은 자기 스팬만 세고, `DocumentNode.sentences()`는 문단의 문장을 평탄화해 잎 목록을 돌려주며 문단·문서는 자식 목록을 만든다.
 - 생성: `buildDocument` `src/engine/document.ts:244` — 문서를 문단과 문장 노드 트리로 만들고 잎에 스팬이 붙을 수 있게 한다.
-- 호출하는 쪽: 검사 사슬이 `doc.bodyChars()`를 부른다 `src/engine/pipeline.ts:197`. 지표 탐지기는 `ctx.doc.proseSentences()`를 읽는다 `src/engine/detectors/metricDetector.ts:35`. 화면은 `live.doc.sentences()`로 문장별 스팬을 모은다 `src/ui/CheckPage.tsx:52`.
+- 호출하는 쪽: 운영 코드는 `DocumentNode.sentences()`로 잎을 돌고 `sentence.spans()`로 스팬을 평탄화한다. `prioritySentences` `src/engine/priority.ts:34`, `src/engine/priority.ts:35`, `fixItemsFrom` `src/prompt/promptBuilder.ts:126`, `collectHits` `src/ui/hitFilter.ts:32`, `CheckPage` `src/ui/CheckPage.tsx:52`, `Highlighter` `src/ui/Highlighter.tsx:78`, `detailHits` `src/history/detailHits.ts:24`, `compare` `src/compare/compare.ts:1003`. 점수는 `computeScore`가 `distinctSpans(ctx.spans)`와 본문 글자 수로 계산한다 `src/engine/pipeline.ts:204`, `src/engine/score.ts:42`. `count()`와 `weight()`를 부르는 운영 코드는 없다.
 
 ### 핵심 코드
 
@@ -339,7 +339,7 @@ const docWeight = paragraphs.reduce(
 );
 ```
 
-지금은 `DocumentNode.weight()`나 `ParagraphNode.count()`를 부르면 하위 자식의 값을 같은 규칙으로 합산한다.
+지금은 `DocumentNode.weight()`나 `ParagraphNode.count()`를 부르면 하위 자식의 값을 같은 규칙으로 합산하지만, 운영 코드는 이 메서드를 부르지 않고 시험에서만 확인한다.
 
 ### 검증
 
@@ -353,7 +353,7 @@ const docWeight = paragraphs.reduce(
 
 ### 한계
 
-`CompositeNode.count()`와 `weight()`는 호출할 때마다 자식 배열을 다시 순회하고 합산하며 결과를 캐시하지 않는다. 문장 노드의 스팬은 `MergeHandler`가 검사 뒤에 `add`로 넣으므로, 검사 중간에 `weight()`를 읽으면 아직 스팬이 붙지 않은 값이 나온다. 노드 계층은 문서·문단·문장 세 층으로 고정되어 있고 `children()`은 매번 새 배열을 만든다.
+합산 메서드가 운영 경로에서 쓰이지 않는다. `CompositeNode.count()`와 `weight()`는 호출할 때마다 자식 배열을 다시 순회하고 합산하며 결과를 캐시하지 않는다. 문장 노드의 스팬은 `MergeHandler`가 검사 뒤에 `add`로 넣으므로, 검사 중간에 `weight()`를 읽으면 아직 스팬이 붙지 않은 값이 나온다. 노드 계층은 문서·문단·문장 세 층으로 고정되어 있고 `children()`은 매번 새 배열을 만든다.
 
 ## Abstract Factory
 
