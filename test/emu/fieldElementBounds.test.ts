@@ -114,6 +114,15 @@ describe('Firestore 보안 규칙: 기록 요소 필드', () => {
     const record = await checks.get(ownerUid, boundary.id);
     expect(record?.topHits).toEqual([{ ruleId: 'A-2', label: '이중 수식', sentence: 20_000 }]);
   });
+
+  it('걸린 항목이 9개인 기록은 저장하고 10개인 기록은 거절한다', async () => {
+    await facade.signIn(ownerEmail, PASSWORD);
+    const hits = (count: number) =>
+      Array.from({ length: count }, (_, index) => ({ ruleId: 'A-2', label: '이중 수식', sentence: index + 1 }));
+    const accepted = await rawCreateCheck({ topHits: hits(9) });
+    expect(accepted.id).toBeTruthy();
+    expect(await denialOf(rawCreateCheck({ topHits: hits(10) }))).toBe('permission-denied');
+  });
 });
 
 describe('Firestore 보안 규칙: 공유 멤버 요소 필드', () => {
