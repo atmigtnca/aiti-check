@@ -5,7 +5,7 @@ export const MAX_TEXT_LENGTH = 20_000;
 export const MAX_TITLE_LENGTH = 80;
 export const MAX_MEMO_LENGTH = 500;
 export const DEFAULT_TITLE_LENGTH = 30;
-export const MAX_TOP_HITS = 10;
+export const MAX_TOP_HITS = 9;
 export const UNTITLED = '제목 없는 기록';
 export const COPY_SUFFIX = ' 복사';
 

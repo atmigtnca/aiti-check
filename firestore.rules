@@ -28,7 +28,7 @@ service cloud.firestore {
     }
 
     function validTopHits(value) {
-      return value is list && value.size() <= 10
+      return value is list && value.size() <= 9
         && (value.size() < 1 || validTopHit(value[0]))
         && (value.size() < 2 || validTopHit(value[1]))
         && (value.size() < 3 || validTopHit(value[2]))
@@ -37,8 +37,7 @@ service cloud.firestore {
         && (value.size() < 6 || validTopHit(value[5]))
         && (value.size() < 7 || validTopHit(value[6]))
         && (value.size() < 8 || validTopHit(value[7]))
-        && (value.size() < 9 || validTopHit(value[8]))
-        && (value.size() < 10 || validTopHit(value[9]));
+        && (value.size() < 9 || validTopHit(value[8]));
     }
 
     function validMemberId(email) {
