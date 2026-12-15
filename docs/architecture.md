@@ -2,6 +2,30 @@
 
 이 문서는 화면·처리 규칙·상태·데이터 접근·Firebase의 역할 분리와 주요 화면 흐름, Firestore 데이터 구조를 정리한다. 코드의 실제 import 방향과 `firestore.rules`의 접근 조건을 기준으로 적는다.
 
+## 서비스 구성
+
+```mermaid
+flowchart LR
+  U["사용자 브라우저"]
+  CF["Cloudflare\nDNS·프록시 · 원본 인증서"]
+  VM["JCloud VM 202513715-project\nUbuntu 24.04 · nginx 1.24\n/var/www/aiti/current → releases/<태그>"]
+  AUTH["Firebase Authentication"]
+  DB[("Cloud Firestore\nfirestore.rules")]
+  CI["GitHub Actions Release"]
+  U -->|"HTTPS"| CF
+  CF -->|"HTTPS"| VM
+  U -->|"로그인·가입"| AUTH
+  U -->|"기록 읽기·쓰기"| DB
+  CI -->|"SSH"| VM
+  CI -->|"서비스 계정: 규칙·인덱스 배포"| DB
+```
+
+- 정적 파일만 VM의 nginx가 서빙하고, 검사는 브라우저에서 돌며 데이터는 브라우저가 Firebase Authentication·Cloud Firestore와 직접 주고받는다.
+- VM은 Ubuntu 24.04의 nginx 1.24이고 `/var/www/aiti/current`가 `/var/www/aiti/releases/<태그>`를 가리키며, Cloudflare가 DNS·프록시와 원본 인증서를 맡는다.
+- Firebase는 Spark 요금제 안에서 쓰고 Cloud Functions·Storage·Hosting 같은 별도 제품은 쓰지 않는다.
+- GitHub Actions Release가 테스트와 빌드 뒤 SSH로 VM에 정적 파일을 배포하고 서비스 계정으로 Firestore 규칙·인덱스를 배포한다.
+- 배포 전 Auth 승인 도메인 목록에 `aiti.atmigtnca.dev`가 있는지 확인하고 없으면 기존 목록을 유지한 채 더한다.
+
 ## 역할 분리
 
 ```mermaid
@@ -163,9 +187,9 @@ erDiagram
 | 경로 | 주요 필드 | 규칙이 검사하는 내용 |
 | --- | --- | --- |
 | `users/{uid}` | `displayName`, `defaultGenre`, `defaultTarget`, `createdAt`, `updatedAt` | 필드 5개만 허용한다. 표시 이름은 40자 이하, 장르는 `보고서`·`논문`·`일반`·`메일`, 대상 AI는 `ChatGPT`·`Claude`·`Gemini`·`기타`다. 만든 시각과 수정 시각은 요청 시각과 같아야 한다. |
-| `users/{uid}/checks/{checkId}` | `title`, `memo`, `genre`, `text`, `score`, `grade`, `hitCount`, `topHits`, `archived`, `createdAt`, `updatedAt` | 만들 때 필드 11개가 모두 있어야 한다. 제목 1~80자, 메모 0~500자, 원문 1~20,000자, 점수 0 이상, 등급 `낮음`·`보통`·`높음`, 걸린 곳 수 음이 아닌 정수, 상위 항목 10개 이하(각 항목은 `ruleId`·`label`·`sentence` 3필드), `archived`는 거짓, 시각은 요청 시각과 같아야 한다. |
+| `users/{uid}/checks/{checkId}` | `title`, `memo`, `genre`, `text`, `score`, `grade`, `hitCount`, `topHits`, `archived`, `createdAt`, `updatedAt` | 만들 때 필드 11개가 모두 있어야 한다. 제목 1~80자, 메모 0~500자, 원문 1~20,000자, 점수 0 이상, 등급 `낮음`·`보통`·`높음`, 걸린 곳 수 음이 아닌 정수, 상위 항목 9개 이하(각 항목은 `ruleId`·`label`·`sentence` 3필드), `archived`는 거짓, 시각은 요청 시각과 같아야 한다. |
 | `users/{uid}/checks/{checkId}/rounds/{roundId}` | `text`, `beforeScore`, `afterScore`, `scoreDelta`, `changeRate`, `changeRateEstimated`, `changeLevel`, `improved`, `createdAt` | 만들 때 필드 9개가 모두 있어야 한다. 고친 글 1~20,000자, 이전·이후 점수 0 이상, 변경률 0~1, `changeLevel`은 `정상`·`경고`·`과윤문`, `changeRateEstimated`·`improved`는 불리언, 만든 시각은 요청 시각과 같아야 한다. |
-| `ruleSets/{ruleSetId}` | `ownerId`, `name`, `pattern`, `prescription`, `genre`, `goodExample`, `badExample`, `shared`, `memberIds`, `createdAt`, `updatedAt` | 만들 때 필드 11개가 모두 있어야 한다. 이름 40자, 정규식 120자, 처방 200자, 정답·오답 예문 200자 이하, 장르는 `전체`·`보고서`·`논문`·`일반`·`메일`, `memberIds`는 10개 이하의 문자열 목록, 시각은 요청 시각과 같아야 한다. 수정 시 `ownerId`와 만든 시각은 바꿀 수 없다. |
+| `ruleSets/{ruleSetId}` | `ownerId`, `name`, `pattern`, `prescription`, `genre`, `goodExample`, `badExample`, `shared`, `memberIds`, `createdAt`, `updatedAt` | 만들 때 필드 11개가 모두 있어야 한다. 이름 40자, 정규식 120자, 처방 200자, 정답·오답 예문 200자 이하, 장르는 `전체`·`보고서`·`논문`·`일반`·`메일`, `memberIds`는 문자열 10개까지의 목록, 시각은 요청 시각과 같아야 한다. 수정 시 `ownerId`와 만든 시각은 바꿀 수 없다. |
 
 ### 경로별 접근 조건
 
@@ -175,3 +199,121 @@ erDiagram
 | `users/{uid}/checks/{checkId}` | 로그인한 본인만 | 로그인한 본인만, 필드 11개·값 범위를 통과한 새 문서만. 다른 사용자·비로그인 거절 | 로그인한 본인만, 보관되지 않은 기록에서 제목·메모·수정 시각만 바꾸거나 `archived`를 참으로 바꾸는 한 번의 수정만 허용. 점수·등급·원문·건수·상위 항목은 고정. 보관 후에는 모든 수정 거절 | 로그인한 본인만 |
 | `users/{uid}/checks/{checkId}/rounds/{roundId}` | 로그인한 본인만 | 로그인한 본인만, 필드 9개·값 범위를 통과한 새 회차만 | 수정 규칙이 없어 본인도 거절 | 로그인한 본인만 |
 | `ruleSets/{ruleSetId}` | 로그인한 소유자, 또는 `shared == true`이고 이메일 인증을 마친 `memberIds`에 이메일이 든 구성원만. 비로그인·비구성원·인증 전 구성원 거절 | 로그인한 사용자만, `ownerId`가 자기 uid이고 `shared == false`, `memberIds`가 빈 목록이며 필드·값 검사를 통과해야 함 | 로그인한 소유자만, `name`·`pattern`·`prescription`·`genre`·`goodExample`·`badExample`·`shared`·`memberIds`·`updatedAt`만 바꿀 수 있음. 공유받은 구성원과 비로그인은 거절 | 로그인한 소유자만 |
+
+## Security Rules 핵심
+
+`firestore.rules`의 소유자 확인은 모든 본인 경로의 접근이 통과해야 하는 첫 조건이다.
+
+`firestore.rules:5-7`
+
+```
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+```
+
+검증: 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 21번
+
+검사 기록 경로는 읽기·삭제와 만들기, 수정의 진입 조건을 모두 소유자 확인에 묶는다.
+
+`firestore.rules:186-192`
+
+```
+    match /users/{uid}/checks/{checkId} {
+      allow read, delete: if isOwner(uid);
+      allow create: if isOwner(uid) && validCreate(request.resource.data);
+      allow update: if isOwner(uid)
+        && resource.data.archived == false
+        && (validEdit(request.resource.data) || validArchive(request.resource.data));
+    }
+```
+
+검증: 3, 4, 5, 6, 7, 8, 9, 10, 21번
+
+만들 때 받는 필드와 값 범위는 `validCreate`가 정하고 `validTopHits`로 상위 항목을 검사한다.
+
+`firestore.rules:61-75`
+
+```
+    function validCreate(d) {
+      return d.keys().hasAll(['title', 'memo', 'genre', 'text', 'score', 'grade', 'hitCount', 'topHits', 'archived', 'createdAt', 'updatedAt'])
+        && d.keys().size() == 11
+        && validTitle(d.title)
+        && validMemo(d.memo)
+        && d.genre in ['보고서', '논문', '일반', '메일']
+        && validText(d.text)
+        && d.score is number && d.score >= 0
+        && d.grade in ['낮음', '보통', '높음']
+        && d.hitCount is int && d.hitCount >= 0
+        && validTopHits(d.topHits)
+        && d.archived == false
+        && d.createdAt == request.time
+        && d.updatedAt == request.time;
+    }
+```
+
+검증: 12, 13, 22, 23번
+
+`firestore.rules:30-41`
+
+```
+    function validTopHits(value) {
+      return value is list && value.size() <= 9
+        && (value.size() < 1 || validTopHit(value[0]))
+        && (value.size() < 2 || validTopHit(value[1]))
+        && (value.size() < 3 || validTopHit(value[2]))
+        && (value.size() < 4 || validTopHit(value[3]))
+        && (value.size() < 5 || validTopHit(value[4]))
+        && (value.size() < 6 || validTopHit(value[5]))
+        && (value.size() < 7 || validTopHit(value[6]))
+        && (value.size() < 8 || validTopHit(value[7]))
+        && (value.size() < 9 || validTopHit(value[8]));
+    }
+```
+
+검증: 22, 23번
+
+수정은 제목·메모만 바꾸는 `validEdit`와 보관 상태로 바꾸는 `validArchive` 둘 중 하나만 허용한다.
+
+`firestore.rules:77-88`
+
+```
+    function validEdit(d) {
+      return d.diff(resource.data).affectedKeys().hasOnly(['title', 'memo', 'updatedAt'])
+        && validTitle(d.title)
+        && validMemo(d.memo)
+        && d.updatedAt == request.time;
+    }
+
+    function validArchive(d) {
+      return d.diff(resource.data).affectedKeys().hasOnly(['archived', 'updatedAt'])
+        && d.archived == true
+        && d.updatedAt == request.time;
+    }
+```
+
+검증: 8, 11, 12, 14, 15번
+
+사용자 규칙은 소유자나 공유받은 인증 구성원만 읽고, 만들 때는 소유자·비공유·빈 멤버 목록을 요구한다.
+
+`firestore.rules:139-153`
+
+```
+    function canReadRuleSet(d) {
+      return request.auth != null
+        && (d.ownerId == request.auth.uid
+          || (d.shared == true && request.auth.token.email_verified == true && request.auth.token.email in d.memberIds));
+    }
+
+    match /ruleSets/{ruleSetId} {
+      allow read: if canReadRuleSet(resource.data);
+      allow create: if request.auth != null
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.shared == false
+        && request.resource.data.memberIds.size() == 0
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && validRuleSet(request.resource.data);
+```
+
+검증: 18, 19, 20번
